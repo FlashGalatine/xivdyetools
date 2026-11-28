@@ -10,7 +10,7 @@ read at its Step 0, so a run loads only the slices it needs. `model-routing.md` 
 
 | File | Words | Read it when |
 |---|---|---|
-| `model-routing.md` | ~4,900 | **Before executing a skill, authoring a workflow, or delegating an ad-hoc task or any step of a remediation sprint** — role/task tiers and efforts per runtime (Claude Code, Codex, Antigravity), the optional Codex Terra worker, difficult-worker and Fable/Astra/Antigravity escalation, Codex version resolution and custom-agent precedence, Antigravity subagent/workflow tiers and `/swarm` model selection, native tools, coordinator rules, when delegation helps, and the remediation-sprint steps (fix, review, gate, release) mapped to roles |
+| `model-routing.md` | ~5,200 | **Before executing a skill, authoring a workflow, or delegating an ad-hoc task or any step of a remediation sprint** — role/task tiers and efforts per runtime (Claude Code, Codex, Antigravity), the optional Codex Terra worker, difficult-worker and Fable/Astra/Antigravity Carbon escalation, Codex version resolution and custom-agent precedence, Antigravity tier mappings (Hydrogen/Neon/Carbon) and `/swarm` model selection, native tools, coordinator rules, when delegation helps, and the remediation-sprint steps (fix, review, gate, release) mapped to roles |
 | `conventions.md` | ~1,000 | Starting any audit — output folder, IDs, finding/report/README skeletons, evidence rules, fan-out contract (+ §7a, the audit short form of model routing), confirmation gate, planner hand-off |
 | `units.md` | ~430 | Tagging a finding's deploy unit / exposure class (17 units: filter names, kind, notes) |
 | `release-mechanics.md` | ~300 | Writing a sprint's "Ends with" line, deciding a version bump, the standing verification gate (planner, dead-code) |
@@ -40,10 +40,12 @@ beside them in `xivdyetools/.claude/agents/`. Codex resolves the task's model ve
 both model and effort on each native spawn. Optional custom roles can live in `.codex/agents/`
 or `~/.codex/agents/`; for dynamic version selection, keep those templates instruction-only,
 because a file's model/effort settings override the spawn request. Antigravity selects subagent and
-`run_workflow` models by capability tier (`flash_lite`, `flash`, `pro`, `inherit`) on each call,
-uses `define_subagent` for session-scoped read-only or write-enabled role contracts, and selects
-exact advertised models only inside an active `/swarm` session. Follow `model-routing.md` for
-compatible definitions, the verifier's read-only contract, and escalation rules.
+`run_workflow` models by capability tier (`flash_lite`, `flash`, `pro`, `inherit`) on each call
+(checked 2026-11-28: `flash` and `pro` map to Hydrogen, while Neon/Carbon require `inherit` from
+a Neon/Carbon coordinator or explicit pinning inside an active `/swarm`), uses `define_subagent`
+for session-scoped read-only or write-enabled role contracts, and logs resolved child models in
+each child's `transcript.jsonl`. Follow `model-routing.md` for compatible definitions, the
+verifier's read-only contract, and escalation rules.
 
 - **Windows:** the symlink needs Developer Mode (or an elevated shell) plus `core.symlinks=true`.
   Without both, git checks it out as a one-line text file and Claude Code finds no skills —

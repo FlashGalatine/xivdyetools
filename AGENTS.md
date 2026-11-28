@@ -74,25 +74,29 @@ For Codex, use this task policy:
 
 For Antigravity, use this task policy:
 
-| Task | `invoke_subagent` / `run_workflow` tier | Notes |
+| Task | `invoke_subagent` / `run_workflow` tier (2026-11-28 backing) | `/swarm` target & notes |
 |---|---|---|
-| Fixed commands, inventories, gate runs, and mechanical collection | `flash_lite` | Use `self` or `define_subagent(EnableWriteTools: true)` when writing logs/caches; `research` for read-only sweeps; escalate to `flash` if unreliable |
-| Bounded implementation, one review lens, one test file, or a draft | `flash` | Use `research` or `EnableWriteTools: false` for read-only reviews, `self` / `EnableWriteTools: true` for edits, and built-in `browser` for live UI |
-| Difficult implementation, unfamiliar subsystems, or subtle concurrency | `pro` | Highest tier available on `invoke_subagent` and `run_workflow` |
-| Ordinary verification and verdicts that change what ships | `pro` | Read-only subagent (`EnableWriteTools: false` or `research`); inline if the coordinator already runs a `pro`-class or stronger model at high effort |
-| Escalated verdict: no clear verifier majority, a security-critical final call, or a root cause the verifier missed | Frontier coordinator inline / `inherit` read-only, or `/swarm` strongest model | `invoke_subagent` and `run_workflow` have no tier above `pro`; disclose and leave unverified if neither a stronger frontier coordinator nor an active `/swarm` is available |
+| Fixed commands, inventories, gate runs, and mechanical collection | `flash_lite` (`gemini-3.5-flash-lite`) | `/swarm`: Flash-Lite or Hydrogen. Use `self` or `define_subagent(EnableWriteTools: true)` when writing logs/caches; `research` for read-only sweeps; escalate to `flash` if unreliable |
+| Bounded implementation, one review lens, one test file, or a draft | `flash` (`gemini-4-hydrogen-tiered-high`) | `/swarm`: Hydrogen. Use `research` or `EnableWriteTools: false` for read-only reviews, `self` / `EnableWriteTools: true` for edits, and built-in `browser` for live UI |
+| Difficult implementation, unfamiliar subsystems, or subtle concurrency | `pro` (`gemini-4-hydrogen-tiered-xhigh`), or `inherit` on a Neon/Carbon coordinator | `/swarm`: Neon. `pro` currently runs Hydrogen at `xhigh`, not Neon or Carbon |
+| Ordinary verification and verdicts that change what ships | `inherit` (read-only) or inline on a Neon/Carbon coordinator at high effort; `pro` on lighter coordinators | `/swarm`: Neon. Read-only (`EnableWriteTools: false` or `research`); disclose when ordinary verification runs on Hydrogen `xhigh` (`pro`) instead of Neon |
+| Escalated verdict: no clear verifier majority, a security-critical final call, or a root cause the verifier missed | Carbon coordinator inline or `inherit` (read-only), or `/swarm` Carbon | `/swarm`: Carbon (strongest available reasoning model). `invoke_subagent` and `run_workflow` cannot step up to Carbon; disclose and leave unverified if neither a Carbon coordinator nor an active `/swarm` is available |
 
-- **Set the tier explicitly:** pass `Model` on every `invoke_subagent` call and `model` on every
-  `run_workflow` `agent()` call (`flash_lite`, `flash`, `pro`, or `inherit`). Omitting it defaults
-  to `inherit` and runs on the coordinator's session model. Neither tool exposes a separate
-  per-spawn effort parameter or raw model ID.
+- **Set the tier explicitly and know what it resolves to:** pass `Model` on every `invoke_subagent`
+  call and `model` on every `run_workflow` `agent()` call (`flash_lite`, `flash`, `pro`, or
+  `inherit`). Omitting it defaults to `inherit` and runs on the coordinator's session model. Neither
+  tool accepts raw model names (Hydrogen, Neon, Carbon) or a separate per-spawn effort parameter.
+  On 2026-11-28, `flash_lite` resolved to `gemini-3.5-flash-lite`, `flash` to
+  `gemini-4-hydrogen-tiered-high`, `pro` to `gemini-4-hydrogen-tiered-xhigh`, and `inherit` to the
+  coordinator's active model (`gemini-4-neon-high`); verify future changes via each child's
+  `transcript.jsonl` (`logAbsoluteUri`).
 - **Enforce read-only roles with `define_subagent`:** use `EnableWriteTools: false` (default) for
   `verifier` and read-only review `worker` roles so file-edit and shell tools are omitted; pass
   `Model` at invocation time, since `define_subagent` takes no model setting.
 - **Use `/swarm` model selection only inside an active swarm:** never start or inspect a swarm
   unprompted. When `/swarm` is already active, inspect `swarm(action="models", all=True)` and pass
-  `model` on `swarm(action="add", ...)` to match each role's tier (including the strongest
-  available reasoning model for escalated verdicts).
+  `model` on `swarm(action="add", ...)` to pin Hydrogen, Neon, Carbon, or other advertised models
+  to match each role's tier.
 - **Preserve coordinator ownership:** follow the *Delegate when useful* rule above and keep user
   approvals, commits, pushes, and outward-facing prose with the coordinator.
 

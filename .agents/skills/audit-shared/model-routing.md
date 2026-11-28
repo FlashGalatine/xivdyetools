@@ -24,18 +24,27 @@ passes an explicit `Model` / `model` capability tier on `invoke_subagent` and `r
 assignments, not claims of model equivalence across vendors, and an effort name or tier label does
 not mean the same amount of thinking on different models.
 
-| Role / task | Claude Code agent: model · effort | Codex baseline: `model` · `reasoning_effort` | Antigravity: `Model` / `model` tier | Any other runtime |
+| Role / task | Claude Code agent: model · effort | Codex baseline: `model` · `reasoning_effort` | Antigravity: `Model` / `model` tier (2026-11-28) / `/swarm` | Any other runtime |
 |---|---|---|---|---|
-| `collector` | `xivdye-collector`: `haiku` · `low` | `gpt-6-luna` · `low` | `flash_lite` (`self` or write-enabled subagent when saving logs) | Its smallest model that runs shell commands reliably, at its lowest effort |
-| `worker` | `xivdye-worker`: `sonnet` · `medium` | `gpt-6.2-sol` · `medium` | `flash` (read-only subagent for reviews; `self` / write-enabled for edits) | Its default mid-tier model at its balanced effort |
-| `worker` (optional, bounded visual or scoped task) | Same as `worker` | `gpt-6.1-terra` · `medium` | `flash` (built-in `browser` for live UI) | Same as `worker` |
-| `worker` (difficult) | `xivdye-worker` + `model: 'opus'` + `effort: 'high'`: `opus` · `high` (`model` alone keeps the file's `medium`) | `gpt-6.2-sol` · `high` (raise to `xhigh` when needed) | `pro` | A stronger model or higher effort for an unfamiliar subsystem, cross-unit refactor, or subtle concurrency |
-| `verifier` (ordinary) | `xivdye-verifier`: `opus` · `high` | `gpt-6.2-sol` · `xhigh` | `pro` (read-only subagent; inline if coordinator is `pro`/frontier at high effort) | A strong reasoning model at high effort; inline if the coordinator already meets that task's requirements |
-| `verifier` (escalated) | `xivdye-verifier` + `model: 'fable'` · `high` | `gpt-6.2-astra` · `high` | Frontier coordinator inline / `inherit` read-only; `/swarm` strongest model; else disclose (no tier above `pro`) | Its strongest reasoning model for no clear verifier majority, a security-critical final call, or a root cause the ordinary verifier missed |
+| `collector` | `xivdye-collector`: `haiku` · `low` | `gpt-6-luna` · `low` | `flash_lite` (`gemini-3.5-flash-lite`; `self` or write-enabled subagent when saving logs) / `/swarm`: Flash-Lite or Hydrogen | Its smallest model that runs shell commands reliably, at its lowest effort |
+| `worker` | `xivdye-worker`: `sonnet` · `medium` | `gpt-6.2-sol` · `medium` | `flash` (`gemini-4-hydrogen-tiered-high`; read-only for reviews, `self` / write-enabled for edits) / `/swarm`: Hydrogen | Its default mid-tier model at its balanced effort |
+| `worker` (optional, bounded visual or scoped task) | Same as `worker` | `gpt-6.1-terra` · `medium` | `flash` (Hydrogen; built-in `browser` for live UI) | Same as `worker` |
+| `worker` (difficult) | `xivdye-worker` + `model: 'opus'` + `effort: 'high'`: `opus` · `high` (`model` alone keeps the file's `medium`) | `gpt-6.2-sol` · `high` (raise to `xhigh` when needed) | `pro` (`gemini-4-hydrogen-tiered-xhigh`), or `inherit` on a Neon/Carbon coordinator / `/swarm`: Neon | A stronger model or higher effort for an unfamiliar subsystem, cross-unit refactor, or subtle concurrency |
+| `verifier` (ordinary) | `xivdye-verifier`: `opus` · `high` | `gpt-6.2-sol` · `xhigh` | `inherit` (read-only) or inline on a Neon/Carbon coordinator at high effort; `pro` (`gemini-4-hydrogen-tiered-xhigh`) on lighter coordinators (disclose Hydrogen) / `/swarm`: Neon | A strong reasoning model at high effort; inline if the coordinator already meets that task's requirements |
+| `verifier` (escalated) | `xivdye-verifier` + `model: 'fable'` · `high` | `gpt-6.2-astra` · `high` | Carbon coordinator inline or `inherit` (read-only); `/swarm`: Carbon (strongest available reasoning model); else disclose (`pro` only reaches Hydrogen `xhigh`) | Its strongest reasoning model for no clear verifier majority, a security-critical final call, or a root cause the ordinary verifier missed |
 
 On 2026-11-17 the native Codex spawn tool advertised Sol 6.2 and Astra 6.2 at the efforts
 listed above. The Luna baseline comes from the 2026-10-06 check. Resolve the latest available
 compatible model in each assigned tier per run as described under *Codex* below.
+
+On 2026-11-28 an Antigravity child-spawn probe verified the tier-to-model mapping in each child's
+`transcript.jsonl`: `flash_lite` → `gemini-3.5-flash-lite`, `flash` →
+`gemini-4-hydrogen-tiered-high`, `pro` → `gemini-4-hydrogen-tiered-xhigh`, and `inherit` → the
+coordinator's active model (`gemini-4-neon-high` in that session). Neither `flash` nor `pro`
+currently calls Gemini 4 Neon or Gemini 4 Carbon; reaching Neon or Carbon on delegated work
+requires `inherit` from a Neon/Carbon coordinator or explicit `model` pinning inside an active
+`/swarm`. Re-check a child's `transcript.jsonl` (`logAbsoluteUri`) when Antigravity updates its
+tier mappings.
 
 The Claude Code agents live in `xivdyetools/.claude/agents/<agent>.md`; change a level there and in
 this table together. They name model **aliases**, not exact IDs, so each role runs the newest model
@@ -213,64 +222,75 @@ rule remains specific to Claude; Codex uses *Delegate when it helps* above.
 **Antigravity — subagents (`invoke_subagent` and `define_subagent`):** pass `Model` explicitly on
 every `invoke_subagent` call (`'flash_lite'`, `'flash'`, `'pro'`, or `'inherit'`). Omitting
 `Model` defaults to `'inherit'`, which runs the child on the coordinator's session model. Neither
-`invoke_subagent` nor `define_subagent` accepts a raw model ID or a separate per-spawn effort
-parameter; Antigravity maps each abstract tier to its configured backing model. Built-in subagent
-types are `self` (inherits the coordinator's tools and instructions), `research` (read-only sandbox
-with `read_file`, `search_web`, and read-only `run_command` with no network and no file-edit
-tools), `browser` (Chrome DevTools for live web UI checks; no shell or filesystem tools), and
-`image-generator`.
+`invoke_subagent` nor `define_subagent` accepts a raw model ID (such as Hydrogen, Neon, or Carbon)
+or a separate per-spawn effort parameter; Antigravity maps each abstract tier to its configured
+backing model. As checked on 2026-11-28, `flash_lite` resolved to `gemini-3.5-flash-lite`, `flash`
+to `gemini-4-hydrogen-tiered-high`, `pro` to `gemini-4-hydrogen-tiered-xhigh`, and `inherit` to
+the coordinator's active model (`gemini-4-neon-high`). Because `pro` currently runs Hydrogen at
+`xhigh` rather than Neon or Carbon, a coordinator running Gemini 4 Neon or Carbon should pass
+`Model: 'inherit'` (not `'pro'`) when a difficult worker or verifier actually needs Neon/Carbon
+reasoning with an isolated context. Built-in subagent types are `self` (inherits the coordinator's
+tools and instructions), `research` (read-only sandbox with `read_file`, `search_web`, and
+read-only `run_command` with no network and no file-edit tools), `browser` (Chrome DevTools for
+live web UI checks; no shell or filesystem tools), and `image-generator`.
 
 Use `define_subagent` (session-scoped) when a role needs a reusable prompt and enforced tool
 boundaries: leave `EnableWriteTools: false` (the default) for `verifier` and read-only review
 `worker` lenses so `write_file`, `edit_file`, and `run_command` are absent, and set
 `EnableWriteTools: true` (or use `TypeName: 'self'`) for `collector` commands that write logs or
 build/test caches and for file-editing `worker` assignments. `define_subagent` takes no `Model`
-field — pass `Model` on every `invoke_subagent` call. If `flash_lite` is unreliable on a complex
-shell collection batch, escalate that collection task to `flash` and disclose the fallback. Set
-`Workspace` to `'inherit'` (default, for read-only roles or disjoint-file edits), `'share'`
-(shared repository storage, like a git worktree), or `'branch'` (isolated clone); land any work
-from `'share'` or `'branch'` before killing the subagent, since `manage_subagents` `kill` deletes
-branched workspaces. Continue an existing subagent with `send_message` instead of spawning a
-duplicate, and wait for its completion message rather than polling.
+field — pass `Model` on every `invoke_subagent` call. If `flash_lite` (`gemini-3.5-flash-lite`) is
+unreliable on a complex shell collection batch, escalate that collection task to `flash` (Hydrogen)
+and disclose the fallback. Set `Workspace` to `'inherit'` (default, for read-only roles or
+disjoint-file edits), `'share'` (shared repository storage, like a git worktree), or `'branch'`
+(isolated clone); land any work from `'share'` or `'branch'` before killing the subagent, since
+`manage_subagents` `kill` deletes branched workspaces. Continue an existing subagent with
+`send_message` instead of spawning a duplicate, and wait for its completion message rather than
+polling.
 
 **Antigravity — dynamic workflows (`run_workflow`):** for scripted fan-out, staged pipelines, or
 JSON-schema aggregation across many files or deploy units, use `run_workflow` (Python script with
 `agent()`, `parallel()`, `pipeline()`, and `phase()`). Pass `model` explicitly on every `agent()`
 call (`"flash_lite"`, `"flash"`, `"pro"`, or `"inherit"`): omitting `model` defaults to `"inherit"`
 and runs at the coordinator's model. `agent()` exposes the same four tier values as
-`invoke_subagent` with no separate effort argument, plus `type_name` (default `"self"`, or any
-available custom agent), `workspace` (`"inherit"`, `"share"`, or `"branch"`), `role`, and a
-required JSON `schema` enforced through the agent's `finish` tool. Workflow agents cannot prompt
-the user for approvals (`call_tool` calls that require ungranted approval are denied), so keep
-approval-gated operations with the coordinator.
+`invoke_subagent` with no separate effort argument (so `"inherit"` is likewise how a workflow on a
+Neon or Carbon coordinator reaches Neon/Carbon while `"pro"` maps to Hydrogen `xhigh`), plus
+`type_name` (default `"self"`, or any available custom agent), `workspace` (`"inherit"`, `"share"`,
+or `"branch"`), `role`, and a required JSON `schema` enforced through the agent's `finish` tool.
+Workflow agents cannot prompt the user for approvals (`call_tool` calls that require ungranted
+approval are denied), so keep approval-gated operations with the coordinator.
 
 **Antigravity — swarms (`/swarm`):** only use the `swarm` tool when the user explicitly invoked
 `/swarm`, a skill explicitly instructs it, or this conversation already has an active swarm — never
 start or inspect a swarm unprompted for routine skill or sprint work. Unlike `invoke_subagent` and
 `run_workflow`, an active swarm supports explicit model selection: call
 `swarm(action="models", all=True)` to inspect available models, then pass `model` (model name or
-display name) on `swarm(action="add", ...)` to match each role's tier (smallest fast model for
-`collector`, mid-tier for `worker`, strong reasoning model for `verifier`, and the strongest
-available reasoning model for escalated verdicts). Omitting `model` runs the worker on the
-coordinator's own model. Use `workspace: "share"` (or `"branch"`) for parallel writing workers and
-`"inherit"` for read-only reviewers or verifiers, and land a worker's changes before calling
-`swarm(action="kill", ...)`.
+display name) on `swarm(action="add", ...)` to match each role's tier (Flash-Lite or Gemini 4
+Hydrogen for `collector`, Gemini 4 Hydrogen for `worker`, Gemini 4 Neon for difficult `worker` and
+ordinary `verifier`, and Gemini 4 Carbon — or the strongest available reasoning model — for
+escalated verdicts). Omitting `model` runs the worker on the coordinator's own model. Use
+`workspace: "share"` (or `"branch"`) for parallel writing workers and `"inherit"` for read-only
+reviewers or verifiers, and land a worker's changes before calling `swarm(action="kill", ...)`.
 
-**Antigravity — verification and escalation:** a coordinator already running a `pro`-class or
-stronger frontier model at `high` effort (or above) may perform ordinary verifier work inline when
-*Delegate when it helps* favors inline execution; any lighter coordinator, or one unsure of its own
-model or effort, delegates ordinary verification to a read-only `Model: 'pro'` subagent. For the
-escalated verdict triggers (no clear verifier majority, a security-critical final call, or a root
-cause the ordinary verifier missed), `invoke_subagent` and `run_workflow` expose no tier above
-`'pro'` and no per-spawn effort knob:
+**Antigravity — verification and escalation:** a coordinator running **Gemini 4 Neon** or **Gemini
+4 Carbon** at `high` effort (or above) may perform ordinary verifier work inline when *Delegate
+when it helps* favors inline execution, or delegate it to a fresh read-only `define_subagent`
+verifier with `Model: 'inherit'` so the child runs on Neon/Carbon rather than dropping down to
+Hydrogen `xhigh`. A lighter coordinator (such as Hydrogen), or one unsure of its own model or
+effort, delegates ordinary verification to a read-only `Model: 'pro'` subagent
+(`gemini-4-hydrogen-tiered-xhigh`) and notes that verification ran on Hydrogen `xhigh` rather than
+Neon. For the escalated verdict triggers (no clear verifier majority, a security-critical final
+call, or a root cause the ordinary verifier missed), target **Gemini 4 Carbon** (or the strongest
+available frontier model):
 
-- If the coordinator session runs a stronger frontier model at high effort (above the runtime's
-  default `pro` tier), make the escalated call inline — or spawn a fresh read-only verifier with
-  `Model: 'inherit'` when context isolation is needed.
-- Inside an active `/swarm`, pin the escalated verifier to the strongest available reasoning model
-  from `swarm(action="models", all=True)`.
-- Otherwise, disclose the limitation and leave the escalated verdict unverified rather than
-  counting a second ordinary `pro` pass as a higher-tier escalation.
+- On a **Carbon** coordinator at high effort (or above), make the escalated call inline — or spawn
+  a fresh read-only verifier with `Model: 'inherit'` when context isolation is needed.
+- Inside an active `/swarm`, pin the escalated verifier to **Carbon** (or the strongest available
+  reasoning model from `swarm(action="models", all=True)`).
+- Otherwise (including on a Neon coordinator outside `/swarm`, since `invoke_subagent` and
+  `run_workflow` cannot step up from Neon to Carbon and `pro` currently runs Hydrogen `xhigh`),
+  disclose the limitation and leave the escalated verdict unverified rather than counting a Neon or
+  Hydrogen `pro` pass as a Carbon escalation.
 
 Preserve the user's selected coordinator model and effort. The Claude Fable delegate-every-role
 quota rule remains specific to Claude; Antigravity uses *Delegate when it helps* above.
@@ -283,9 +303,10 @@ re-read of each `file:line` before filing anything.
 If native delegation, the requested model, or a way to set its effort is unavailable, do not
 invent a tool/model or launch a separate CLI to simulate it. Continue inline when capable, or use
 an available suitable model and disclose a material fallback. Mark unresolved verdicts as
-unverified; a required escalated verdict (Codex Astra, or Antigravity when no tier above `pro` is
-available) still follows the stricter disclosure rule above. These instructions do not install
-models, enable features, or override runtime tool/permission restrictions.
+unverified; a required escalated verdict (Codex Astra, or Antigravity when Gemini 4 Carbon / a
+stronger frontier tier is unavailable) still follows the stricter disclosure rule above. These
+instructions do not install models, enable features, or override runtime tool/permission
+restrictions.
 
 **Shared skills and shell:** `allowed-tools` frontmatter uses Claude Code's tool names because
 Claude Code enforces the field; a runtime that does not support it ignores it and uses its
@@ -359,18 +380,22 @@ record each child's effective model and effort, including custom-agent precedenc
 escalation. Resolver guidance:
 [App Server model discovery](https://learn.chatgpt.com/docs/app-server#list-models-modellist).
 
-Antigravity routing checked 2026-11-28 by running it in an Antigravity session: `invoke_subagent`
-accepted `Model: 'flash_lite'` on `research` (confirmed read-only sandbox tools: `read_file`,
-`search_web`, `run_command`, `send_message`, `schedule`, `manage_task`, with no `write_file` or
-`edit_file`), `Model: 'flash'` on `self` (confirmed `write_file`, `edit_file`, and `run_command`
-available), and `Model: 'pro'` on a `define_subagent` role with `EnableWriteTools: false`
-(confirmed read-only tools: `read_file`, `search_web`, `generate_image`, `send_message`,
-`schedule`, `manage_task`, with no `write_file`, `edit_file`, or `run_command`). `run_workflow`
-(`agent(model=...)`) exposes the same four tier values (`"inherit"`, `"flash_lite"`, `"flash"`,
-`"pro"`) with no per-spawn effort parameter; `swarm` (`action="models"`, `action="add"`) supports
-explicit model selection only inside an active `/swarm` session. Subagent and workflow tool results
-do not expose the child's resolved backing model ID to the parent, so re-verify tier availability
-and tool boundaries if Antigravity adds per-spawn effort controls or a tier above `pro`. Sources:
+Antigravity routing checked 2026-11-28 by running all four `invoke_subagent` tiers from a Gemini 4
+Neon (High) session and inspecting the `"model"` field of each child's `PLANNER_RESPONSE` entries
+in its `transcript.jsonl` (returned via `logAbsoluteUri`): `Model: 'flash_lite'` on `research` ran
+as `gemini-3.5-flash-lite` (confirmed read-only sandbox tools: `read_file`, `search_web`,
+`run_command`, `send_message`, `schedule`, `manage_task`, with no `write_file` or `edit_file`),
+`Model: 'flash'` on `self` ran as `gemini-4-hydrogen-tiered-high` (confirmed `write_file`,
+`edit_file`, and `run_command` available), `Model: 'pro'` on a `define_subagent` role with
+`EnableWriteTools: false` ran as `gemini-4-hydrogen-tiered-xhigh` (confirmed read-only tools:
+`read_file`, `search_web`, `generate_image`, `send_message`, `schedule`, `manage_task`, with no
+`write_file`, `edit_file`, or `run_command`), and `Model: 'inherit'` on that same read-only role
+ran as `gemini-4-neon-high`. `run_workflow` (`agent(model=...)`) exposes the same four tier values
+(`"inherit"`, `"flash_lite"`, `"flash"`, `"pro"`) with no per-spawn effort parameter; `swarm`
+(`action="models"`, `action="add"`) supports explicit model selection (such as Hydrogen, Neon, or
+Carbon) only inside an active `/swarm` session. To re-verify after Antigravity updates its tier
+mappings or adds a higher tier or effort control, run one probe per tier and read each child's
+`transcript.jsonl` (`logAbsoluteUri`) rather than assuming `pro` maps to Neon or Carbon. Sources:
 the [Antigravity documentation index](https://antigravity.google/llms.txt) and
 [Antigravity features](https://antigravity.google/docs/features.md).
 
