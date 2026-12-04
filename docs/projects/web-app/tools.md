@@ -198,6 +198,8 @@ On read, the restored colors replace the roll with equal synthetic shares (the l
 | `limit` | max results, clamped to 1–6 |
 | `hex` | bare-color reverse match (`color` accepted as the legacy alias; `parseSharedHex`) |
 
+**Planned, not built (Evercold, 2027-02-23).** The eye, hair and skin grids give way to the creator's free picker, which the 2026-12-04 broadcast showed on the skin step as an HSB picker with a hex field. The TODO, the evidence and the list of affected code are in the [research note](../../research/2026-12-04-evercold-color-picker/README.md); `TODO(evercold-picker)` comments mark the web-app code it changes.
+
 ## 10. Glamour Reader — design 1a/1b + export sheet 2c
 
 **Route:** `/glamour` · **ToolId:** `glamour` · **Key:** `0` · **Files:** `src/components/glamour-tool.ts` (`GlamourTool`: title, Copy list / Save .md, the shared file card, the block), `glamour-block.ts` (IN THE GAME + DYES ON THIS GLAMOUR, its own chunk), `glamour-twin-picker.ts`, `glamour-sheet.ts` + `glamour-list-actions.ts` (the export sheet, loaded on demand), `item-links-menu.ts`, `shared/acquisition-edits.ts`, `shared/glamour-markdown.ts`, `shared/glamour-abridged.ts`; core `chara-game-rules.ts` + `chara-twins.ts`. Spec: `docs/superpowers/specs/2026-09-27-glamour-reader-design.md`. Locale namespaces `glamour.*` and `tools.glamour.*`. No sidebar, no palette drawer, no config slot.

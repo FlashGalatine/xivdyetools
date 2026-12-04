@@ -92,6 +92,12 @@ export interface SwatchToolOptions {
 
 /**
  * Color category options
+ *
+ * TODO(evercold-picker): every value here names a preset sheet. A category
+ * that goes to the free picker needs a way to say so, and the creator's new
+ * color steps (eyelash color, eyebrow color, lip line, face paint 2 and 3)
+ * have no value here. See
+ * docs/research/2026-12-04-evercold-color-picker/README.md
  */
 type ColorCategory =
   | 'eyeColors'
@@ -149,6 +155,12 @@ const MAX_RESULTS_LIMIT = 6;
 
 /**
  * Categories that are race-specific (need subrace/gender)
+ *
+ * TODO(evercold-picker): clan and gender exist here only to find the hair or
+ * skin sheet. The skin color picked in the 2026-12-04 broadcast is in no
+ * clan's sheet, so decide whether skin and hair still need them once the
+ * picker ships (a per-clan limit or default may survive: not yet known). See
+ * docs/research/2026-12-04-evercold-color-picker/README.md
  */
 const RACE_SPECIFIC_CATEGORIES: ColorCategory[] = ['hairColors', 'skinColors'];
 
@@ -159,6 +171,15 @@ const RACE_SPECIFIC_CATEGORIES: ColorCategory[] = ['hairColors', 'skinColors'];
  * color-picker input. A notice banner is shown while they remain.
  * (highlightColors may join this set if hair highlights are confirmed to use
  * the free picker too.)
+ *
+ * TODO(evercold-picker): build that input. The 2026-12-04 Letter from the
+ * Producer LIVE showed the creator's picker on the Skin Color step: an HSB
+ * picker (a hue ring around a saturation/brightness square, plus H, S and B
+ * sliders) with a hex field for an exact value, and ORIGIN / NEW chips. Offer
+ * the same here for each category that goes free: skin is confirmed, eye and
+ * hair are announced, and the creator's other color steps are not yet known.
+ * Affected areas and open questions:
+ * docs/research/2026-12-04-evercold-color-picker/README.md
  */
 const EVERCOLD_DEPRECATED_CATEGORIES: ColorCategory[] = ['eyeColors', 'hairColors', 'skinColors'];
 
@@ -1844,6 +1865,10 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     return pins;
   }
 
+  // TODO(evercold-picker): for a category that goes to the free picker, the HSB
+  // picker and hex field take the place of this grid (or sit above it, if the
+  // presets stay as shortcuts), and a picked color has no R·C address or count.
+  // See docs/research/2026-12-04-evercold-color-picker/README.md
   private updateColorGrid(): void {
     this.renderPaletteRail();
     // Title tracks the palette — it went stale on category change before.
@@ -2494,6 +2519,11 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
 
   /**
    * Select a color and find matching dyes
+   *
+   * TODO(evercold-picker): this takes a sheet cell. A color from the HSB picker
+   * or the hex field has no sheet index, so it needs its own way in: the
+   * selection card, the share link and the grid highlight all read the index.
+   * See docs/research/2026-12-04-evercold-color-picker/README.md
    */
   private selectColor(color: CharacterColor): void {
     this.selectedColor = color;
@@ -2681,6 +2711,12 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
   /**
    * Get parameters for generating a share URL
    * Includes color sheet info so recipients see the correct palette
+   *
+   * TODO(evercold-picker): a color from the free picker has no cell address,
+   * and a bare hex in a link is the legacy form that loads the sheet cell with
+   * exactly that color. Decide how a picked color is shared, together with the
+   * OG worker, which reads the same link. See
+   * docs/research/2026-12-04-evercold-color-picker/README.md
    */
   private getShareParams(): Record<string, unknown> {
     if (!this.selectedColor) return {};
