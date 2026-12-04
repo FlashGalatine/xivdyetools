@@ -95,8 +95,9 @@ export interface SwatchToolOptions {
  *
  * TODO(evercold-picker): every value here names a preset sheet. A category
  * that goes to the free picker needs a way to say so, and the creator's new
- * color steps (eyelash color, eyebrow color, lip line, face paint 1-3) have no
- * value here. See docs/research/2026-12-04-evercold-color-picker/README.md
+ * color steps (eyelash color, eyebrow color, lip line, face paint 2 and 3)
+ * have no value here. See
+ * docs/research/2026-12-04-evercold-color-picker/README.md
  */
 type ColorCategory =
   | 'eyeColors'
@@ -2712,9 +2713,10 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
    * Includes color sheet info so recipients see the correct palette
    *
    * TODO(evercold-picker): a color from the free picker has no cell address,
-   * and a bare hex in a link already means the reverse-match form. Decide how
-   * a picked color is shared, together with the OG worker, which reads the
-   * same link. See docs/research/2026-12-04-evercold-color-picker/README.md
+   * and a bare hex in a link is the legacy form that loads the sheet cell with
+   * exactly that color. Decide how a picked color is shared, together with the
+   * OG worker, which reads the same link. See
+   * docs/research/2026-12-04-evercold-color-picker/README.md
    */
   private getShareParams(): Record<string, unknown> {
     if (!this.selectedColor) return {};
