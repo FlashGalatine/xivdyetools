@@ -229,6 +229,11 @@ export interface SwatchConfig {
    * Values: 'eyeColors', 'hairColors', 'skinColors', 'highlightColors',
    * 'lipColorsDark', 'lipColorsLight', 'tattooColors',
    * 'facePaintColorsDark', 'facePaintColorsLight'
+   *
+   * TODO(evercold-picker): these are all preset sheets, and race and gender
+   * below only pick the hair or skin sheet. The config needs a way to name a
+   * category that uses the free picker instead of a sheet. See
+   * docs/research/2026-12-04-evercold-color-picker/README.md
    */
   colorSheet: string;
   /**

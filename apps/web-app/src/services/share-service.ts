@@ -86,6 +86,13 @@ export interface MixerShareParams {
   algo?: MatchingMethod;
 }
 
+/**
+ * TODO(evercold-picker): `slot` + `i` address a preset cell, and `race` /
+ * `gender` pick the hair or skin sheet. A color from the free picker has no
+ * cell, and a bare `hex` already means the reverse-match form, so a picked
+ * color needs a form of its own. See
+ * docs/research/2026-12-04-evercold-color-picker/README.md
+ */
 export interface SwatchShareParams {
   /** Colour sheet (`eyes`, `hair`, `skin`, …) — with `i`, addresses a character swatch cell */
   slot?: string;

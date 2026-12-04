@@ -1896,6 +1896,10 @@ export class ConfigSidebar extends BaseLitComponent {
 
   /**
    * Check if current color sheet requires race/gender selection
+   *
+   * TODO(evercold-picker): CLAN & GENDER shows only to pick the hair or skin
+   * sheet. Revisit it when those two go to the free picker. See
+   * docs/research/2026-12-04-evercold-color-picker/README.md
    */
   private isRaceSpecificColorSheet(): boolean {
     return (
