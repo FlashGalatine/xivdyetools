@@ -1,6 +1,6 @@
 # Evercold free color picker: what changes for the Swatch Matcher
 
-**Status:** TODO, not started (recorded 2026-12-04). Nothing described here is built, and the broadcast's notes have not been read yet (see the [reminder](#reminder-read-the-broadcasts-notes-when-they-are-out)). The web-app work can be designed now and finished once Evercold releases on 2027-02-23; the `.chara` work also waits on the Anamnesis, Ktisis and Brio builds that follow the release.
+**Status:** TODO, not started (recorded 2026-12-04). Nothing described here is built, and the broadcast's notes have not been read yet (see the [reminder](#reminder-read-the-broadcasts-notes-when-they-are-out)). The web-app work can be designed now and finished once the picker ships: with the Evercold release on 2027-02-23 as far as the repository records, though a later patch is possible (see [Not known yet](#not-known-yet)). The `.chara` work also waits on the Anamnesis, Ktisis and Brio builds that follow.
 
 **Question:** the Evercold character creator lets a player pick any color where it offers preset sheets today. Which parts of the Swatch Matcher assume a character color is a cell in a preset sheet, and what has to change?
 
@@ -23,7 +23,7 @@ This note rests on one frame. On 2026-12-04 no written notes for the broadcast c
 Look for:
 
 - **The picker.** Which creator steps use it, whether any limit by clan remains, whether today's sheets stay as presets, how an existing character's colors carry over, and when it ships. Each answer closes a line under [Not known yet](#not-known-yet) and firms up the rows marked `likely` or `unknown`.
-- **Anything else that reaches this repository.** New or changed dyes and the ways to get them (the dye database and the Acquisition lines). A new clan, race or gender option (the clan lists, the per-clan sheets and their names in six languages). Changes to equipment slots, glamour or dye channels (the Glamour Reader and the `.chara` equipment resolver). Facewear. New worlds or data centers (market prices). The dates of the benchmark and of the release, which the Evercold notice and the user guide state.
+- **Anything else that reaches this repository.** New or changed dyes and the ways to get them (the dye database and the Acquisition lines). A new clan, race or gender option (the clan lists, the per-clan sheets and their names in six languages). Changes to equipment slots, glamour or dye channels (the Glamour Reader and the `.chara` equipment resolver). Facewear. New worlds or data centers (market prices). The date of the release, which the Evercold notice and the user guide state, and the date of a benchmark if one is announced.
 - **Anything about saved character data.** That belongs to XIVCharaKit, whose TODO carries the same reminder.
 
 Record what the notes add in a dated file beside this one, not by rewriting this note. Then update the Status line above and this note's row in the [research index](../index.md).
@@ -51,7 +51,7 @@ Public reporting could not add to this on the day. Search results name the broad
 - When the picker ships. The repository records the Evercold release, 2027-02-23. One search result on 2026-12-04 was titled "New Character Creation Updates With FFXIV's Patch 8.1" (Icy Veins), which may mean a patch after the release; the article could not be read.
 - Which steps other than skin use the picker, and whether highlights, lips, tattoo and face paint keep their sheets.
 - Whether any limit by clan remains for skin or hair, and whether today's sheets survive as presets or as the `ORIGIN` default.
-- Whether the new steps (eyelash color, eyebrow color, lip line, face paint 1 to 3) are colors the Swatch Matcher should match.
+- Whether the new steps (eyelash color, eyebrow color, lip line, a second and third face paint) are colors the Swatch Matcher should match.
 - How the game stores a picked color, and how Anamnesis, Ktisis and Brio will write it to a `.chara` file.
 
 ## Affected areas
@@ -92,11 +92,11 @@ Every locale row applies to all six locale files, not only `apps/web-app/src/loc
 | `apps/web-app/src/shared/tool-config-types.ts`: `SwatchConfig`, `DEFAULT_CONFIGS` | `colorSheet` is one of nine palette names, with `race` and `gender`; defaults are eye colors, Midlander, Male. No field holds a free color. | Add a field or picker mode for a free color with a default, decide if race and gender stay, and update the doc comment. | `announced` |
 | `apps/web-app/src/services/config-controller.ts`: `pinToCharaFile`, `onCharaSession`, `loadFromStorage` | While a .chara file names a clan and gender, every swatch config write is overwritten with them; stored `colorSheet` is never validated. | Decide whether the pin stays, whether a free-color field is seeded from the file, and how a stored retired `colorSheet` is handled. | `likely` |
 | `apps/web-app/src/components/v4/config-sidebar.ts`: `isRaceSpecificColorSheet` | The CLAN & GENDER group shows only for hair or skin, and both selects lock while a file is loaded. | Decide whether to hide, remove or keep CLAN & GENDER and its lock readout once hair and skin are pickers; update `whoHead` and `whoHint`. | `likely` |
-| `apps/web-app/src/services/share-service.ts`: `SwatchShareParams`, `validateShareParams` (swatch case) | A link is a sheet plus cell index `i`, or a bare hex; race and gender apply to race-specific sheets. | Decide the grammar: hex alone for free colors, and whether slot, `i`, race and gender still round-trip for any grids that survive. | `announced` |
+| `apps/web-app/src/services/share-service.ts`: `SwatchShareParams`, `validateShareParams` (swatch case) | A link is a sheet plus cell index `i`, or a legacy bare hex that selects the sheet cell with exactly that color; race and gender apply to race-specific sheets. The `hex` field's own comment still calls it the reverse-match form, which the code does not do. | Decide the grammar: hex alone for free colors, and whether slot, `i`, race and gender still round-trip for any grids that survive. | `announced` |
 | `apps/web-app/src/components/v4/dye-palette-drawer.ts`: `renderCustomColor`, `handleApplyCustomColor` | The Custom Color section offers a hex field, a native color input and Apply for swatch; no H/S/B controls or ORIGIN marker. | Decide whether the swatch HSB picker extends this section or is a new component in the grid panel, and share the hex parsing. | `unknown` |
 | `apps/web-app/src/locales/en.json`: `tools.character.evercoldNoticeTitle`, `tools.character.evercoldNotice` | Title and body of the notice saying eye, hair and skin switch to a free picker. | Reword or remove at launch, keeping all six locales in parity. | `announced` |
 | `apps/web-app/src/locales/en.json`: `tools.character.eyeColors` to `tools.character.facePaintLight`, `tools.character.noColorSelected` | Names the nine color sheets; `noColorSelected` reads "Select a color from the grid to find matching dyes". | Retire or reword the sheet names that become pickers and reword `noColorSelected` for a picker. | `likely` |
-| `apps/web-app/src/locales/en.json`: `swatch.dropBody`, `swatch.orGrid`, `swatch.whoHead`, `swatch.whoHint`, `swatch.inGrid`, `swatch.offGrid`, `swatch.offGridNote`, `swatch.slotError` | These strings name the grid, the creator, CLAN & GENDER, OFF GRID and the 96-127 index gap, and the palette chips. | Reword them for free colors and add picker strings, in all six locales. | `announced` |
+| `apps/web-app/src/locales/en.json`: `swatch.dropBody`, `swatch.orGrid`, `swatch.whoHead`, `swatch.whoHint`, `swatch.inGrid`, `swatch.offGrid`, `swatch.offGridNote`, `swatch.slotError` | These strings name the grid, the creator, CLAN & GENDER, OFF GRID and the 96-127 index gap. | Reword them for free colors and add picker strings, in all six locales. | `announced` |
 
 ### Web app: `.chara` views and the inspection worker
 
@@ -121,16 +121,16 @@ Every locale row applies to all six locale files, not only `apps/web-app/src/loc
 | `packages/types/src/character/index.ts`: `SubRace` doc comment, `RACE_SUBRACES`, `SUBRACE_TO_RACE` | The doc says each race has two clans with possibly different hair and skin palettes; the types address palettes only. | No type change is forced; revisit the palette wording once per-race limits are known. | `unknown` |
 | `packages/core/src/services/CharacterColorService.ts`: `getEyeColors` and the other shared getters, `getSharedColors` | Seven shared palette files are imported eagerly; getter docs give fixed counts (192 or 96 colors). | Decide whether to add a way to build a `CharacterColor` from hex or HSB, and whether eye stays as presets or as the ORIGIN default. | `announced` |
 | `packages/core/src/services/CharacterColorService.ts`: `getSkinColors`, `getHairColors`, `loadSkinColors`, `loadHairColors`, `getRaceSpecificColors` | Lazy loaders return 192 colors per clan and gender, 16 clans by two genders. | Decide whether they stay for presets, ORIGIN defaults or legacy .chara lookup; add a clan-free path for a picked color. | `announced` |
-| `packages/core/src/services/CharacterColorService.ts`: `findClosestDyes`, `findClosestDye`, `findDyesWithinDistance` | Take a `CharacterColor` but read only its RGB; matching is plain RGB distance, and Facewear is skipped. | A signature decision (accept hex and RGB, or bare RGB) once `CharacterColor` is decided; the matching logic needs no change. | `likely` |
+| `packages/core/src/services/CharacterColorService.ts`: `findClosestDyes`, `findClosestDye`, `findDyesWithinDistance` | Take a `CharacterColor` but read only its RGB; `findClosestDyes` and `findClosestDye` match with a selectable method (CIEDE2000 by default), `findDyesWithinDistance` uses plain RGB distance, and Facewear is skipped. | A signature decision (accept hex and RGB, or bare RGB) once `CharacterColor` is decided; the matching logic needs no change. | `likely` |
 | `packages/core/src/services/chara/chara-palette-provider.ts`: `createCharaPaletteProvider` | Resolves a slot only for an index below 192 with a valid clan and gender, reading the palette getters or shader table. | Decide once the .chara storage format for free colors is known; keep consistent with any change to the service getters. | `likely` |
 | `packages/core/src/services/chara/chara-palette-provider.ts`: `SHARED_SIZES`, `RACE_PALETTE_SIZE`, `SHADER_PALETTES` | Fixed palette sizes (192 or 96) and the list of shader palettes the provider bounds against. | Update the tables when palettes are added or resized. | `unknown` |
 | `packages/core/src/services/chara/chara-shader-colors.ts`: `CharaShaderPalette`, `charaShaderHex` | Reads the shader-half palette entry for an index; an unedited .chara float equals it, which is how OFF GRID is judged. | Decide what off-grid means for a free color: drop the concept, or compare only when an index is present. | `file format` |
-| `packages/core/src/services/chara/chara-types.ts`: `CharaSlotVerdict`, `CharaSlotErrorCode`, `ResolvedCharaSlot`, `CharaSlotId` | Verdicts are index, offGrid, floatOnly, inert or error; a resolved slot carries an index, sheet index and `R·C` address; eight slot ids. | Mostly a documentation and API-surface decision for these published types; revisit if an index-less verdict is added upstream. | `file format` |
+| `packages/core/src/services/chara/chara-types.ts`: `CharaSlotVerdict`, `CharaSlotErrorCode`, `ResolvedCharaSlot`, `CharaSlotId` | Verdicts are index, offGrid, floatOnly, inert or error; a resolved slot carries an index, sheet index and `R·C` address; eight slot ids. | Mostly a documentation and API-surface decision for these published types. `floatOnly` already describes a color with no index, so revisit once the kit says how it reports a picked color. | `file format` |
 | `packages/core/src/services/chara/chara-types.ts`: `ResolvedCharaCharacter.eyesShareIndex` | True when both eyes carry the same palette index, so the tool merges them into one badge; computed upstream. | Decide whether to compare eyes by color rather than index once free eye colors are stored. | `file format` |
 | `packages/core/src/services/chara/chara-library-types.ts`: `ImportedCharaSlot` | Projects the kit's slot inspection into `index`, `indexState`, `matchHex` and `indexGap`; also inherits sheet index, address and interpretation. | Likely nothing for `matchHex`; consumers of `index`, `indexGap` and `gridAddress` need a decision once free colors exist. | `likely` |
 | `packages/core/src/services/chara/chara-library.ts`: `SLOT_ORDER`, `isIndexGap`, `resolveCharaWithProvider`, `isKnownPathSegment` | Fixes eight projected slots, the 96-127 gap rule and a whitelist of schema path names. | Revisit once a kit release models free colors or the new steps; this is the in-code place to track the upstream dependency. | `file format` |
-| `packages/core/package.json`: `xivcharakit` dependency | An exact-pinned dependency that reads .chara files; it is imported by the chara modules and re-exported through core. | Needs an upstream kit release that knows the new color fields, then a deliberate pin bump here. | `file format` |
-| `packages/core/src/data/character_colors/index.json`: `meta.gridColumns`, `files`, `subraces` | The manifest records 8 grid columns, seven shared sheets, two race-specific sheets and sixteen clans; it is generated. | Regenerate it if the generator output changes; never hand-edit it. | `likely` |
+| `packages/core/package.json`: `xivcharakit` dependency | An exact-pinned dependency that reads .chara files; it is imported by the chara modules, and core re-exports its palette provider type. | Needs an upstream kit release that knows the new color fields, then a deliberate pin bump here. | `file format` |
+| `packages/core/src/data/character_colors/index.json`: `meta.gridColumns`, `files`, `subraces` | The manifest records 8 grid columns, seven shared sheets, two race-specific sheets and sixteen clans. Its description says it is generated, but the generator does not write it and no code reads it. | Update it by hand if the sheet list or the clans change. | `likely` |
 | `packages/types/src/localization/index.ts`: `SheetKey`, `LocaleData.sheets` | Nine sheet-label keys, the same names as the two category unions. | Add keys only if the new steps or a custom-color label need them; the locale parity gates apply. | `likely` |
 | `packages/core/scripts/build-locales.ts`: `buildSheets` | A hard-coded nine-key label table per locale, using game-client wording from the terminology glossary. | Add labels here and in the glossary if new keys are added. | `unknown` |
 | `packages/core/src/index.ts`: `CharacterColorService` and the chara exports | The barrel exports the color service and the chara resolver, provider and slot types. | Any new export needs a version bump and a `@public` tag; the barrel itself needs no change. | `unknown` |
@@ -141,7 +141,7 @@ Every locale row applies to all six locale files, not only `apps/web-app/src/loc
 
 ### Discord `/swatch`
 
-The command takes a `.chara` file and nothing else, and it matches by hex, so a picked color is already matched; what assumes a sheet is how the result is presented.
+The command takes a `.chara` file and optional `order:` and `slot:` choices but no typed color, and it matches by hex, so a picked color is already matched; what assumes a sheet is how the result is presented.
 
 | Place | Today | What changes | Basis |
 | --- | --- | --- | --- |
@@ -151,12 +151,12 @@ The command takes a `.chara` file and nothing else, and it matches by hex, so a 
 | `packages/bot-logic/src/commands/swatch.ts`: `UNUSABLE_REASONS` | Unusable colors are an invalid index, an index in the 96-127 gap, or a missing clan, gender or palette entry. | Review which reasons still apply per slot once a slot can hold an RGB value; older index-based files still need them. | `likely` |
 | `packages/bot-logic/src/commands/swatch.ts`: `SLOT_KEYS`, `SLOT_OPTION_IDS`, `SLOT_OPTION_NAME_KEYS`, `COLOUR_FIELDS` | Seven `slot:` options over ten slot kinds, each with a short; face paint is one slot with no color field. | Decide which new slots get a short, an option and a color field, and whether face paint splits into three; follows core's `CharaSlotId`. | `file format` |
 | `packages/bot-logic/src/commands/chara-identity.ts`: `getCharacterColors`, `readCharaForTools` | A shared color service is passed to core's resolver to look the file's indices up in the per-clan and per-gender palettes. | Follow core's facade if its signature or palette data changes; otherwise keep it for older files. | `unknown` |
-| `packages/svg/src/swatch-card.ts`: `SwatchCardRow.addr`, `addrWarn` | The row lead is a grid address or OFF GRID in amber, in a 56 px column at 11 px mono. | Pick the sub-line for free colors: a short tag, the hex (a 7-character hex fits the column) or none; update the doc comments. | `likely` |
+| `packages/svg/src/swatch-card.ts`: `SwatchCardRow.addr`, `addrWarn` | The row lead is a grid address or OFF GRID in amber, in a 56 px column at 11 px mono. | Pick the sub-line for free colors: a short tag, the hex (check that seven characters fit the 56 px column) or none; update the doc comments. | `likely` |
 | `packages/bot-logic/src/i18n/locales/en.json`: `card.offGridShort` | "OFF GRID", the amber short on the card, in six locales; it must fit the 56 px lead. | Rename it or add a free-color key in all six locales, under the locale-quality gate and the 56 px fit. | `likely` |
 | `packages/bot-logic/src/i18n/locales/en.json`: `card.swatchOffGrid` | The embed line "{slot} off grid, index {index}, live {float}". | Reword it or add a free-color line in all six locales. | `likely` |
 | `packages/bot-logic/src/i18n/locales/en.json`: `card.swatchUnusable` | Says some colors were not matched because the file stores an invalid value or lacks the clan or gender they need. | Reword after the `UNUSABLE_REASONS` review, in six locales. | `likely` |
 | `packages/bot-logic/src/i18n/locales/en.json`: `card.slotSkin` to `card.slotLimbal`, `card.swatchSlotName` | Short column heads and sentence names for the seven `slot:` choices. | Add a short, a sentence name and a choice label per new slot in six locales, if any slot is added. | `file format` |
-| `packages/bot-logic/src/i18n/locales/en.json`: `manual.topics.characterFile.body`, `manual.swatch.description` | The /manual text lists the slots and says off-grid colors are matched by live value and flagged OFF GRID. | Update both strings in six locales once free-color handling is decided, and the slot list if it grows. | `likely` |
+| `packages/bot-logic/src/i18n/locales/en.json`: `manual5.topics.characterFile.body`, `manual.swatch.description` | The /manual text lists the slots and says off-grid colors are matched by live value and flagged OFF GRID. | Update both strings in six locales once free-color handling is decided, and the slot list if it grows. | `likely` |
 | `apps/discord-worker/src/commands/schemas.ts`: swatch command schema, `slot` choices | A required `file:` attachment, `order:` and a `slot:` with seven choices; no index, clan, gender or race option. | Add choices with matching locale keys if slots grow; whether to accept a typed hex is a product decision. | `file format` |
 | `apps/discord-worker/src/handlers/commands/swatch.ts`: `SLOT_VALUES` | A third hard-coded copy of the seven slot values, validating the incoming option. | Update it together with the other two slot lists if slots change. | `file format` |
 
@@ -204,7 +204,7 @@ The image route and the card already accept any hex. The sheet assumptions are o
 | `packages/core/scripts/build-locales.test.ts` | describe `character-creation sheet names are the game client wording (TERM-021)` | Core: `SheetKey` labels |
 | `packages/bot-logic/src/commands/swatch.test.ts` | describe `BUG-006: off-grid eyes keep their L/R marker`; describe `slots the file leaves without an index` | Discord: OFF GRID and index states |
 | `packages/svg/src/swatch-card.test.ts` | `flags an OFF GRID address in the warn ink, quiet label ink otherwise` | Discord: card address lead |
-| `apps/discord-worker/src/commands/localize.test.ts` | swatch `slot:` choice values (seven) | Discord: slot list |
+| `apps/discord-worker/src/commands/localize.test.ts` | `localizes all twelve swatch and preset choices while retaining emoji and canonical values` (its swatch `slot` row lists the seven values) | Discord: slot list |
 | `apps/og-worker/src/og-data-generator.test.ts` | describe `BUG-021: the Swatch card reads the cell address the SPA actually shares` | OG worker: cell address resolution |
 | `apps/og-worker/src/services/og-strings.test.ts` | describe `swatch sheet descriptions`, `SHEET_KEYS` | OG worker: sheet-aware sentences |
 
@@ -217,7 +217,7 @@ The image route and the card already accept any hex. The sheet assumptions are o
 | `docs/projects/web-app/tools.md` | THIS CHARACTER clause: "R·C grid address or amber `OFF GRID`", "five-row excerpt around a picked cell" | Decide how a free-picker slot shows (hex or RGB, perhaps an ORIGIN/NEW pair) instead of an address or OFF GRID; keep OFF GRID only for palettes. | `likely` |
 | `docs/projects/web-app/tools.md` | The reader paragraph: evidence states, `indexGap`, "at most 64" | Revisit once the .chara storage format for free colors is known. | `file format` |
 | `docs/projects/web-app/tools.md` | `**Config (`SwatchConfig`):**` | Document any picker state added to `SwatchConfig`, and whether race and gender still apply to skin. | `likely` |
-| `docs/projects/web-app/tools.md` | `**Share params**` of the Swatch Matcher (`loadFromShareUrl()` / `getShareParams()`) | Define how a picker color is shared (for example slot plus hex) and whether race and gender are still written for skin. | `announced` |
+| `docs/projects/web-app/tools.md` | `**Share params**` of the Swatch Matcher (`loadFromShareUrl()` / `getShareParams()`) | Define how a picker color is shared (for example slot plus hex) and whether race and gender are still written for skin. Its `hex` row calls a bare color a reverse match; the code selects the sheet cell with exactly that color, so correct the row as well. | `announced` |
 | `docs/projects/og-worker/overview.md` | `/swatch` share-grammar row (`?slot=`, `?hex=` fallback) | Update the documented crawler query when the swatch share URL changes. | `likely` |
 | `docs/user-guides/web-app/swatch-matcher.md` | Intro and `### Pick a swatch from the grid` | Add a picker section (hue ring, S/B square, H/S/B sliders, `#` hex field, ORIGIN and NEW) and revise the intro. | `announced` |
 | `docs/user-guides/web-app/swatch-matcher.md` | CLAN & GENDER readout bullet under `### Drop a `.chara` file` | Narrow "hair and skin are looked up on the right sheet" to the sheets that stay per-race palettes. | `likely` |
@@ -256,20 +256,20 @@ The image route and the card already accept any hex. The sheet assumptions are o
 - `docs/projects/web-app/tools.md` `swatch`: tool table row holds only route, key and legacy name.
 - `docs/reference/glossary.md` `### Swatch Matcher`: the definition (colors sampled from character customization) stays true.
 - `docs/user-guides/discord-bot/favorites-collections.md` `/preferences`: its `clan` and `gender` row already says nothing consults them.
-- `apps/web-app/src/components/swatch-tool.ts` `applyCustomColor`, `selectCustomColor`, `closestDyeTo`, `calculateColorDistance`: work on bare hex strings and already handle free colors.
+- `apps/web-app/src/components/swatch-tool.ts` `selectCustomColor`, `closestDyeTo`, `calculateColorDistance`: work on bare hex strings and already handle free colors.
 - `apps/web-app/src/components/swatch-tool.ts` `updateHandoffRow`, `updateMatchResults`, `updateSwatchLayout`, `setMarketConfig`: use only the hex, layout or market data.
 - `apps/web-app/src/components/glamour-tool.ts`, `glamour-block.ts`: the Glamour Reader works on gear dyes and models; its clan and gender are gear rules.
 - `apps/web-app/src/components/palette-slots.ts`, `v4/result-card.ts`: no character color or sheet concept.
 - `apps/web-app/src/services/chara-file-loader.ts`, `chara-session-service.ts`, `chara-resolve-service.ts`, `workers/chara-inspection.worker.ts`: load, hold or relay the file, or map gear; no palette assumption of their own.
 - `apps/web-app/src/services/share-service.ts` `generateTitle`, `generateDescription` (swatch case): generic text with no sheet reference.
 - `apps/web-app/src/shared/tool-config-types.ts` `ConfigKey`, and the sidebar's max results, matching method, display options and dye filters: color-agnostic.
-- `packages/core/src/chara.ts`, `chara-game-rules.ts`, `chara-gposers.ts`, `chara-twins.ts`, `chara-models.ts`, `chara-limits.ts`, `chara-library-resolve.ts`: re-export, gear or file-size code with no palette logic.
+- `packages/core/src/chara.ts`, `chara-game-rules.ts`, `chara-gposers.ts`, `chara-twins.ts`, `chara-models.ts`, `chara-limits.ts`: re-export, gear or file-size code with no palette logic. `chara-library-resolve.ts` only picks a palette provider and passes it on, so it changes only if `createCharaPaletteProvider` does.
 - `packages/core/src/services/color/ColorConverter.ts`: `hexToRgb`, `rgbToHsv` and `hsvToRgb` already exist, so hex and HSB conversion needs no new core math.
 - `packages/core/src/services/localization/TranslationProvider.ts` `getSheetName`: a generic key lookup that changes only if `SheetKey` does.
 - `packages/bot-logic/src/commands/swatch.ts` `nearestDye`, `winningHex`, `REFUSED_FIELD_CODES`: match any hex or read issue codes and activation state.
 - `packages/svg/src/swatch-card.ts` beyond the address lead: header, name and ΔE columns take any hex.
 - `apps/discord-worker/src/commands/registry.ts`, `localize.ts`, `src/index.ts` dispatch: roster entry, generic choice localization and plain dispatch.
-- `apps/stoat-worker`: has no swatch command; the `/swatch` share URL in the bot is a plain link with no query grammar.
+- `apps/stoat-worker`: has no swatch command handler (the name appears only in a parser list); the `/swatch` share URL in the bot is a plain link with no query grammar.
 - `apps/og-worker/src/services/og-strings.ts` swatch entries, `og-params.ts` `clampInt`, `OG_MAX_SWATCH_LIMIT`, and `og-embed.ts` `swatch.descriptionDefault`: hex-target wording and dye-match counts.
 - `apps/api-worker` chara routes, `docs/reference/chara.md`, `docs/projects/api-worker/endpoints.md`, `telemetry/schema.ts`: the .chara resolver carries gear model keys only, and `swatch` there is a tool id.
 - `docs/projects/web-app/components.md`, `overview.md`, `docs/architecture/overview.md`, `docs/user-guides/index.md`: generic one-line tool descriptions that stay accurate.
@@ -278,7 +278,7 @@ The image route and the card already accept any hex. The sheet assumptions are o
 - `docs/user-guides/web-app/glamour-reader.md`, `docs/user-guides/web-app/favorites-collections.md` (Save character colors): no palette assumption.
 - `docs/versions.md`, `docs/architecture/dependency-graph.md`, `docs/specifications/*`, root `README.md`: release notes, a tree line, unrelated preset strips, no palette claims.
 - `apps/presets-api`, `apps/moderation-worker`, `packages/test-utils`, root `scripts/`: no character-color code or factories.
-- `apps/web-app/public/sitemap.xml`, `apps/web-app/index.html`: plain `/swatch` URL, no sheet text.
+- `apps/web-app/public/sitemap.xml`: plain `/swatch` URL, no sheet text.
 - api-worker VitePress theme (`DocsHome.vue`, `LiveStrip.vue`, `live.ts`): `swatch` there means dye swatch strips or a glyph name.
 - `tools.character` uses in `router-service.ts`, `v4-app-header.ts`, `welcome-modal.ts`, `tool-handoff.ts`, `glamour-tool.ts`: tool name only.
 - `packages/svg/src/frame.ts` generic amber warn tier, `packages/core/src/blending/blending.ts` and `PaletteService.ts` comments, `packages/types/src/index.ts` re-exports: no sheet assumption.
@@ -287,13 +287,13 @@ The image route and the card already accept any hex. The sheet assumptions are o
 
 ## XIVCharaKit and the producers
 
-A `.chara` file is read by [XIVCharaKit](https://github.com/FlashGalatine/XIVCharaKit), which `@xivdyetools/core` pins to one exact version. The kit decides what a stored value means: it reads each customize color as a one-byte index, looks it up in a palette this repository supplies, and reports eight fixed slots, each with a grid address or an off-grid verdict. Core only projects that result for the web app and the bot. So the file side of this change starts upstream:
+A `.chara` file is read by [XIVCharaKit](https://github.com/FlashGalatine/XIVCharaKit), which `@xivdyetools/core` pins to one exact version. The kit decides what a stored value means: it reads each customize color as a one-byte index, looks it up in a palette this repository supplies, and reports eight fixed slots, each read as a palette cell with a grid address, or as off grid, extended only, inactive or unresolved. Core only projects that result for the web app and the bot. So the file side of this change starts upstream:
 
 1. **The producers move first.** Anamnesis, Ktisis and Brio each decide how to write a picked color. They may not do it at the same time or in the same way.
 2. **XIVCharaKit follows them.** Its TODO is recorded in the kit's `docs/compatibility.md`, under [Evercold color-picker follow-up](https://github.com/FlashGalatine/XIVCharaKit/blob/main/docs/compatibility.md#evercold-color-picker-follow-up): watch each producer's releases from the Evercold release on, run the kit's producer refresh, establish the new field names, encoding and precedence from source and from real exports, and only then change the reader and its public types.
 3. **This repository follows the kit.** Once a kit version reads the new files, core's pin moves deliberately and the rows marked `file format` above can be decided.
 
-Until then, a file with an unusual color takes the existing off-grid path: a slot whose color is not a sheet cell shows as OFF GRID in the web app and on the `/swatch` card. If picked colors arrive that way, OFF GRID stops being the exception and becomes the usual case, and its warning color and wording no longer fit.
+Until then, a slot whose live color is not a sheet cell shows as OFF GRID in the web app and on the `/swatch` card, while a stored index the kit cannot use leaves the slot unmatched. How a file that holds a picked color will read is not known. If picked colors arrive as off-grid live colors, OFF GRID stops being the exception and becomes the usual case, and its warning color and wording no longer fit.
 
 ## Markers in the code
 
@@ -306,7 +306,7 @@ Nine `TODO(evercold-picker)` comments mark the web-app code that steps 1 to 4 ch
 | `apps/web-app/src/services/share-service.ts` | the swatch share parameters |
 | `apps/web-app/src/components/v4/config-sidebar.ts` | the check that shows CLAN & GENDER |
 
-The markers are in the web app only. The affected code in `packages/types`, `packages/core`, `packages/bot-logic`, `packages/svg`, `apps/discord-worker` and `apps/og-worker` is listed above instead: a comment added there would redeploy up to seven production workers on merge without changing what any of them does.
+The markers are in the web app only. The affected code in `packages/types`, `packages/core`, `packages/bot-logic`, `packages/svg`, `apps/discord-worker` and `apps/og-worker` is listed above instead: a comment added there would start up to seven production deploys on merge (six workers and the web app, for a change in `packages/types`) without changing what any of them does.
 
 ## How this note was made
 
