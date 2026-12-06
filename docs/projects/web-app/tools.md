@@ -198,7 +198,7 @@ On read, the restored colors replace the roll with equal synthetic shares (the l
 | `limit` | max results, clamped to 1–6 |
 | `hex` | bare-color reverse match (`color` accepted as the legacy alias; `parseSharedHex`) |
 
-**Planned, not built (Evercold, 2027-02-23).** The eye, hair and skin grids give way to the creator's free picker, which the 2026-12-04 broadcast showed on the skin step as an HSB picker with a hex field. The TODO, the evidence and the list of affected code are in the [research note](../../research/2026-12-04-evercold-color-picker/README.md); `TODO(evercold-picker)` comments mark the web-app code it changes.
+**Planned, not built (Evercold, 2027-02-23).** The Swatch Matcher is to offer the creator's free picker, which the 2026-12-04 broadcast showed on the skin step as an HSB picker with a hex field. Which grids give way to it is not settled: according to the broadcast's captions the 8.0 character creator (which this repository takes to be Evercold's) keeps a palette mode beside the picker for skin and hair, and puts lip color on the picker too (see the [follow-up of 2026-12-05](../../research/2026-12-04-evercold-color-picker/2026-12-05-broadcast-captions.md)). The TODO, the evidence and the list of affected code are in the [research note](../../research/2026-12-04-evercold-color-picker/README.md); `TODO(evercold-picker)` comments mark the web-app code it changes.
 
 ## 10. Glamour Reader — design 1a/1b + export sheet 2c
 
