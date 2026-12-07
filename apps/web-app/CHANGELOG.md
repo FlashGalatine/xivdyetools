@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.18.6] - 2026-12-07
+
+### Fixed
+
+- The Swatch Matcher's Evercold notice said the preset palettes were being retired. The official benchmark guide (read 2026-12-07) says the character creator keeps them and adds a full color mode for eye, hair, and skin colors. The notice title and body are reworded in all six locales, and the notice no longer says what this tool will do at launch.
+
+### Changed
+
+- The Evercold notice also shows on the Highlights sheet, since the guide lets highlights switch to full color mode. The constant that lists the sheets keeps its name.
+
 ## [5.18.5] - 2026-11-22
 
 ### Fixed

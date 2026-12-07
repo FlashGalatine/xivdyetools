@@ -1774,6 +1774,46 @@ describe('SwatchTool', () => {
     });
   });
 
+  describe('the Evercold notice', () => {
+    const notice = () => rightPanel.querySelector('.evercold-notice');
+
+    it.each(['eyeColors', 'hairColors', 'highlightColors', 'skinColors'] as const)(
+      'shows on the %s sheet',
+      async (colorSheet) => {
+        tool = mount();
+        tool.setConfig({ colorSheet });
+        await flush();
+
+        expect(notice()).not.toBeNull();
+      }
+    );
+
+    it.each([
+      'tattooColors',
+      'lipColorsDark',
+      'lipColorsLight',
+      'facePaintColorsDark',
+      'facePaintColorsLight',
+    ] as const)('stays hidden on the %s sheet', async (colorSheet) => {
+      tool = mount();
+      tool.setConfig({ colorSheet });
+      await flush();
+
+      expect(notice()).toBeNull();
+    });
+
+    it('goes away when the sheet changes from a noticed one to a palette-only one', async () => {
+      tool = mount();
+      tool.setConfig({ colorSheet: 'highlightColors' });
+      await flush();
+      expect(notice()).not.toBeNull();
+
+      tool.setConfig({ colorSheet: 'facePaintColorsDark' });
+      await flush();
+      expect(notice()).toBeNull();
+    });
+  });
+
   describe('the swatch grid', () => {
     /** Every colour cell currently in the grid. */
     const swatches = (): HTMLButtonElement[] =>
