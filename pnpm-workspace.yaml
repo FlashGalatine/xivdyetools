@@ -39,21 +39,27 @@ overrides:
   # Dependabot alerts #28-#32 (2026-12-07). All three packages are transitive
   # and reached only through devDependencies (`pnpm why <pkg> -r --prod` is
   # empty for each), so no deployed worker and no published package carries
-  # them. Each entry is a floor for the vulnerable range only - the
-  # `pkg@range` selector leaves any other major line alone - and stays inside
-  # the major the parents already use:
+  # them. Each entry is a floor for the vulnerable range only - with the
+  # `pkg@range` selector, a dependent whose declared range does not overlap
+  # it is left alone - and stays inside the major the parents already use:
   # - cross-spawn 7.0.6 via eslint and cross-env: GHSA-ghv9-86vm-4v8m
   #   (critical) and GHSA-m6qr-m48x-3xhh (high) are fixed in 7.1.0,
   #   GHSA-w3gc-668g-rf8f (high) in 7.1.1. Windows-only cmd.exe escaping.
   #   Keep the `<8` bound: the `latest` tag is 8.0.0, which an open `>=`
   #   range would select.
-  # - ws 8.21.0 via wrangler > miniflare (local dev/test emulator, never in
-  #   a deployed worker): GHSA-37g9-w4hg-h9qr (high), unbounded automatic
-  #   pong queue, fixed in 8.23.0.
+  # - ws 8.21.0 via wrangler > miniflare (the wrangler CLI and its local
+  #   dev/test emulator, never in a deployed worker): GHSA-37g9-w4hg-h9qr
+  #   (high), unbounded automatic pong queue, fixed in 8.23.0. miniflare
+  #   pins `ws` to exactly 8.21.0, so this entry moves it past its declared
+  #   version. It patches only the copy miniflare loads from node_modules:
+  #   wrangler's cli.js and miniflare's dist also carry ws 8.21.0 bundled
+  #   inside them, which no override reaches. Those go with a wrangler
+  #   release built on ws >= 8.23.0; drop this entry at that bump.
   # - minimatch 11.0.8 via eslint, typescript-eslint and rimraf > glob:
   #   GHSA-3924-r96c-gp9w (low), fixed in 11.0.10.
-  # Drop an entry once every parent's own range starts at or above its floor
-  # (a fresh resolve without the entry no longer lists a lower version).
+  # Drop the cross-spawn and minimatch entries once every parent's own range
+  # starts at or above the floor (a fresh resolve without the entry no
+  # longer lists a lower version).
   'cross-spawn@>=7.0.0 <7.1.1': '>=7.1.1 <8'
   'ws@>=8.0.0 <8.23.0': '>=8.23.0 <9'
   'minimatch@>=11.0.6 <11.0.10': '>=11.0.10 <12'
