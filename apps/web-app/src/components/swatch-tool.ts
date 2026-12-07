@@ -165,23 +165,36 @@ const MAX_RESULTS_LIMIT = 6;
 const RACE_SPECIFIC_CATEGORIES: ColorCategory[] = ['hairColors', 'skinColors'];
 
 /**
- * Categories whose preset palettes are retired by the Evercold expansion
- * (February 23, 2027): eye, hair, and skin colors switch to a free color picker
- * in the character creator, so these preset grids will be replaced by a
- * color-picker input. A notice banner is shown while they remain.
- * (highlightColors may join this set if hair highlights are confirmed to use
- * the free picker too.)
+ * The sheets that show the Evercold notice: the colors the official benchmark
+ * guide names for the full color mode of the Evercold (patch 8.0, February 23,
+ * 2027) character creator, which are skin, eye, and hair (fur for Hrothgar),
+ * plus highlights through the per-picker toggle. The palettes stay in the
+ * game, so these grids stay too; the notice says so.
  *
- * TODO(evercold-picker): build that input. The 2026-12-04 Letter from the
- * Producer LIVE showed the creator's picker on the Skin Color step: an HSB
- * picker (a hue ring around a saturation/brightness square, plus H, S and B
- * sliders) with a hex field for an exact value, and ORIGIN / NEW chips. Offer
- * the same here for each category that goes free: skin is confirmed, eye and
- * hair are announced, and the creator's other color steps are not yet known.
- * Affected areas and open questions:
+ * The constant keeps its earlier name because dated research notes cite it.
+ *
+ * TODO(evercold-picker): build a full color input beside the palettes. The
+ * 2026-12-04 Letter from the Producer LIVE showed the creator's picker on the
+ * Skin Color step: an HSB picker (a hue ring around a saturation/brightness
+ * square, plus H, S and B sliders) with a hex field for an exact value, and
+ * ORIGIN / NEW chips. What is known now: the full color mode covers skin, eye,
+ * and hair (fur for Hrothgar), and each picker toggles separately when a step
+ * has several, as with highlights (official guide). Lip color and face paint
+ * stay palette-only (official guide). In the 2026-12-07 benchmark, the skin
+ * picker limits S and B per race and, for Hyur, Elezen and Miqo'te, per clan
+ * and gender. H, S and B are whole numbers: a pasted hex code was kept as
+ * typed, and moving the S slider one step and back replaced it with the color
+ * of the whole numbers shown (#E4DFD0 reads 45, 9, 89 and became #E3DECF;
+ * #332618 reads 31, 53, 20 and stayed #332618). Affected areas and open
+ * questions:
  * docs/research/2026-12-04-evercold-color-picker/README.md
  */
-const EVERCOLD_DEPRECATED_CATEGORIES: ColorCategory[] = ['eyeColors', 'hairColors', 'skinColors'];
+const EVERCOLD_DEPRECATED_CATEGORIES: ColorCategory[] = [
+  'eyeColors',
+  'hairColors',
+  'highlightColors',
+  'skinColors',
+];
 
 /**
  * Default values. Each one is also what the tool showed when no v3 key
@@ -1677,10 +1690,10 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
    * Update the color grid
    */
   /**
-   * Show or remove the Evercold deprecation notice above the swatch grid,
-   * depending on whether the active category's preset palette is being
-   * retired (eye/hair/skin → free color picker in the Evercold expansion,
-   * February 23, 2027).
+   * Show or remove the Evercold notice above the swatch grid, depending on
+   * whether the active category is one the Evercold character creator also
+   * offers in a full color mode (eye, hair, highlights, skin). The notice says
+   * the palettes stay and a full color mode is added.
    */
   private updateEvercoldNotice(): void {
     const parent = this.colorGridContainer?.parentElement;

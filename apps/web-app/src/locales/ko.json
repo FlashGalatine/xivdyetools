@@ -95,8 +95,8 @@
       "noColorSelected": "그리드에서 색상을 선택하여 일치하는 염료를 찾으세요",
       "male": "남성",
       "female": "여성",
-      "evercoldNoticeTitle": "Evercold(2027년 2월 23일): 프리셋 팔레트 지원 종료 예정",
-      "evercoldNotice": "확장팩 Evercold에서는 눈, 머리카락, 피부 색상을 컬러 피커로 자유롭게 선택할 수 있게 됩니다. 출시 후 이 프리셋 견본은 컬러 피커로 대체될 예정입니다."
+      "evercoldNoticeTitle": "Evercold(2027년 2월 23일): 팔레트 유지, 풀 컬러 모드 추가",
+      "evercoldNotice": "Evercold 캐릭터 제작 화면에 눈, 머리, 피부 색상용 풀 컬러 모드가 추가되고 팔레트도 유지됩니다. 일부 팔레트 미리보기 색이 바뀔 수 있고, 이 견본은 현재 게임 기준입니다."
     },
     "glamour": {
       "title": "코디 리더",

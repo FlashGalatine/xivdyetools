@@ -2,6 +2,13 @@
 
 ---
 
+## Web-App Version 5.18.6 — December 7, 2026
+
+### Swatch Matcher
+
+- **The palettes are staying.** The Evercold notice wrongly said the preset palettes were being retired. Evercold keeps them and adds a full color mode for eye, hair, and skin colors.
+- **Highlights sheet.** The corrected notice, in all six languages, also appears on the Highlights sheet, since highlights can use the full color mode too.
+
 ## Web-App Version 5.18.5 — November 22, 2026
 
 ### Swatch Matcher

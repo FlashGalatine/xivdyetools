@@ -49,7 +49,7 @@ Every swatch has a grid address — **R3·C5** means row 3, column 5, counted th
 
 ### Evercold notice
 
-The Eye, Hair and Skin sheets carry a note: *"Evercold (February 23, 2027): preset palettes are being retired."* Those three are switching to a free color picker in the Evercold expansion, and the preset swatches here will be replaced by a picker when it launches. The other four palettes are not affected.
+The Eye, Hair, Highlights and Skin sheets carry a note about Evercold (February 23, 2027). The expansion's character creator adds a full color mode for eye, hair and skin colors (fur color for Hrothgar), which highlights can switch to separately, and colors can still be chosen from the palettes. Some palette previews may change with the expansion. This tool shows the palette swatches as they are in the current game. Lip color and face paint stay palette-only and gain new colors in Evercold.
 
 ---
 

@@ -95,8 +95,8 @@
       "noColorSelected": "Wähle eine Farbe aus dem Raster, um passende Farbstoffe zu finden",
       "male": "Männlich",
       "female": "Weiblich",
-      "evercoldNoticeTitle": "Evercold (23. Februar 2027): Vorgegebene Paletten werden eingestellt",
-      "evercoldNotice": "Mit der Erweiterung Evercold lassen sich Augen-, Haar- und Hautfarben frei über einen Farbwähler auswählen. Diese vorgegebenen Farbfelder werden dann hier durch einen Farbwähler ersetzt."
+      "evercoldNoticeTitle": "Evercold (23. Februar 2027): Paletten bleiben, neuer Vollfarbmodus",
+      "evercoldNotice": "Evercolds Charaktereditor erhält einen Vollfarbmodus für Augen-, Haar- und Hautfarben und behält die Paletten. Einige Palettenvorschauen können sich ändern; diese Farbfelder zeigen den aktuellen Stand im Spiel."
     },
     "glamour": {
       "title": "Projektionsleser",
