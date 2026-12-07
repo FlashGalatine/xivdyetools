@@ -36,6 +36,27 @@ overrides:
   # (vitepress), postcss, css-tree and magicast pin ^1.2.x, and the lockfile
   # kept 1.2.1 for them. Drop this once a fresh resolve no longer lists 1.2.1.
   source-map-js: '>=1.2.2'
+  # Dependabot alerts #28-#32 (2026-12-07). All three packages are transitive
+  # and reached only through devDependencies (`pnpm why <pkg> -r --prod` is
+  # empty for each), so no deployed worker and no published package carries
+  # them. Each entry is a floor for the vulnerable range only - the
+  # `pkg@range` selector leaves any other major line alone - and stays inside
+  # the major the parents already use:
+  # - cross-spawn 7.0.6 via eslint and cross-env: GHSA-ghv9-86vm-4v8m
+  #   (critical) and GHSA-m6qr-m48x-3xhh (high) are fixed in 7.1.0,
+  #   GHSA-w3gc-668g-rf8f (high) in 7.1.1. Windows-only cmd.exe escaping.
+  #   Keep the `<8` bound: the `latest` tag is 8.0.0, which an open `>=`
+  #   range would select.
+  # - ws 8.21.0 via wrangler > miniflare (local dev/test emulator, never in
+  #   a deployed worker): GHSA-37g9-w4hg-h9qr (high), unbounded automatic
+  #   pong queue, fixed in 8.23.0.
+  # - minimatch 11.0.8 via eslint, typescript-eslint and rimraf > glob:
+  #   GHSA-3924-r96c-gp9w (low), fixed in 11.0.10.
+  # Drop an entry once every parent's own range starts at or above its floor
+  # (a fresh resolve without the entry no longer lists a lower version).
+  'cross-spawn@>=7.0.0 <7.1.1': '>=7.1.1 <8'
+  'ws@>=8.0.0 <8.23.0': '>=8.23.0 <9'
+  'minimatch@>=11.0.6 <11.0.10': '>=11.0.10 <12'
 
 # Explicit build-script policy (pnpm 11 `allowBuilds` map — replaces the
 # pnpm 10 onlyBuiltDependencies/ignoredBuiltDependencies pair): no dependency
