@@ -1425,8 +1425,8 @@
     "hexLabel": "Code hexadécimal",
     "copy": "Copier le code hexadécimal",
     "paste": "Coller le code hexadécimal",
-    "previous": "PRÉCÉDENT",
-    "current": "ACTUEL",
+    "previous": "PRÉCÉDENTE",
+    "current": "ACTUELLE",
     "rgb": "RVB {rgb}",
     "hexInvalid": "Saisissez un code hexadécimal à six chiffres"
   }
