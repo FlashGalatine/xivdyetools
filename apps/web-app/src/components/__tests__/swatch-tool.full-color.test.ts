@@ -20,6 +20,8 @@ import { createTestContainer, cleanupTestContainer } from '../../__tests__/compo
 import { mockDyes } from '../../__tests__/mocks/services';
 import type { FullColorPanelOptions } from '../swatch-full-color';
 import { amber } from '../chara-ui';
+import { ShareService } from '@services/share-service';
+import { ToastService } from '@services/toast-service';
 
 interface MountRecord {
   options: FullColorPanelOptions;
@@ -204,6 +206,9 @@ const FULL_COLOR_CATEGORIES = ['eyeColors', 'hairColors', 'highlightColors', 'sk
 /** The mock palette's first cell (see the core mock above). */
 const FIRST_HEX = '#0A0A0A';
 
+/** Where jsdom starts; the share-link tests move it and put it back. */
+const INITIAL_URL = window.location.href;
+
 interface ToolInternals {
   selectionContext: { source: string; hex?: string; category?: string } | null;
   selectedColor: unknown;
@@ -248,6 +253,7 @@ describe('SwatchTool full color mode', () => {
 
   afterEach(() => {
     tool?.destroy();
+    window.history.replaceState(null, '', INITIAL_URL);
     CharaSessionService.setSession(null);
     cleanupTestContainer(container);
     vi.restoreAllMocks();
@@ -311,6 +317,15 @@ describe('SwatchTool full color mode', () => {
     tool!.setConfig({ colorSheet: category as SwatchConfig['colorSheet'] });
     await flush();
   };
+  type ShareButtonEl = HTMLElement & {
+    shareParams: Record<string, unknown>;
+    disabled: boolean;
+    shareOrigin: string;
+    share: () => void;
+  };
+  const shareButton = () => rightPanel.querySelector('v4-share-button') as ShareButtonEl;
+  const openLink = (query: string) =>
+    window.history.replaceState(null, '', `/swatch/?${query}&v=1`);
 
   describe('gate off (production)', () => {
     it('renders no mode switch on any chip', async () => {
@@ -336,6 +351,34 @@ describe('SwatchTool full color mode', () => {
       expect(fc.loads).toBe(0);
       expect(cells()).toHaveLength(24);
       expect(grid().style.display).not.toBe('none');
+    });
+
+    it('gate off: the same link takes the legacy path and renders no switch', async () => {
+      // The legacy form: a bare hex selects the sheet cell with exactly that color.
+      openLink(`slot=eyeColors&hex=${FIRST_HEX.slice(1)}`);
+      tool = mount();
+      await flush();
+      await flush();
+
+      expect(fc.loads).toBe(0);
+      expect(modeSwitch()).toBeNull();
+      expect(host()).toBeNull();
+      expect(outlined().map((c) => c.dataset.index)).toEqual(['0']);
+      expect(internals().selectionContext).toEqual({ source: 'grid' });
+      expect(shareButton().shareParams).toMatchObject({ slot: 'eyeColors', i: 0 });
+      expect(shareButton().shareParams.hex).toBeUndefined();
+      expect(shareButton().shareOrigin).toBe('production');
+
+      // A color with no cell selects nothing, as before.
+      tool.destroy();
+      openLink('slot=eyeColors&hex=C08060');
+      tool = mount();
+      await flush();
+      await flush();
+      expect(fc.loads).toBe(0);
+      expect(internals().selectionContext).toBeNull();
+      expect(outlined()).toHaveLength(0);
+      expect(shareButton().disabled).toBe(true);
     });
   });
 
@@ -834,6 +877,238 @@ describe('SwatchTool full color mode', () => {
         expect(panelShown()).not.toBeNull();
         expect(fc.mounts).toHaveLength(1);
         expect(internals().selectionContext?.source).toBe('slot');
+      });
+
+      it('an off-grid highlights slot returns the Hair chip to Palette too', async () => {
+        // The Hair chip shows the Highlights picker beside its own.
+        tool = mount();
+        await flush();
+        await showChip('hairColors');
+        await switchToFull();
+
+        internals().pickCharaSlot('#AA3344', null, 'highlights');
+
+        expect(internals().fullColorMode.hairColors).toBe(false);
+        expect(panelShown()).toBeNull();
+        expect(internals().fullColorPanel).toBeNull();
+        expect(grid().style.display).not.toBe('none');
+        expect(modeButton('palette').getAttribute('aria-checked')).toBe('true');
+        expect(internals().selectionContext?.source).toBe('slot');
+      });
+    });
+
+    describe('sharing and reopening a picked color (Task 6)', () => {
+      it('shares slot + hex (+ race and gender for skin only), never i', async () => {
+        tool = mount();
+        await flush();
+        expect(shareButton().disabled).toBe(true);
+        await switchToFull();
+
+        // PREVIOUS is selected at once, so Share is live with it.
+        expect(shareButton().disabled).toBe(false);
+        expect(shareButton().shareParams).toEqual({
+          slot: 'eyeColors',
+          hex: FIRST_HEX.slice(1),
+          algo: expect.any(String),
+          limit: 3,
+        });
+
+        commitHex('eyeColors', '#abcdef');
+        expect(shareButton().shareParams).toMatchObject({ slot: 'eyeColors', hex: 'ABCDEF' });
+        expect(Object.keys(shareButton().shareParams).sort()).toEqual([
+          'algo',
+          'hex',
+          'limit',
+          'slot',
+        ]);
+
+        // Hair is a race sheet too, but its picker is no cell of it: no race or gender.
+        await showChip('hairColors');
+        await switchToFull();
+        expect(Object.keys(shareButton().shareParams).sort()).toEqual([
+          'algo',
+          'hex',
+          'limit',
+          'slot',
+        ]);
+        expect(shareButton().shareParams.slot).toBe('hairColors');
+
+        await showChip('skinColors');
+        await switchToFull();
+        commitHex('skinColors', '#C08060');
+        expect(shareButton().shareParams).toEqual({
+          slot: 'skinColors',
+          hex: 'C08060',
+          algo: expect.any(String),
+          limit: 3,
+          race: 'Midlander',
+          gender: 'Male',
+        });
+        expect('i' in shareButton().shareParams).toBe(false);
+      });
+
+      it('asks ShareService for the beta origin for a picker selection and not for a cell', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+        const generateUrl = vi.spyOn(ShareService, 'generateUrl');
+        tool = mount();
+        await flush();
+
+        // A cell: the production origin, asked for by nothing.
+        const cellHex = cells()[2].title.split(' · ')[1];
+        cells()[2].click();
+        expect(shareButton().shareOrigin).toBe('production');
+        shareButton().share();
+        await vi.waitFor(() => expect(generateUrl).toHaveBeenCalledTimes(1));
+        expect(generateUrl.mock.calls[0][1]).toBeUndefined();
+        expect(generateUrl.mock.results[0].value.url).toMatch(
+          /^https:\/\/xivdyetools\.app\/swatch\//
+        );
+        await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+        await flush();
+
+        // A picked color (PREVIOUS is the cell): beta.
+        await switchToFull();
+        expect(shareButton().shareOrigin).toBe('beta');
+        shareButton().share();
+        await vi.waitFor(() => expect(generateUrl).toHaveBeenCalledTimes(2));
+        expect(generateUrl.mock.calls[1][1]).toEqual({ origin: 'beta' });
+        const url = new URL(generateUrl.mock.results[1].value.url as string);
+        expect(url.origin).toBe('https://beta.xivdyetools.app');
+        expect(url.pathname).toBe('/swatch/');
+        expect(url.searchParams.get('hex')).toBe(cellHex.slice(1));
+        expect(url.searchParams.get('slot')).toBe('eyeColors');
+        expect(url.searchParams.get('i')).toBeNull();
+        await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+
+        // Back to Palette: nothing selected, the origin is production again.
+        modeButton('palette').click();
+        expect(shareButton().shareOrigin).toBe('production');
+        expect(shareButton().disabled).toBe(true);
+      });
+
+      it('reopens a slot + hex link in full color with that color selected', async () => {
+        openLink('slot=skinColors&hex=c08060&race=Highlander&gender=Female&algo=oklab&limit=5');
+        tool = mount();
+        await vi.waitFor(() => expect(panelShown()).not.toBeNull());
+        await flush();
+
+        // The link's settings reach the controller once, as for any link (BUG-019).
+        expect(vi.mocked(ConfigController.getInstance().setConfig).mock.calls).toEqual([
+          [
+            'swatch',
+            {
+              colorSheet: 'skinColors',
+              race: 'Highlander',
+              gender: 'Female',
+              matchingMethod: 'oklab',
+              maxResults: 5,
+            },
+          ],
+        ]);
+        expect(modeButton('full').getAttribute('aria-checked')).toBe('true');
+        expect(fc.mounts).toHaveLength(1);
+        // PREVIOUS is the first palette color; the link's hex is CURRENT.
+        expect(fc.mounts[0].options.previous).toEqual({ skinColors: FIRST_HEX });
+        expect(fc.mounts[0].options.subrace).toBe('Highlander');
+        expect(fc.mounts[0].options.gender).toBe('Female');
+        const field = host()!.querySelector<HTMLInputElement>('[data-fc="hex"]')!;
+        expect(field.value.replace('#', '').toUpperCase()).toBe('C08060');
+
+        expect(internals().selectionContext).toEqual({
+          source: 'picker',
+          hex: '#C08060',
+          category: 'skinColors',
+        });
+        expect(internals().selectedColor).toBeNull();
+        expect(lastMatch().color.hex).toBe('#C08060');
+        expect(lastMatch().options).toEqual({ count: 5, matchingMethod: 'oklab' });
+        expect(cards()).toHaveLength(5);
+        expect(internals().selectionCardContainer.textContent).toContain('#C08060');
+        expect(internals().selectionCardContainer.textContent).not.toContain(FIRST_HEX);
+
+        // Sharing it again gives the same link back.
+        expect(shareButton().shareParams).toEqual({
+          slot: 'skinColors',
+          hex: 'C08060',
+          algo: 'oklab',
+          limit: 5,
+          race: 'Highlander',
+          gender: 'Female',
+        });
+        expect(shareButton().shareOrigin).toBe('beta');
+        expect(shareButton().disabled).toBe(false);
+      });
+
+      it('reopens an all-digit hex on the eye chip, which the link parser reads as a number', async () => {
+        openLink('slot=eyeColors&hex=123456');
+        tool = mount();
+        await vi.waitFor(() => expect(panelShown()).not.toBeNull());
+        await flush();
+
+        expect(internals().selectionContext).toEqual({
+          source: 'picker',
+          hex: '#123456',
+          category: 'eyeColors',
+        });
+        expect(lastMatch().color.hex).toBe('#123456');
+      });
+
+      it('selects nothing when the tool is destroyed during the import', async () => {
+        openLink('slot=eyeColors&hex=C08060');
+        tool = mount();
+        const pendingHost = host();
+        tool.destroy();
+        await flush();
+        await flush();
+
+        expect(fc.mounts).toHaveLength(0);
+        expect(pendingHost?.childElementCount ?? 0).toBe(0);
+        expect(internals().selectionContext).toBeNull();
+        tool = null;
+      });
+
+      it('gate on: slot=tattooColors + hex, and a malformed hex, take the legacy path', async () => {
+        openLink(`slot=tattooColors&hex=${FIRST_HEX.slice(1)}`);
+        tool = mount();
+        await flush();
+        await flush();
+
+        expect(modeSwitch()).toBeNull();
+        expect(fc.mounts).toHaveLength(0);
+        expect(outlined().map((c) => c.dataset.index)).toEqual(['0']);
+        expect(internals().selectionContext).toEqual({ source: 'grid' });
+        expect(shareButton().shareParams).toMatchObject({ slot: 'tattooColors', i: 0 });
+        expect(shareButton().shareOrigin).toBe('production');
+
+        tool.destroy();
+        const toastError = vi.spyOn(ToastService, 'error');
+        openLink('slot=eyeColors&hex=zz12');
+        tool = mount();
+        await flush();
+        await flush();
+
+        // One toast, as the legacy path gives, and the chip stays in Palette.
+        expect(toastError).toHaveBeenCalledTimes(1);
+        expect(internals().fullColorMode.eyeColors).not.toBe(true);
+        expect(modeButton('palette').getAttribute('aria-checked')).toBe('true');
+        expect(fc.mounts).toHaveLength(0);
+        expect(internals().selectionContext).toBeNull();
+      });
+
+      it('a link with i keeps selecting the cell even when hex is also present', async () => {
+        openLink('slot=eyeColors&i=5&hex=C08060');
+        tool = mount();
+        await flush();
+        await flush();
+
+        expect(outlined().map((c) => c.dataset.index)).toEqual(['5']);
+        expect(internals().selectionContext).toEqual({ source: 'grid' });
+        expect(modeButton('palette').getAttribute('aria-checked')).toBe('true');
+        expect(panelShown()).toBeNull();
+        expect(fc.mounts).toHaveLength(0);
+        expect(shareButton().shareParams).toMatchObject({ slot: 'eyeColors', i: 5 });
+        expect(shareButton().shareOrigin).toBe('production');
       });
     });
   });

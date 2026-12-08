@@ -10,7 +10,7 @@
 import { html, css, CSSResultGroup, TemplateResult, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { BaseLitComponent } from './base-lit-component';
-import { ShareService, type ShareParams } from '@services/share-service';
+import { ShareService, type ShareOrigin, type ShareParams } from '@services/share-service';
 import type { ToolId } from '@services/router-service';
 import { LanguageService } from '@services/index';
 import { logger } from '@shared/logger';
@@ -94,6 +94,13 @@ export class ShareButton extends BaseLitComponent {
    */
   @property({ type: Object })
   shareParams: Record<string, unknown> = {};
+
+  /**
+   * The site the link opens. Only the Swatch Matcher's full color selection
+   * (beta) sets `'beta'`; every other share keeps the production default.
+   */
+  @property({ attribute: false })
+  shareOrigin: ShareOrigin = 'production';
 
   /**
    * Compact mode - icon only, no text
@@ -297,8 +304,11 @@ export class ShareButton extends BaseLitComponent {
         return;
       }
 
-      // Generate and copy URL
-      const result = await ShareService.shareAndCopy(shareData);
+      // Generate and copy URL. The default origin is asked for by nothing.
+      const result =
+        this.shareOrigin === 'production'
+          ? await ShareService.shareAndCopy(shareData)
+          : await ShareService.shareAndCopy(shareData, { origin: this.shareOrigin });
 
       if (result) {
         // Show copied state

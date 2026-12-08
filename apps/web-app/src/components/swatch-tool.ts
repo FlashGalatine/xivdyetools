@@ -471,6 +471,8 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
   private fullColorHost: HTMLElement | null = null;
   /** Bumped by every mount and teardown: a lazy import that resolves late mounts nothing. */
   private fullColorToken = 0;
+  /** A share link's picked color, CURRENT when its chip's panel mounts (then cleared). */
+  private fullColorLink: { category: FullColorCategory; hex: string } | null = null;
 
   constructor(container: HTMLElement, options: SwatchToolOptions) {
     super(container);
@@ -1659,11 +1661,18 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
         : gridRef.paletteBase
       : null;
     // A slot is a palette cell: its chip goes back to Palette first. An off-grid
-    // slot has no cell, so its chip is the one its slot belongs to.
+    // slot has no cell, so its chip is the one its slot belongs to, and the
+    // shown Hair chip too for Highlights: it shows that picker beside its own.
     const chip = gridRef ? target : (SLOT_FULL_COLOR[slot] ?? null);
-    if (isColorCategory(chip) && isFullColorCategory(chip) && this.fullColorMode[chip]) {
-      this.fullColorMode[chip] = false;
-      if (chip === this.colorCategory) this.destroyFullColorPanel();
+    const chips = [chip];
+    if (!gridRef && chip === 'highlightColors' && this.colorCategory === 'hairColors') {
+      chips.push(this.colorCategory);
+    }
+    for (const c of chips) {
+      if (isColorCategory(c) && isFullColorCategory(c) && this.fullColorMode[c]) {
+        this.fullColorMode[c] = false;
+        if (c === this.colorCategory) this.destroyFullColorPanel();
+      }
     }
     this.selectionContext = { source: 'slot', hex, gridRef, slotKey: slot };
     // BUG-024 (2026-10-04 deep-dive): the slot replaces a grid pick. Its
@@ -1994,6 +2003,10 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
         const mod = await import('./swatch-full-color');
         const host = this.fullColorHost;
         if (token !== this.fullColorToken || this.isDestroyed || !host) return;
+        // A share link's color goes to the mount that lands for its chip. A
+        // superseded mount leaves it; clearForwardSelection drops it.
+        const linked = this.fullColorLink?.category === category ? this.fullColorLink.hex : null;
+        if (linked) this.fullColorLink = null;
         this.fullColorPanelCategory = category;
         this.fullColorPanel = mod.mountFullColorPanel(host, {
           category,
@@ -2002,6 +2015,12 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
           gender: this.gender,
           onSelect: (picked, hex) => this.selectPickedColor(picked, hex),
         });
+        // Mounting selected PREVIOUS; a link's color replaces it in the same task,
+        // so the picker, the matches and the card all end on the link's color.
+        if (linked) {
+          this.fullColorPanel.setColor(category, linked);
+          this.selectPickedColor(category, linked);
+        }
         // The panel selected PREVIOUS before it was assigned: redraw what reads its skin range.
         this.updateSelectionCard();
         if (this.reverseDyeHex) this.updateReverseResults();
@@ -3059,6 +3078,8 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
    */
   private clearForwardSelection(): void {
     if (this.selectionContext?.source === 'picker') this.selectionContext = null;
+    // A share link's color not yet shown goes too (a chip change, Palette, a slot pick).
+    this.fullColorLink = null;
     this.selectedColor = null;
     this.matchedDyes = [];
     this.updateSwatchSelection();
@@ -3091,13 +3112,31 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
    * Get parameters for generating a share URL
    * Includes color sheet info so recipients see the correct palette
    *
-   * TODO(evercold-picker): a color from the free picker has no cell address,
-   * and a bare hex in a link is the legacy form that loads the sheet cell with
-   * exactly that color. Decide how a picked color is shared, together with the
-   * OG worker, which reads the same link. See
+   * A picked color (full color, beta) has no cell: it is shared as its chip
+   * and hex with no `i`, plus race and gender for skin only, and the link is
+   * built on beta (updateShareButton).
+   * TODO(evercold-picker): the OG worker's wording for a picked color (it
+   * describes the link as a plain color match), the production origin once full
+   * color is released, and `.chara` picked colors. See
    * docs/research/2026-12-04-evercold-color-picker/README.md
    */
   private getShareParams(): Record<string, unknown> {
+    const picked = this.sharedPick();
+    if (picked) {
+      const params: Record<string, unknown> = {
+        slot: picked.category,
+        hex: picked.hex.replace('#', '').toUpperCase(),
+        algo: this.matchingMethod,
+        limit: this.maxResults,
+      };
+      // The skin range note reads the clan and gender; the other pickers have no range.
+      if (picked.category === 'skinColors') {
+        params.race = this.subrace;
+        params.gender = this.gender;
+      }
+      return params;
+    }
+
     if (!this.selectedColor) return {};
 
     // Confirmed grammar: slot + i. A character swatch is identified by its
@@ -3125,9 +3164,19 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
    */
   private updateShareButton(): void {
     if (this.shareButton) {
+      const picked = this.sharedPick() !== null;
       this.shareButton.shareParams = this.getShareParams();
-      this.shareButton.disabled = !this.selectedColor;
+      // Full color exists on beta only, so its link opens beta; every other stays on production.
+      this.shareButton.shareOrigin = picked ? 'beta' : 'production';
+      this.shareButton.disabled = !this.selectedColor && !picked;
     }
+  }
+
+  /** The picked color a link would carry: a picker selection, never beside a cell. */
+  private sharedPick(): { category: FullColorCategory; hex: string } | null {
+    const ctx = this.selectionContext;
+    if (!FULL_COLOR_MODE || this.selectedColor || ctx?.source !== 'picker') return null;
+    return ctx.category && ctx.hex ? { category: ctx.category, hex: ctx.hex } : null;
   }
 
   /**
@@ -3161,6 +3210,23 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
         hasChanges = true;
         logger.info(`[SwatchTool] Switched to color sheet: ${slotParam}`);
       }
+    }
+
+    // Full color (beta): `slot` on a skin, eye, hair or highlights sheet with a
+    // valid `hex` and no `i` is a picked color. Every other link reads as before.
+    let fullColorLink: { category: FullColorCategory; hex: string } | null = null;
+    // Set only when checked here, so a malformed hex is reported once.
+    let linkHex: string | null | undefined;
+    const linkSlot = params.slot;
+    if (
+      FULL_COLOR_MODE &&
+      params.i === undefined &&
+      params.hex !== undefined &&
+      isColorCategory(linkSlot) &&
+      isFullColorCategory(linkSlot)
+    ) {
+      linkHex = ShareService.parseSharedHex(params.hex);
+      if (linkHex) fullColorLink = { category: linkSlot, hex: linkHex.toUpperCase() };
     }
 
     // For race-specific sheets, load race and gender. A loaded .chara file
@@ -3248,9 +3314,15 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
 
     // Legacy hex links (pre-slot+i) still resolve by colour match
     const sharedHexRaw = params.hex ?? params.color; // `color` accepted as legacy alias
-    if (sharedIndex === null && sharedHexRaw && typeof sharedHexRaw === 'string') {
-      // Normalize hex color (add # prefix if missing)
-      const hexColor = ShareService.parseSharedHex(sharedHexRaw);
+    if (
+      !fullColorLink &&
+      sharedIndex === null &&
+      sharedHexRaw &&
+      typeof sharedHexRaw === 'string'
+    ) {
+      // Normalize hex color (add # prefix if missing). A hex the full color
+      // check above already rejected (and reported) is not parsed twice.
+      const hexColor = linkHex === undefined ? ShareService.parseSharedHex(sharedHexRaw) : linkHex;
       if (!hexColor) return;
 
       // Ensure colors are loaded before searching
@@ -3273,6 +3345,14 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
           `[SwatchTool] Shared color ${hexColor} not found in color sheet (${this.colorCategory})`
         );
       }
+    }
+
+    // The chip opens in Full color; its mount makes the link's color CURRENT and selects it.
+    if (fullColorLink && !this.isDestroyed) {
+      this.fullColorMode[fullColorLink.category] = true;
+      this.fullColorLink = fullColorLink;
+      hasChanges = true;
+      logger.info('[SwatchTool] Loaded a full color selection from share URL');
     }
 
     if (hasChanges) {

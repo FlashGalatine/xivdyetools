@@ -96,6 +96,22 @@ describe('ShareService', () => {
           ShareService.validateShareParams({ tool: 'swatch', params: { slot: 'eyes' } })
         ).toEqual(['Missing required parameter: slot + i (or hex)']);
       });
+
+      it('validates a swatch link with slot + hex and no i', () => {
+        // A full color selection (beta): the picker's color on its chip, no cell.
+        expect(
+          ShareService.validateShareParams({
+            tool: 'swatch',
+            params: { slot: 'skinColors', hex: 'C08060', algo: 'ciede2000', limit: 3 },
+          })
+        ).toEqual([]);
+        expect(
+          ShareService.validateShareParams({
+            tool: 'swatch',
+            params: { slot: 'eyeColors', hex: 'C0806' },
+          })
+        ).toEqual(['Invalid hex color: C0806']);
+      });
     });
 
     describe('gradient', () => {
@@ -384,6 +400,39 @@ describe('ShareService', () => {
       expect(q.get('hexB')).toBe('112233');
       expect(q.get('dyeB')).toBeNull();
       expect(q.get('ratio')).toBe('75');
+    });
+
+    it('builds on beta.xivdyetools.app only when asked', () => {
+      const data = {
+        tool: 'swatch' as const,
+        params: { slot: 'eyeColors', hex: 'AABBCC', algo: 'ciede2000' as const, limit: 3 },
+      };
+      const beta = ShareService.generateUrl(data, { origin: 'beta' }).url;
+      expect(beta.startsWith('https://beta.xivdyetools.app/swatch/')).toBe(true);
+      expect(new URL(beta).searchParams.get('hex')).toBe('AABBCC');
+      expect(new URL(beta).searchParams.get('v')).toBe('1');
+
+      expect(ShareService.generateUrl(data).url.startsWith('https://xivdyetools.app/swatch/')).toBe(
+        true
+      );
+      expect(
+        ShareService.generateUrl(data, { origin: 'production' }).url.startsWith(
+          'https://xivdyetools.app/swatch/'
+        )
+      ).toBe(true);
+    });
+
+    it('shareAndCopy copies the link built on the origin it is given', async () => {
+      const writeText = vi.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+      const data = { tool: 'swatch' as const, params: { slot: 'eyeColors', hex: 'AABBCC' } };
+
+      const beta = await ShareService.shareAndCopy(data, { origin: 'beta' });
+      expect(beta?.url.startsWith('https://beta.xivdyetools.app/swatch/')).toBe(true);
+      expect(writeText).toHaveBeenLastCalledWith(beta?.url);
+
+      const production = await ShareService.shareAndCopy(data);
+      expect(production?.url.startsWith('https://xivdyetools.app/swatch/')).toBe(true);
     });
   });
 
