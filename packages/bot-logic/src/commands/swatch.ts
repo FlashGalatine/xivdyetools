@@ -117,6 +117,13 @@ const INVALID_COLOR_ECHO_MAX = 32;
 
 const SHARE_URL = 'https://xivdyetools.app/swatch';
 
+/**
+ * The typed-color path's link. Full color mode exists on the beta web app only,
+ * so the production Swatch Matcher has nothing to show for it. Becomes
+ * SHARE_URL when the mode reaches production.
+ */
+const FULL_COLOR_SHARE_URL = 'https://beta.xivdyetools.app/swatch';
+
 /** kind → slot-short locale key (leftEye/rightEye share the eyes label). */
 const SLOT_KEYS: Record<ImportedCharaSlot['kind'], string> = {
   skin: 'card.slotSkin',
@@ -368,7 +375,7 @@ export async function executeSwatch(input: SwatchInput): Promise<SwatchResult> {
         targetHex: hex,
         targetText: `${t.t('card.swatchFullColor')} ${hex}`,
         title,
-        description: `\`${hex}\`\n${SHARE_URL}`,
+        description: `\`${hex}\`\n${FULL_COLOR_SHARE_URL}`,
         t,
         locale,
         theme: input.theme,

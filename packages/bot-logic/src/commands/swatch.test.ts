@@ -122,7 +122,8 @@ describe('typed color', () => {
     expect(result.svgString).toContain('Full color');
     expect(result.embed.color).toBe(0x7b7dbd);
     expect(result.embed.description).toContain('`#7B7DBD`');
-    expect(result.embed.description).toContain('https://xivdyetools.app/swatch');
+    // Full color is beta only, so the link goes where the mode exists.
+    expect(result.embed.description).toBe('`#7B7DBD`\nhttps://beta.xivdyetools.app/swatch');
   });
 
   it('accepts no-hash and 3-digit shorthand', async () => {
