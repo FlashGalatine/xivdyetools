@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.10.0] - 2026-12-07
+
+### Added
+
+- `/swatch color:` on the **beta bot only**: a typed hex (`#7B7DBD`, `7B7DBD`, `#ABC`) with no file shows the five nearest dyes (ΔE2000, all dyes) on the same sheet as `slot:`. It exists only where `env.ENVIRONMENT` is not `production`, and stays beta-only until the feature leaves beta (planned with the Evercold expansion, 2027-02-23). On production the option is not registered, and a `color` value from a stale client is ignored: the reply is the missing-file reply, exactly as before. With neither a file nor a color on beta the reply says to attach a `.chara` file or give a color. A file given with a color wins and the embed says the color was ignored; a color that is not a hex gets one error reply (the input echoed sanitised) and no outcome mark. Needs bot-logic 5.1.0.
+- `commandsFor({ swatchFullColor })` builds the command set to publish. `register-commands` publishes `color:` (and makes `file` optional) only when `SWATCH_FULL_COLOR=1`, which the beta workflow sets; unset, the payload is the production schema byte for byte. The script refuses `SWATCH_FULL_COLOR=1` without `DISCORD_GUILD_ID` (the option is guild-only, and the script reads `.env`), before it calls Discord.
+
+### Changed
+
+- `gen-option-description-keys.ts` reads the beta command set, so regenerating the option-description keys keeps `commands.swatch.options.color`.
+- The beta workflow's skipped-registration notice says a manual beta registration needs `SWATCH_FULL_COLOR=1`.
+
 ## [5.9.13] - 2026-11-22
 
 ### Fixed

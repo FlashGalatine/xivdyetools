@@ -6,7 +6,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { HARMONY_TYPES } from '@xivdyetools/bot-logic';
-import { commands as COMMAND_SCHEMAS, commandsFor } from './schemas.js';
+import { commands as COMMAND_SCHEMAS, commandsFor, swatchFullColorScopeError } from './schemas.js';
 import { QUICK_PICKS } from '../services/budget/quick-picks.js';
 import { WORLD_NAME_MAX_LENGTH } from '../services/preferences.js';
 
@@ -381,5 +381,18 @@ describe('commandsFor (beta-only /swatch color option)', () => {
     const file = findOption(['file'], swatch.options) as Option & { required?: boolean };
     expect(file.required).toBe(true);
     expect(findOption(['color'], swatch.options)).toBeUndefined();
+  });
+});
+
+describe('swatchFullColorScopeError (color: is guild-only)', () => {
+  it('refuses the beta option on a global registration', () => {
+    expect(swatchFullColorScopeError({ swatchFullColor: true, guildId: undefined })).toMatch(/guild-only/);
+    expect(swatchFullColorScopeError({ swatchFullColor: true, guildId: '' })).toMatch(/guild-only/);
+  });
+
+  it('allows it with a guild id, and allows every registration without the option', () => {
+    expect(swatchFullColorScopeError({ swatchFullColor: true, guildId: '123' })).toBeNull();
+    expect(swatchFullColorScopeError({ swatchFullColor: false, guildId: undefined })).toBeNull();
+    expect(swatchFullColorScopeError({ swatchFullColor: false, guildId: '123' })).toBeNull();
   });
 });

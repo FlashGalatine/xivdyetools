@@ -1433,3 +1433,17 @@ export function commandsFor(options: { swatchFullColor: boolean }): typeof comma
     return { ...cmd, options: swatchOptions };
   }) as unknown as typeof commands;
 }
+
+/**
+ * Registration guard: the beta-only `color:` option is guild-scoped. Returns an
+ * error message when `swatchFullColor` is set without a guild id (a global PUT
+ * would publish `color:` to every server, and register-commands loads `.env`
+ * through dotenv, so a local file could do that by accident), else null.
+ */
+export function swatchFullColorScopeError(options: {
+  swatchFullColor: boolean;
+  guildId: string | undefined;
+}): string | null {
+  if (!options.swatchFullColor || options.guildId) return null;
+  return 'SWATCH_FULL_COLOR=1 is the beta-only /swatch color: option and is guild-only. Set DISCORD_GUILD_ID, or unset SWATCH_FULL_COLOR for a global registration.';
+}

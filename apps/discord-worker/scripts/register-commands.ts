@@ -11,7 +11,8 @@
  * For development, you can also set:
  * - DISCORD_GUILD_ID: Register commands to a specific guild (faster updates)
  * - SWATCH_FULL_COLOR=1: Publish the beta-only /swatch `color:` option (the
- *   beta workflow sets it; production registration must never set it)
+ *   beta workflow sets it; production registration must never set it). It is
+ *   guild-only: with no DISCORD_GUILD_ID the script refuses to run.
  *
  * @see https://discord.com/developers/docs/interactions/application-commands
  */
@@ -22,7 +23,7 @@ import 'dotenv/config';
 // Command Definitions
 // ============================================================================
 
-import { commands, commandsFor } from '../src/commands/schemas.js';
+import { commands, commandsFor, swatchFullColorScopeError } from '../src/commands/schemas.js';
 import { COMMAND_REGISTRY } from '../src/commands/registry.js';
 import { localizeCommands, countLocalizations, LOCALE_CODES } from '../src/commands/localize.js';
 import { initializeLocale } from '@xivdyetools/bot-logic';
@@ -63,6 +64,15 @@ async function registerCommands() {
     process.exit(1);
   }
 
+  // The beta-only color: option may never reach a global registration (this
+  // script loads .env through dotenv, so a stray local value could do that).
+  const swatchFullColor = process.env.SWATCH_FULL_COLOR === '1';
+  const scopeError = swatchFullColorScopeError({ swatchFullColor, guildId });
+  if (scopeError) {
+    console.error(`Error: ${scopeError}`);
+    process.exit(1);
+  }
+
   // Determine the registration URL
   // Guild commands update instantly, global commands take up to 1 hour
   const url = guildId
@@ -72,7 +82,6 @@ async function registerCommands() {
   // F-03 (2026-08-20 i18n audit): attach description_localizations /
   // name_localizations from the bot-logic locale files before publishing.
   await Promise.all(LOCALE_CODES.map((locale) => initializeLocale(locale)));
-  const swatchFullColor = process.env.SWATCH_FULL_COLOR === '1';
   const payload = localizeCommands(commandsFor({ swatchFullColor }));
   const localized = countLocalizations(payload);
 
