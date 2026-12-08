@@ -1417,5 +1417,17 @@
     },
     "empty": "Diese Datei trägt keine Ausrüstung.",
     "dropBody": "Anamnesis, Ktisis oder Brio. Jedes Teil, das der Charakter trägt, samt seinen Farbstoffen."
+  },
+  "fullColor": {
+    "hue": "Farbton",
+    "saturation": "Sättigung",
+    "brightness": "Helligkeit",
+    "hexLabel": "Hex-Code",
+    "copy": "Hex-Code kopieren",
+    "paste": "Hex-Code einfügen",
+    "previous": "VORHER",
+    "current": "AKTUELL",
+    "rgb": "RGB-Wert {rgb}",
+    "hexInvalid": "Gib einen sechsstelligen Hex-Code ein"
   }
 }

@@ -21,6 +21,10 @@
   "All": {
     "fr": "agreement with three head nouns: Tout (chip set), Toutes (catégories), Tous (préréglages)"
   },
+  "CURRENT": {
+    "fr": "agreement: ACTUELLE for the current release (feminine, changelog.currentTag) vs ACTUEL for the current color (masculine, fullColor.current)",
+    "ja": "最新 'latest' for the current release vs 現在 'now' for the current color in the picker"
+  },
   "Clear": {
     "*": "verb 'clear the field' (common.clear) vs the Clear distinctness tier, an adjective"
   },

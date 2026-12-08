@@ -1417,5 +1417,17 @@
     },
     "empty": "이 파일에는 장비가 없습니다.",
     "dropBody": "Anamnesis, Ktisis, Brio 지원. 캐릭터가 착용한 모든 장비와 염색."
+  },
+  "fullColor": {
+    "hue": "색상",
+    "saturation": "채도",
+    "brightness": "명도",
+    "hexLabel": "Hex 코드",
+    "copy": "Hex 코드 복사",
+    "paste": "Hex 코드 붙여넣기",
+    "previous": "이전",
+    "current": "현재",
+    "rgb": "RGB 값 {rgb}",
+    "hexInvalid": "6자리 Hex 코드를 입력하세요"
   }
 }

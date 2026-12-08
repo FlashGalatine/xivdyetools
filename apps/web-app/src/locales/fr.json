@@ -1417,5 +1417,17 @@
     },
     "empty": "Ce fichier ne porte aucun équipement.",
     "dropBody": "Anamnesis, Ktisis ou Brio. Toutes les pièces que porte le personnage, avec leurs teintures."
+  },
+  "fullColor": {
+    "hue": "Teinte",
+    "saturation": "Saturation",
+    "brightness": "Luminosité",
+    "hexLabel": "Code hexadécimal",
+    "copy": "Copier le code hexadécimal",
+    "paste": "Coller le code hexadécimal",
+    "previous": "PRÉCÉDENT",
+    "current": "ACTUEL",
+    "rgb": "RVB {rgb}",
+    "hexInvalid": "Saisissez un code hexadécimal à six chiffres"
   }
 }

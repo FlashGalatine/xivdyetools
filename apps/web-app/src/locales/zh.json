@@ -1417,5 +1417,17 @@
     },
     "empty": "这个文件没有穿戴装备。",
     "dropBody": "支持 Anamnesis、Ktisis 或 Brio。角色穿戴的每件装备及其染剂。"
+  },
+  "fullColor": {
+    "hue": "色相",
+    "saturation": "饱和度",
+    "brightness": "明度",
+    "hexLabel": "十六进制代码",
+    "copy": "复制十六进制代码",
+    "paste": "粘贴十六进制代码",
+    "previous": "之前",
+    "current": "当前",
+    "rgb": "RGB 值 {rgb}",
+    "hexInvalid": "请输入六位十六进制代码"
   }
 }

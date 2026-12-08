@@ -1417,5 +1417,17 @@
     },
     "empty": "This file wears no gear.",
     "dropBody": "Anamnesis, Ktisis or Brio. Every piece the character wears, with its dyes."
+  },
+  "fullColor": {
+    "hue": "Hue",
+    "saturation": "Saturation",
+    "brightness": "Brightness",
+    "hexLabel": "Hex code",
+    "copy": "Copy hex code",
+    "paste": "Paste hex code",
+    "previous": "PREVIOUS",
+    "current": "CURRENT",
+    "rgb": "RGB {rgb}",
+    "hexInvalid": "Enter a six-digit hex code"
   }
 }

@@ -1417,5 +1417,17 @@
     },
     "empty": "このファイルには装備がありません。",
     "dropBody": "Anamnesis / Ktisis / Brio。キャラクターが着ている装備がすべて、その染色とともに読み込まれます。"
+  },
+  "fullColor": {
+    "hue": "色相",
+    "saturation": "彩度",
+    "brightness": "明度",
+    "hexLabel": "Hexコード",
+    "copy": "Hexコードをコピー",
+    "paste": "Hexコードを貼り付け",
+    "previous": "変更前",
+    "current": "現在",
+    "rgb": "RGB値 {rgb}",
+    "hexInvalid": "6桁のHexコードを入力してください"
   }
 }

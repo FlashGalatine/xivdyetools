@@ -119,7 +119,8 @@
     "swatch.itemLinks.teamcraft": "brand - the site names itself in English everywhere",
     "swatch.itemLinks.gamerEscape": "brand - the site names itself in English everywhere",
     "swatch.itemLinks.lodestoneRegion.eu": "cognate - 'Europe' is the French word too",
-    "swatch.itemLinks.lodestoneRegion.fr": "cognate - 'France' is the French word too"
+    "swatch.itemLinks.lodestoneRegion.fr": "cognate - 'France' is the French word too",
+    "fullColor.saturation": "cognate - 'Saturation' is the French word too"
   },
   "ja": {
     "meta.version": "identifier - locale file schema version, not prose",
