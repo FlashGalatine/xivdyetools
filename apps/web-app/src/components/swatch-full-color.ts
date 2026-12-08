@@ -7,7 +7,7 @@
  * The skin range only informs: no color is ever blocked or altered by it.
  */
 import { LanguageService } from '@services/index';
-import { amber } from '@components/chara-ui';
+import { amber, clanGenderParams } from '@components/chara-ui';
 import { FullColorPicker } from '@components/full-color-picker';
 import { hexToHsb } from '@shared/full-color/hsb';
 import {
@@ -15,7 +15,6 @@ import {
   skinLimitsFor,
   type SkinLimits,
 } from '@shared/full-color/skin-color-limits';
-import { SUBRACE_TO_CLAN_KEY } from '@shared/subrace-clan';
 import type { Gender, SubRace } from '@xivdyetools/types';
 
 export type FullColorCategory = 'skinColors' | 'eyeColors' | 'hairColors' | 'highlightColors';
@@ -86,12 +85,10 @@ export function mountFullColorPanel(
     note.replaceChildren();
     const line = document.createElement('div');
     line.style.cssText = `color:${amber()};`;
-    line.textContent = LanguageService.tInterpolate('fullColor.outsideRange', {
-      clan: LanguageService.getClan(SUBRACE_TO_CLAN_KEY[subrace]),
-      gender: LanguageService.t(
-        gender === 'Female' ? 'tools.character.female' : 'tools.character.male'
-      ),
-    });
+    line.textContent = LanguageService.tInterpolate(
+      'fullColor.outsideRange',
+      clanGenderParams(subrace, gender)
+    );
     const source = document.createElement('div');
     source.style.cssText = 'color:var(--theme-text-muted);margin-top:2px;';
     source.textContent = LanguageService.t('fullColor.rangeSource');

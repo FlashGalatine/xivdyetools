@@ -1433,6 +1433,11 @@
     "rangeSource": "范围读取自 Evercold 基准测试，正式发布时可能变化",
     "modePalette": "调色板",
     "modeFull": "全彩",
-    "modeLabel": "颜色选择方式"
+    "modeLabel": "颜色选择方式",
+    "tag": "全彩",
+    "selSentence": "{hex} · 色相 {h} 饱和度 {s} 明度 {b} · RGB 值 {rgb}",
+    "reverseHead": "在捏人界面输入此值",
+    "reverseSet": "将取色器设为此颜色",
+    "reverseInside": "在{clan}{gender}的捏人范围内"
   }
 }

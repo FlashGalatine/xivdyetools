@@ -1433,6 +1433,11 @@
     "rangeSource": "Range read from the Evercold benchmark; it may change at release",
     "modePalette": "Palette",
     "modeFull": "Full color",
-    "modeLabel": "Color selection mode"
+    "modeLabel": "Color selection mode",
+    "tag": "Full color",
+    "selSentence": "{hex} · H {h} S {s} B {b} · RGB {rgb}",
+    "reverseHead": "Enter this in the creator",
+    "reverseSet": "Set the picker to this color",
+    "reverseInside": "Inside the creator's range for {clan} {gender}"
   }
 }

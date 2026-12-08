@@ -72,11 +72,14 @@ import { CharaSheet, saveCharacterColors, type CharaSlotGridRef } from '@compone
 import {
   MONO,
   SANS,
+  amber,
+  clanGenderParams,
   hasValidGridCoordinate,
   slotLabel as charaSlotLabel,
 } from '@components/chara-ui';
 import { CharaSessionService } from '@services/chara-session-service';
 import { FULL_COLOR_MODE } from '@shared/constants';
+import { hexToHsb, hexToRgbText } from '@shared/full-color/hsb';
 // Type-only: the panel itself is a lazy chunk, imported behind FULL_COLOR_MODE.
 import type { FullColorCategory, FullColorPanel } from './swatch-full-color';
 
@@ -893,9 +896,11 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     // or skin palette arrives, so this.colors can still be the previous
     // sheet's. Ranking it would name the old sheet's cells as the new sheet's
     // rows; rank nothing until the right palette is in (the load's
-    // updateColorGrid runs the match again).
+    // updateColorGrid runs the match again). In full color (beta) the grid is
+    // hidden: nothing is ranked or ringed, and the section shows the dye's hex.
     if (
       !this.reverseDyeHex ||
+      this.isFullColorActive() ||
       this.colors.length === 0 ||
       this.colorsKey !== this.currentColorsKey()
     ) {
@@ -982,7 +987,14 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     if (!this.reverseResultsContainer || !this.reverseSection) return;
     clearContainer(this.reverseResultsContainer);
 
-    if (this.reverseMatchedSwatches.length === 0 || !this.reverseDyeHex) {
+    const full = this.reverseDyeHex !== null && this.isFullColorActive();
+    const title = this.reverseSection.querySelector('.section-title');
+    if (title) {
+      title.textContent = LanguageService.t(
+        full ? 'fullColor.reverseHead' : 'swatch.closestSwatchesHead'
+      );
+    }
+    if ((this.reverseMatchedSwatches.length === 0 && !full) || !this.reverseDyeHex) {
       this.reverseSection.style.display = 'none';
       return;
     }
@@ -1066,6 +1078,11 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
 
     sourceCard.addEventListener('click', () => requestPalette(sourceCard));
     this.reverseResultsContainer.appendChild(sourceCard);
+
+    if (full) {
+      this.reverseResultsContainer.appendChild(this.buildFullColorReverse(this.reverseDyeHex));
+      return;
+    }
 
     // Matched swatch rows
     for (const match of this.reverseMatchedSwatches) {
@@ -1201,6 +1218,67 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
 
       this.reverseResultsContainer.appendChild(row);
     }
+  }
+
+  /**
+   * Full color (beta): the reverse dye as a value to enter in the creator, with
+   * Copy and "Set the picker to this color" in place of ranked cells. For skin,
+   * whether it is inside the range (it never blocks the color).
+   */
+  private buildFullColorReverse(dyeHex: string): HTMLElement {
+    const hex = dyeHex.toUpperCase();
+    const block = this.createElement('div', {
+      attributes: {
+        'data-fc-reverse': '',
+        style:
+          'display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px; background: var(--theme-card-background); border: 1px solid var(--theme-border); border-radius: 8px;',
+      },
+    });
+    block.appendChild(
+      this.createElement('span', {
+        className: 'number',
+        textContent: hex,
+        attributes: { style: 'font-size: 15px; color: var(--theme-text); margin-right: auto;' },
+      })
+    );
+    const action = (kind: 'copy' | 'set', label: string, run: () => void): void => {
+      const btn = this.createElement('button', {
+        textContent: label,
+        attributes: {
+          type: 'button',
+          'data-fc-reverse': kind,
+          style:
+            'font-family: inherit; font-size: 12px; padding: 5px 10px; border-radius: 6px; cursor: pointer; border: 1px solid var(--theme-border); background: transparent; color: var(--theme-text);',
+        },
+      });
+      this.on(btn, 'click', run);
+      block.appendChild(btn);
+    };
+    action('copy', LanguageService.t('fullColor.copy'), () => {
+      void navigator.clipboard?.writeText(hex.slice(1)).catch(() => undefined);
+    });
+    action('set', LanguageService.t('fullColor.reverseSet'), () => {
+      const panel = this.fullColorPanel;
+      if (!panel) return;
+      const { category } = panel.getActive();
+      panel.setColor(category, hex);
+      this.selectPickedColor(category, hex);
+    });
+    const inside = this.fullColorPanel?.describeForReverse(hex).insideSkinRange ?? null;
+    if (inside !== null) {
+      block.appendChild(
+        this.createElement('div', {
+          textContent: LanguageService.tInterpolate(
+            inside ? 'fullColor.reverseInside' : 'fullColor.outsideRange',
+            clanGenderParams(this.subrace, this.gender)
+          ),
+          attributes: {
+            style: `width: 100%; font-size: 12px; color: ${inside ? 'var(--theme-text-muted)' : amber()};`,
+          },
+        })
+      );
+    }
+    return block;
   }
 
   /**
@@ -1580,10 +1658,12 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
         ? `${gridRef.paletteBase}${gridRef.variant === 'light' ? 'Light' : 'Dark'}`
         : gridRef.paletteBase
       : null;
-    // A slot is a palette cell: its chip goes back to Palette first.
-    if (isColorCategory(target) && isFullColorCategory(target) && this.fullColorMode[target]) {
-      this.fullColorMode[target] = false;
-      this.destroyFullColorPanel();
+    // A slot is a palette cell: its chip goes back to Palette first. An off-grid
+    // slot has no cell, so its chip is the one its slot belongs to.
+    const chip = gridRef ? target : (SLOT_FULL_COLOR[slot] ?? null);
+    if (isColorCategory(chip) && isFullColorCategory(chip) && this.fullColorMode[chip]) {
+      this.fullColorMode[chip] = false;
+      if (chip === this.colorCategory) this.destroyFullColorPanel();
     }
     this.selectionContext = { source: 'slot', hex, gridRef, slotKey: slot };
     // BUG-024 (2026-10-04 deep-dive): the slot replaces a grid pick. Its
@@ -1648,11 +1728,11 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     const hasResults = this.matchedDyes.length > 0;
 
     // Show empty state when no color selected OR when selected but no results
-    // yet. A sheet-slot pick counts as an answer too (the selection card and
-    // the ringed grid carry it), so it never reads as an empty workspace.
-    const slotPicked = this.selectionContext?.source === 'slot';
+    // yet. A sheet-slot pick or a picked color counts as an answer too (the
+    // selection card carries it), so it never reads as an empty workspace.
+    const answered = this.selectionContext?.source === 'slot' || this.pickedHex() !== null;
     this.emptyStateContainer.style.display =
-      (hasSelection && hasResults) || slotPicked ? 'none' : 'flex';
+      (hasSelection && hasResults) || answered ? 'none' : 'flex';
 
     // Hide match section header when showing empty state
     const matchSection = this.matchResultsContainer.parentElement;
@@ -1922,6 +2002,9 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
           gender: this.gender,
           onSelect: (picked, hex) => this.selectPickedColor(picked, hex),
         });
+        // The panel selected PREVIOUS before it was assigned: redraw what reads its skin range.
+        this.updateSelectionCard();
+        if (this.reverseDyeHex) this.updateReverseResults();
       } catch {
         // A fixed message; the chip goes back to its palette rather than an empty panel.
         logger.warn('[SwatchTool] Full color panel failed to load');
@@ -2269,6 +2352,8 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     let offGrid = false;
     // Translated now, not at pick time: a language switch redraws this card.
     const slotLabel = ctx?.source === 'slot' && ctx.hex ? this.pickedSlotLabel(ctx.slotKey) : null;
+    // Full color (beta): a picked color has no R·C address and no excerpt.
+    const picked = ctx?.source === 'picker' ? ctx : null;
 
     if (ctx?.source === 'slot' && ctx.hex && slotLabel) {
       subjectHex = ctx.hex;
@@ -2288,6 +2373,10 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
         offGrid = true;
         addr = LanguageService.t('swatch.offGrid');
       }
+    } else if (picked?.hex) {
+      subjectHex = picked.hex;
+      tag = LanguageService.t('fullColor.tag').toUpperCase();
+      addr = this.getCategoryDisplayName(picked.category ?? this.colorCategory);
     } else if (this.selectedColor) {
       subjectHex = this.selectedColor.hex;
       anchor = this.selectedColor.index;
@@ -2308,7 +2397,7 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     // otherwise computed against the dye pool with the current method.
     let bestName: string | null = null;
     let bestDelta: string | null = null;
-    if (ctx?.source !== 'slot' && this.matchedDyes.length > 0) {
+    if (ctx?.source !== 'slot' && !picked && this.matchedDyes.length > 0) {
       const top = this.matchedDyes[0];
       bestName = LanguageService.getDyeName(top.dye.itemID) || top.dye.name;
       bestDelta = top.distance.toFixed(BAND_METHOD_DP[this.matchingMethod]);
@@ -2322,7 +2411,16 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
 
     const palette = this.getCategoryDisplayName(this.colorCategory);
     let sentence: string;
-    if (offGrid && slotLabel) {
+    if (picked) {
+      const hsb = hexToHsb(subjectHex);
+      sentence = LanguageService.tInterpolate('fullColor.selSentence', {
+        hex: subjectHex.toUpperCase(),
+        h: hsb.h,
+        s: hsb.s,
+        b: hsb.b,
+        rgb: hexToRgbText(subjectHex),
+      });
+    } else if (offGrid && slotLabel) {
       sentence =
         bestName && bestDelta
           ? LanguageService.tInterpolate('swatch.selSentenceOffGrid', {
@@ -2354,9 +2452,13 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
           : `${palette} ${addr}`;
     }
 
-    const note = offGrid
-      ? `${subjectHex.toUpperCase()} · ${LanguageService.t('swatch.offGridNote')}`
-      : subjectHex.toUpperCase();
+    const note = picked
+      ? bestName && bestDelta
+        ? `${bestName} · Δ ${bestDelta}`
+        : ''
+      : offGrid
+        ? `${subjectHex.toUpperCase()} · ${LanguageService.t('swatch.offGridNote')}`
+        : subjectHex.toUpperCase();
 
     const card = this.createElement('div', {
       attributes: {
@@ -2423,6 +2525,21 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
         },
       })
     );
+    // The skin range note, as under the picker (the panel holds the range).
+    if (
+      picked?.category === 'skinColors' &&
+      this.fullColorPanel?.describeForReverse(subjectHex).insideSkinRange === false
+    ) {
+      left.appendChild(
+        this.createElement('div', {
+          textContent: LanguageService.tInterpolate(
+            'fullColor.outsideRange',
+            clanGenderParams(this.subrace, this.gender)
+          ),
+          attributes: { style: `font-size: 12px; line-height: 1.35; color: ${amber()};` },
+        })
+      );
+    }
     inner.appendChild(left);
 
     // Right column: IN THE CREATOR excerpt (only where an address exists).
@@ -2958,6 +3075,11 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
   public clearDyes(): void {
     this.clearSelection();
     this.clearReverseMatch();
+    // Full color (beta): the picker still shows a color, so it stays the selection.
+    if (this.isFullColorActive() && this.fullColorPanel) {
+      const active = this.fullColorPanel.getActive();
+      this.selectPickedColor(active.category, active.hex);
+    }
     logger.info('[SwatchTool] All selections cleared');
   }
 

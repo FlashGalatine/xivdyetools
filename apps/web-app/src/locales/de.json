@@ -1433,6 +1433,11 @@
     "rangeSource": "Bereich aus dem Evercold-Benchmark gelesen; er kann sich zum Release ändern",
     "modePalette": "Palette",
     "modeFull": "Vollfarbe",
-    "modeLabel": "Farbauswahlmodus"
+    "modeLabel": "Farbauswahlmodus",
+    "tag": "Vollfarbe",
+    "selSentence": "{hex} · F {h} S {s} H {b} · RGB-Wert {rgb}",
+    "reverseHead": "Im Charaktereditor eingeben",
+    "reverseSet": "Farbwähler auf diese Farbe setzen",
+    "reverseInside": "Innerhalb des Charaktereditor-Bereichs für {clan} ({gender})"
   }
 }

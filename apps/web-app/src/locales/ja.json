@@ -1433,6 +1433,11 @@
     "rangeSource": "範囲はEvercoldのベンチマークから取得したもので、正式リリースで変わる可能性があります",
     "modePalette": "パレット",
     "modeFull": "フルカラー",
-    "modeLabel": "色の選択方法"
+    "modeLabel": "色の選択方法",
+    "tag": "フルカラー",
+    "selSentence": "{hex} · 色相 {h} 彩度 {s} 明度 {b} · RGB値 {rgb}",
+    "reverseHead": "キャラクタークリエイトでこの値を入力",
+    "reverseSet": "カラーピッカーをこの色にする",
+    "reverseInside": "{clan}・{gender}のキャラクタークリエイトの範囲内"
   }
 }

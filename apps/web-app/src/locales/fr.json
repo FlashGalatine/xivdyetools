@@ -1433,6 +1433,11 @@
     "rangeSource": "Plage lue dans le benchmark d'Evercold ; elle peut changer à la sortie",
     "modePalette": "Palette",
     "modeFull": "Couleur libre",
-    "modeLabel": "Mode de sélection des couleurs"
+    "modeLabel": "Mode de sélection des couleurs",
+    "tag": "Couleur libre",
+    "selSentence": "{hex} · T {h} S {s} L {b} · RVB {rgb}",
+    "reverseHead": "À saisir dans le créateur",
+    "reverseSet": "Régler le sélecteur sur cette couleur",
+    "reverseInside": "Dans la plage du créateur pour {clan} ({gender})"
   }
 }

@@ -14,11 +14,12 @@ import type { Dye } from '@xivdyetools/types';
 import { makeImportedCharacter, makeImportedSlot } from '../../__tests__/mocks/imported-chara';
 import { SwatchTool } from '../swatch-tool';
 import { CharaSessionService } from '@services/chara-session-service';
-import { ConfigController } from '@services/index';
+import { ColorService, ConfigController } from '@services/index';
 import type { SwatchConfig } from '@shared/tool-config-types';
 import { createTestContainer, cleanupTestContainer } from '../../__tests__/component-utils';
 import { mockDyes } from '../../__tests__/mocks/services';
 import type { FullColorPanelOptions } from '../swatch-full-color';
+import { amber } from '../chara-ui';
 
 interface MountRecord {
   options: FullColorPanelOptions;
@@ -209,6 +210,9 @@ interface ToolInternals {
   buildSelectionExcerpt: (anchor: number) => HTMLElement;
   pickCharaSlot: (hex: string, gridRef: unknown, slot: string) => void;
   fullColorPanel: unknown;
+  fullColorMode: Record<string, boolean>;
+  selectionCardContainer: HTMLElement;
+  reverseSection: HTMLElement;
 }
 
 describe('SwatchTool full color mode', () => {
@@ -580,6 +584,257 @@ describe('SwatchTool full color mode', () => {
         shareParams: Record<string, unknown>;
       };
       expect(share.shareParams.i).not.toBe(-1);
+    });
+
+    describe('selection card and reverse matching (Task 5)', () => {
+      const card = () => internals().selectionCardContainer;
+      const reverseBlock = () => rightPanel.querySelector<HTMLElement>('div[data-fc-reverse]');
+      const reverseSection = () => internals().reverseSection;
+      const rankedRows = () =>
+        Array.from(rightPanel.querySelectorAll('span')).filter((s) =>
+          s.textContent?.startsWith('swatch.rowColumn')
+        );
+      const ringed = () => cells().filter((c) => c.style.boxShadow !== '');
+      /** The tool's OFF GRID / warning amber for the current theme, as the DOM reports it. */
+      const amberColor = (): string => {
+        const probe = document.createElement('div');
+        probe.style.color = amber();
+        return probe.style.color;
+      };
+
+      it('the card shows the Full color tag, hex, H S B and RGB, and no address or excerpt', async () => {
+        tool = mount();
+        await flush();
+        const excerpt = vi.spyOn(internals(), 'buildSelectionExcerpt');
+        await switchToFull();
+        commitHex('eyeColors', '#7B7DBD');
+
+        const text = card().textContent ?? '';
+        expect(card().style.display).toBe('block');
+        expect(text).toContain('FULLCOLOR.TAG');
+        expect(text).toContain('tools.character.eyeColors');
+        // #7B7DBD is H 238 S 35 B 74, RGB 123, 125, 189 (whole numbers)
+        expect(text).toContain('fullColor.selSentence: #7B7DBD/238/35/74/123, 125, 189');
+        // The best dye, as for any selection (distance is flat in this mock: the first dye)
+        expect(text).toContain(`Dye-${mockDyes[0].itemID}`);
+        expect(text).not.toMatch(/R\d+·C\d+/);
+        expect(text).not.toContain('swatch.inGrid');
+        expect(text).not.toContain('swatch.offGrid');
+        expect(text).not.toContain('fullColor.outsideRange');
+        expect(excerpt).not.toHaveBeenCalled();
+      });
+
+      it('the card repeats the range note for a skin color outside the box, not for eye', async () => {
+        tool = mount();
+        await flush();
+        await showChip('skinColors');
+        await switchToFull();
+
+        // Midlander Male: S 5 to 57, B 15 to 90. #C08060 is S 50 B 75.
+        commitHex('skinColors', '#C08060');
+        expect(card().textContent).not.toContain('fullColor.outsideRange');
+
+        commitHex('skinColors', '#0000FF');
+        const note = Array.from(card().querySelectorAll<HTMLElement>('div')).find((d) =>
+          d.textContent?.startsWith('fullColor.outsideRange')
+        );
+        expect(note).toBeDefined();
+        expect(note!.textContent).toBe(
+          'fullColor.outsideRange: clan:midlander/tools.character.male'
+        );
+        // The amber the tool uses for OFF GRID
+        expect(note!.style.color).toBe(amberColor());
+
+        await showChip('eyeColors');
+        await switchToFull();
+        commitHex('eyeColors', '#0000FF');
+        expect(card().textContent).toContain('#0000FF');
+        expect(card().textContent).not.toContain('fullColor.outsideRange');
+      });
+
+      it('the empty state is hidden for a picker selection', async () => {
+        // Even when the filters leave no dye to show
+        mockCharaFindClosestDyes.mockImplementation(() => []);
+        tool = mount();
+        await flush();
+        await switchToFull();
+
+        expect(cards()).toHaveLength(0);
+        const empty = rightPanel.querySelector<HTMLElement>('.v5-empty-state')!;
+        expect(empty.style.display).toBe('none');
+      });
+
+      it('picking a dye in full color shows its hex and no ranked swatches', async () => {
+        tool = mount();
+        await flush();
+        await switchToFull();
+        const picked = internals().selectionContext;
+        const dye = mockDyes[5];
+
+        tool.selectDye(dye);
+
+        const block = reverseBlock();
+        expect(block).not.toBeNull();
+        expect(reverseSection()!.style.display).toBe('flex');
+        expect(block!.textContent).toContain(dye.hex.toUpperCase());
+        expect(block!.querySelector('button[data-fc-reverse="copy"]')).not.toBeNull();
+        expect(block!.querySelector('button[data-fc-reverse="set"]')!.textContent).toBe(
+          'fullColor.reverseSet'
+        );
+        expect(reverseSection()!.textContent).toContain('fullColor.reverseHead');
+        expect(reverseSection()!.textContent).not.toContain('swatch.closestSwatchesHead');
+        // Nothing ranked, nothing ringed or selected on the hidden grid
+        expect(rankedRows()).toHaveLength(0);
+        expect(ringed()).toHaveLength(0);
+        expect(outlined()).toHaveLength(0);
+        expect(internals().selectedColor).toBeNull();
+        expect(internals().selectionContext).toBe(picked);
+        // Eye has no range
+        expect(block!.textContent).not.toContain('fullColor.reverseInside');
+        expect(block!.textContent).not.toContain('fullColor.outsideRange');
+
+        // Copy puts the six digits on the clipboard, as the picker's own Copy does
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+        block!.querySelector<HTMLButtonElement>('button[data-fc-reverse="copy"]')!.click();
+        expect(writeText).toHaveBeenCalledWith(dye.hex.replace('#', '').toUpperCase());
+
+        // Back in Palette, the same dye ranks the grid again
+        modeButton('palette').click();
+        expect(reverseBlock()).toBeNull();
+        expect(rankedRows().length).toBeGreaterThan(0);
+      });
+
+      it('"Set the picker to this color" selects the dye hex and matches it', async () => {
+        // Real distances, so the dye itself is the closest match
+        const rgbDistance = (a: string, b: string): number => {
+          const x = ColorService.hexToRgb(a);
+          const y = ColorService.hexToRgb(b);
+          return Math.hypot(x.r - y.r, x.g - y.g, x.b - y.b);
+        };
+        vi.mocked(ColorService.getDistanceForMethod).mockImplementation(rgbDistance as never);
+        mockCharaFindClosestDyes.mockImplementation(
+          (color: { hex: string }, pool: { getAllDyes: () => Dye[] }, options: { count: number }) =>
+            pool
+              .getAllDyes()
+              .map((dye) => ({ dye, distance: rgbDistance(color.hex, dye.hex) }))
+              .sort((a, b) => a.distance - b.distance)
+              .slice(0, options.count)
+        );
+        try {
+          tool = mount();
+          await flush();
+          await switchToFull();
+          const dye = mockDyes[5];
+          tool.selectDye(dye);
+
+          reverseBlock()!
+            .querySelector<HTMLButtonElement>('button[data-fc-reverse="set"]')!
+            .click();
+
+          expect(internals().selectionContext).toEqual({
+            source: 'picker',
+            hex: dye.hex.toUpperCase(),
+            category: 'eyeColors',
+          });
+          const field = host()!.querySelector<HTMLInputElement>('[data-fc="hex"]')!;
+          expect(`#${field.value.replace('#', '')}`.toUpperCase()).toBe(dye.hex.toUpperCase());
+          expect(lastMatch().color.hex).toBe(dye.hex.toUpperCase());
+          const results = mockCharaFindClosestDyes.mock.results;
+          const top = (
+            results[results.length - 1].value as Array<{ dye: Dye; distance: number }>
+          )[0];
+          expect(top.dye.id).toBe(dye.id);
+          expect(top.distance).toBe(0);
+          expect(cards()[0].data?.dye.id).toBe(dye.id);
+          expect(card().textContent).toContain(`Dye-${dye.itemID}`);
+          // Still no cell on the hidden grid
+          expect(internals().selectedColor).toBeNull();
+          expect(outlined()).toHaveLength(0);
+        } finally {
+          vi.mocked(ColorService.getDistanceForMethod).mockImplementation(() => 15);
+        }
+      });
+
+      it('reverse text says inside/outside for skin only', async () => {
+        tool = mount();
+        await flush();
+        await showChip('skinColors');
+        await switchToFull();
+
+        tool.selectCustomColor('#C08060');
+        expect(reverseBlock()!.textContent).toContain(
+          'fullColor.reverseInside: clan:midlander/tools.character.male'
+        );
+        expect(reverseBlock()!.textContent).not.toContain('fullColor.outsideRange');
+
+        tool.selectCustomColor('#0000FF');
+        const outside = Array.from(reverseBlock()!.querySelectorAll<HTMLElement>('div')).find((d) =>
+          d.textContent?.startsWith('fullColor.outsideRange')
+        );
+        expect(outside!.textContent).toBe(
+          'fullColor.outsideRange: clan:midlander/tools.character.male'
+        );
+        expect(outside!.style.color).toBe(amberColor());
+        expect(reverseBlock()!.textContent).not.toContain('fullColor.reverseInside');
+
+        await showChip('eyeColors');
+        await switchToFull();
+        tool.selectCustomColor('#0000FF');
+        expect(reverseBlock()!.textContent).toContain('#0000FF');
+        expect(reverseBlock()!.textContent).not.toContain('fullColor.reverseInside');
+        expect(reverseBlock()!.textContent).not.toContain('fullColor.outsideRange');
+      });
+
+      it('Clear all dyes clears the reverse dye and re-selects the active picker color', async () => {
+        tool = mount();
+        await flush();
+        await switchToFull();
+        commitHex('eyeColors', '#336699');
+        tool.selectDye(mockDyes[5]);
+
+        tool.clearDyes();
+
+        expect(reverseBlock()).toBeNull();
+        expect(internals().selectionContext).toEqual({
+          source: 'picker',
+          hex: '#336699',
+          category: 'eyeColors',
+        });
+        expect(lastMatch().color.hex).toBe('#336699');
+        expect(cards()).toHaveLength(3);
+        expect(card().style.display).toBe('block');
+        expect(panelShown()).not.toBeNull();
+      });
+
+      it('an off-grid slot returns its own full color chip to Palette', async () => {
+        tool = mount();
+        await flush();
+        await switchToFull();
+
+        internals().pickCharaSlot('#AA3344', null, 'leftEye');
+
+        expect(panelShown()).toBeNull();
+        expect(internals().fullColorPanel).toBeNull();
+        expect(grid().style.display).not.toBe('none');
+        expect(modeButton('palette').getAttribute('aria-checked')).toBe('true');
+        expect(internals().selectionContext?.source).toBe('slot');
+      });
+
+      it('an off-grid slot of another chip resets that chip only', async () => {
+        tool = mount();
+        await flush();
+        await switchToFull();
+        internals().fullColorMode.hairColors = true;
+
+        internals().pickCharaSlot('#AA3344', null, 'hair');
+
+        expect(internals().fullColorMode.hairColors).toBe(false);
+        expect(internals().fullColorMode.eyeColors).toBe(true);
+        expect(panelShown()).not.toBeNull();
+        expect(fc.mounts).toHaveLength(1);
+        expect(internals().selectionContext?.source).toBe('slot');
+      });
     });
   });
 });
