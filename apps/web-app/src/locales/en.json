@@ -1428,6 +1428,8 @@
     "previous": "PREVIOUS",
     "current": "CURRENT",
     "rgb": "RGB {rgb}",
-    "hexInvalid": "Enter a six-digit hex code"
+    "hexInvalid": "Enter a six-digit hex code",
+    "outsideRange": "Outside the creator's range for {clan} {gender}",
+    "rangeSource": "Range read from the Evercold benchmark; it may change at release"
   }
 }

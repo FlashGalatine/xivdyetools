@@ -1428,6 +1428,8 @@
     "previous": "変更前",
     "current": "現在",
     "rgb": "RGB値 {rgb}",
-    "hexInvalid": "6桁のHexコードを入力してください"
+    "hexInvalid": "6桁のHexコードを入力してください",
+    "outsideRange": "{clan}・{gender}のキャラクタークリエイトの範囲外",
+    "rangeSource": "範囲はEvercoldのベンチマークから取得したもので、正式リリースで変わる可能性があります"
   }
 }
