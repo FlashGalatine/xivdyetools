@@ -76,6 +76,12 @@ import {
   slotLabel as charaSlotLabel,
 } from '@components/chara-ui';
 import { CharaSessionService } from '@services/chara-session-service';
+import { FULL_COLOR_MODE } from '@shared/constants';
+// Type-only: the panel itself is a lazy chunk, imported behind FULL_COLOR_MODE.
+import type { FullColorCategory, FullColorPanel } from './swatch-full-color';
+
+/** Vite's build environment define (see shared/constants.ts); absent under Vitest. */
+declare const __APP_ENV__: string;
 
 // ============================================================================
 // Types and Constants
@@ -93,11 +99,11 @@ export interface SwatchToolOptions {
 /**
  * Color category options
  *
- * TODO(evercold-picker): every value here names a preset sheet. A category
- * that goes to the free picker needs a way to say so, and the creator's new
- * color steps (eyelash color, eyebrow color, lip line, face paint 2 and 3)
- * have no value here. See
- * docs/research/2026-12-04-evercold-color-picker/README.md
+ * Every value here names a preset sheet; the four with a full color mode
+ * (beta) are EVERCOLD_DEPRECATED_CATEGORIES. TODO(evercold-picker): the
+ * creator's new color steps (eyelash color, eyebrow color, lip line, face
+ * paint 2 and 3) have no value here until their palettes are read from the
+ * retail files. See docs/research/2026-12-04-evercold-color-picker/README.md
  */
 type ColorCategory =
   | 'eyeColors'
@@ -173,20 +179,14 @@ const RACE_SPECIFIC_CATEGORIES: ColorCategory[] = ['hairColors', 'skinColors'];
  *
  * The constant keeps its earlier name because dated research notes cite it.
  *
- * TODO(evercold-picker): build a full color input beside the palettes. The
- * 2026-12-04 Letter from the Producer LIVE showed the creator's picker on the
- * Skin Color step: an HSB picker (a hue ring around a saturation/brightness
- * square, plus H, S and B sliders) with a hex field for an exact value, and
- * ORIGIN / NEW chips. What is known now: the full color mode covers skin, eye,
- * and hair (fur for Hrothgar), and each picker toggles separately when a step
- * has several, as with highlights (official guide). Lip color and face paint
- * stay palette-only (official guide). In the 2026-12-07 benchmark, the skin
- * picker limits S and B per race and, for Hyur, Elezen and Miqo'te, per clan
- * and gender. H, S and B are whole numbers: a pasted hex code was kept as
- * typed, and moving the S slider one step and back replaced it with the color
- * of the whole numbers shown (#E4DFD0 reads 45, 9, 89 and became #E3DECF;
- * #332618 reads 31, 53, 20 and stayed #332618). Affected areas and open
- * questions:
+ * They are also the chips with the Palette / Full color switch, behind
+ * FULL_COLOR_MODE (beta only): Full color swaps the grid for the HSB picker
+ * panel (swatch-full-color.ts), and the skin picker carries the range read from
+ * the 2026-12-07 benchmark. TODO(evercold-picker): what remains is the release
+ * gating (the switch stays beta-only until the retail creator is checked
+ * against the benchmark), `.chara` picked colors (a file's full color value has
+ * no cell, so it reads as OFF GRID today), and the palettes of the creator's
+ * new color steps. Affected areas and open questions:
  * docs/research/2026-12-04-evercold-color-picker/README.md
  */
 const EVERCOLD_DEPRECATED_CATEGORIES: ColorCategory[] = [
@@ -195,6 +195,19 @@ const EVERCOLD_DEPRECATED_CATEGORIES: ColorCategory[] = [
   'highlightColors',
   'skinColors',
 ];
+
+function isFullColorCategory(category: ColorCategory): category is FullColorCategory {
+  return EVERCOLD_DEPRECATED_CATEGORIES.includes(category);
+}
+
+/** The full color chip each THIS CHARACTER slot belongs to (PREVIOUS for its picker). */
+const SLOT_FULL_COLOR: Partial<Record<CharaSlotId, FullColorCategory>> = {
+  leftEye: 'eyeColors',
+  rightEye: 'eyeColors',
+  hair: 'hairColors',
+  highlights: 'highlightColors',
+  skin: 'skinColors',
+};
 
 /**
  * Default values. Each one is also what the tool showed when no v3 key
@@ -334,11 +347,13 @@ const PANEL_PADDING_DESKTOP = `clamp(8px, calc((100% - ${GRID_WIDTH_DESKTOP + 2}
  * the 96-cell palettes' results beside the grid in English.
  */
 const RESULTS_MIN_WIDTH = 190;
-/** The selected thing the verdict card describes (sheet slot or grid cell). */
+/** The selected thing the verdict card describes (sheet slot, grid cell or picked color). */
 interface SwatchSelectionContext {
-  source: 'slot' | 'grid';
-  /** slot source only */
+  source: 'slot' | 'grid' | 'picker';
+  /** slot and picker sources */
   hex?: string;
+  /** picker source only: the picker the color came from (Highlights on the hair chip) */
+  category?: FullColorCategory;
   gridRef?: CharaSlotGridRef | null;
   /**
    * slot source only — keeps the sheet's selection ring through a re-render,
@@ -442,8 +457,17 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
   private stackedReveal: HTMLElement | null = null;
   private paletteRailContainer: HTMLElement | null = null;
   private gridTitleEl: HTMLElement | null = null;
-  /** What the selection card describes — the last slot pick or grid click */
+  /** What the selection card describes — the last slot pick, grid click or picked color */
   private selectionContext: SwatchSelectionContext | null = null;
+  /** Full color mode per chip, for this visit only (beta). */
+  private fullColorMode: Partial<Record<FullColorCategory, boolean>> = {};
+  private fullColorPanel: FullColorPanel | null = null;
+  /** The chip the mounted panel was built for. */
+  private fullColorPanelCategory: FullColorCategory | null = null;
+  /** Kept across re-renders, so a language switch moves the panel instead of rebuilding it. */
+  private fullColorHost: HTMLElement | null = null;
+  /** Bumped by every mount and teardown: a lazy import that resolves late mounts nothing. */
+  private fullColorToken = 0;
 
   constructor(container: HTMLElement, options: SwatchToolOptions) {
     super(container);
@@ -568,7 +592,7 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
   private listenToMarketService(): () => void {
     const service = this.marketBoardService;
     const onServerChanged = (): void => {
-      if (this.selectedColor) this.findMatchingDyes();
+      if (this.selectedColor || this.pickedHex()) this.findMatchingDyes();
     };
     const onSettingsChanged = (): void => {
       if (this.showPrices && this.matchedDyes.length > 0) {
@@ -588,6 +612,7 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
   destroy(): void {
     // Only the views go: the loaded file stays in CharaSessionService.
     this.destroyChara();
+    this.destroyFullColorPanel();
 
     this.layoutObserver?.disconnect();
     this.layoutObserver = null;
@@ -692,13 +717,20 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     const needsReload =
       sheetChanged || (tribeChanged && RACE_SPECIFIC_CATEGORIES.includes(this.colorCategory));
 
+    // The picker only re-reads the skin range for a new clan or gender; its color stays.
+    if (tribeChanged) this.fullColorPanel?.setWho(this.subrace, this.gender);
+    if (sheetChanged) this.destroyFullColorPanel();
+
     if (needsReload) {
       // BUG-023 (2026-10-04 deep-dive): clear the forward selection NOW, not
       // after the load, so no stale card, share link or SEND TO dye survives
       // the hair/skin chunk's import. A slot pick stays: pickCharaSlot sets it
       // before committing the slot's palette, and the card follows it there.
-      if (this.selectionContext?.source !== 'slot') this.selectionContext = null;
-      this.clearForwardSelection();
+      // A picked color stays through a clan or gender change: it is no cell.
+      if (sheetChanged || !this.isFullColorActive()) {
+        if (this.selectionContext?.source !== 'slot') this.selectionContext = null;
+        this.clearForwardSelection();
+      }
       // updateColorGrid re-runs the reverse match against the new palette.
       // 2026-10-09 merge-day review: a superseded load still resolves here,
       // and may do so first. Only the newest load clears colorsLoading, so
@@ -709,7 +741,7 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
       });
     } else if (needsRematch) {
       // Re-match if maxResults or matchingMethod changed
-      if (this.selectedColor) this.findMatchingDyes();
+      if (this.selectedColor || this.pickedHex()) this.findMatchingDyes();
       if (this.reverseDyeHex) this.performReverseMatch();
       // BUG-025 (2026-10-04 deep-dive): the selection card's sentence names
       // the closest allowed dye, and so does SEND TO for a slot pick (a grid
@@ -1279,6 +1311,9 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
         style: `
           width: 100%;
           display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+          align-items: center;
           justify-content: space-between;
           margin-bottom: 12px;
         `,
@@ -1540,16 +1575,21 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
 
   /** A THIS CHARACTER card was picked: its colour becomes the selection. */
   private pickCharaSlot(hex: string, gridRef: CharaSlotGridRef | null, slot: CharaSlotId): void {
-    this.selectionContext = { source: 'slot', hex, gridRef, slotKey: slot };
-    // BUG-024 (2026-10-04 deep-dive): the slot replaces a grid pick. Its
-    // matches, share link and SEND TO dyes used to stay on the old cell.
-    this.clearForwardSelection();
-    // The selection card's excerpt centres on the slot's cell.
     const target = gridRef
       ? gridRef.variant
         ? `${gridRef.paletteBase}${gridRef.variant === 'light' ? 'Light' : 'Dark'}`
         : gridRef.paletteBase
       : null;
+    // A slot is a palette cell: its chip goes back to Palette first.
+    if (isColorCategory(target) && isFullColorCategory(target) && this.fullColorMode[target]) {
+      this.fullColorMode[target] = false;
+      this.destroyFullColorPanel();
+    }
+    this.selectionContext = { source: 'slot', hex, gridRef, slotKey: slot };
+    // BUG-024 (2026-10-04 deep-dive): the slot replaces a grid pick. Its
+    // matches, share link and SEND TO dyes used to stay on the old cell.
+    this.clearForwardSelection();
+    // The selection card's excerpt centres on the slot's cell.
     if (isColorCategory(target) && target !== this.colorCategory) {
       this.commitConfig({ colorSheet: target });
     } else {
@@ -1592,7 +1632,9 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     // A slot pick describes the character it came from.
     if (this.selectionContext?.source === 'slot') this.selectionContext = null;
     // The file's tribe and gender arrive through the swatch config, which
-    // ConfigController pins to the loaded file.
+    // ConfigController pins to the loaded file. The skin range follows the file now.
+    const who = CharaSessionService.getTribeAndGender();
+    if (who) this.fullColorPanel?.setWho(who.tribe, who.gender);
     this.updateColorGrid();
   }
 
@@ -1602,7 +1644,7 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
   private updateEmptyState(): void {
     if (!this.emptyStateContainer || !this.matchResultsContainer) return;
 
-    const hasSelection = this.selectedColor !== null;
+    const hasSelection = this.selectedColor !== null || this.pickedHex() !== null;
     const hasResults = this.matchedDyes.length > 0;
 
     // Show empty state when no color selected OR when selected but no results
@@ -1744,6 +1786,197 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     return notice;
   }
 
+  // ============================================================================
+  // Full color mode (beta: FULL_COLOR_MODE)
+  // ============================================================================
+
+  private isFullColorActive(): boolean {
+    const category = this.colorCategory;
+    return (
+      FULL_COLOR_MODE && isFullColorCategory(category) && this.fullColorMode[category] === true
+    );
+  }
+
+  /** The picked color's hex while a picker is the selection, else null. */
+  private pickedHex(): string | null {
+    const ctx = this.selectionContext;
+    return ctx?.source === 'picker' ? (ctx.hex ?? null) : null;
+  }
+
+  /**
+   * The Palette / Full color switch beside the grid title, on the four chips
+   * with a full color mode. Updated in place, so focus stays on it.
+   */
+  private renderModeSwitch(): void {
+    const header = this.gridTitleEl?.parentElement;
+    if (!header) return;
+    let group = header.querySelector<HTMLElement>('[data-swatch-mode]');
+    if (!FULL_COLOR_MODE || !isFullColorCategory(this.colorCategory)) {
+      group?.remove();
+      return;
+    }
+    if (!group) {
+      const built = this.createElement('div', {
+        attributes: {
+          'data-swatch-mode': '',
+          role: 'radiogroup',
+          'aria-label': LanguageService.t('fullColor.modeLabel'),
+          style:
+            'display: inline-flex; border: 1px solid var(--theme-border); border-radius: 999px; overflow: hidden;',
+        },
+      });
+      for (const mode of ['palette', 'full'] as const) {
+        const btn = this.createElement('button', {
+          textContent: LanguageService.t(
+            mode === 'full' ? 'fullColor.modeFull' : 'fullColor.modePalette'
+          ),
+          attributes: { type: 'button', role: 'radio', 'data-mode': mode },
+        });
+        this.on(btn, 'click', () => this.setFullColorMode(mode === 'full'));
+        built.appendChild(btn);
+      }
+      // A radio group: the arrow keys move the choice and the focus with it.
+      this.on(built, 'keydown', (event) => {
+        if (!event.key.startsWith('Arrow')) return;
+        event.preventDefault();
+        this.setFullColorMode(!this.isFullColorActive());
+        built.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+      });
+      header.appendChild(built);
+      group = built;
+    }
+    const full = this.isFullColorActive();
+    for (const btn of group.querySelectorAll<HTMLElement>('button')) {
+      const on = (btn.dataset.mode === 'full') === full;
+      btn.setAttribute('aria-checked', String(on));
+      btn.tabIndex = on ? 0 : -1;
+      btn.style.cssText = `font-size: 11px; padding: 4px 10px; border: none; cursor: pointer; font-family: inherit; background: ${
+        on ? 'color-mix(in srgb, var(--theme-primary) 16%, transparent)' : 'transparent'
+      }; color: ${on ? 'var(--theme-primary)' : 'var(--theme-text-muted)'};`;
+    }
+  }
+
+  /** Palette clears the picked color and restores nothing; Full color picks PREVIOUS. */
+  private setFullColorMode(on: boolean): void {
+    const category = this.colorCategory;
+    if (!FULL_COLOR_MODE || !isFullColorCategory(category) || this.isFullColorActive() === on) {
+      return;
+    }
+    this.fullColorMode[category] = on;
+    if (!on) {
+      this.destroyFullColorPanel();
+      this.clearForwardSelection();
+    }
+    this.updateColorGrid();
+  }
+
+  /**
+   * Full color: hide the grid and the Evercold notice, show the panel's host,
+   * and mount the panel for this chip unless it is. Palette: the reverse.
+   */
+  private syncFullColor(full: boolean): void {
+    const grid = this.colorGridContainer;
+    const parent = grid?.parentElement;
+    if (!grid || !parent) return;
+    grid.style.display = full ? 'none' : 'grid';
+    const notice = parent.querySelector<HTMLElement>('.evercold-notice');
+    if (notice) notice.style.display = full ? 'none' : '';
+    if (!full) {
+      this.destroyFullColorPanel();
+      if (this.fullColorHost) this.fullColorHost.style.display = 'none';
+      return;
+    }
+    if (!this.fullColorHost) {
+      this.fullColorHost = this.createElement('div', {
+        attributes: { 'data-full-color-host': '' },
+      });
+    }
+    if (this.fullColorHost.parentElement !== parent) parent.insertBefore(this.fullColorHost, grid);
+    this.fullColorHost.style.display = '';
+    const category = this.colorCategory as FullColorCategory;
+    if (this.fullColorPanel && this.fullColorPanelCategory === category) return;
+    // PREVIOUS reads this chip's palette: the redraw after its load mounts the panel.
+    if (this.colorsKey !== this.currentColorsKey()) return;
+    this.destroyFullColorPanel();
+    void this.mountFullColor(category);
+  }
+
+  private async mountFullColor(category: FullColorCategory): Promise<void> {
+    const token = ++this.fullColorToken;
+    // PREVIOUS is the color held when the switch was made, not when the chunk lands.
+    const previous = this.fullColorPrevious(category);
+    // FULL_COLOR_MODE alone is folded too late: a production build dropped this
+    // import() but still emitted the picker chunk. The define, read here, is
+    // false at transform time there, so the chunk is never built. Vitest has no
+    // define, and the mocked FULL_COLOR_MODE decides.
+    if (FULL_COLOR_MODE && (typeof __APP_ENV__ === 'undefined' || __APP_ENV__ === 'beta')) {
+      try {
+        const mod = await import('./swatch-full-color');
+        const host = this.fullColorHost;
+        if (token !== this.fullColorToken || this.isDestroyed || !host) return;
+        this.fullColorPanelCategory = category;
+        this.fullColorPanel = mod.mountFullColorPanel(host, {
+          category,
+          previous,
+          subrace: this.subrace,
+          gender: this.gender,
+          onSelect: (picked, hex) => this.selectPickedColor(picked, hex),
+        });
+      } catch {
+        // A fixed message; the chip goes back to its palette rather than an empty panel.
+        logger.warn('[SwatchTool] Full color panel failed to load');
+        if (token === this.fullColorToken) {
+          this.fullColorMode[category] = false;
+          this.updateColorGrid();
+        }
+      }
+    }
+  }
+
+  /** Also bumps the token, so an import still in flight mounts nothing. */
+  private destroyFullColorPanel(): void {
+    this.fullColorToken++;
+    this.fullColorPanel?.destroy();
+    this.fullColorPanel = null;
+    this.fullColorPanelCategory = null;
+  }
+
+  /**
+   * PREVIOUS per picker the chip shows: the selected cell or picked slot when
+   * it belongs to that picker, else the first color of its palette. The hair
+   * chip also shows Highlights, whose palette is shared and always at hand.
+   */
+  private fullColorPrevious(
+    category: FullColorCategory
+  ): Partial<Record<FullColorCategory, string>> {
+    const ctx = this.selectionContext;
+    const held = (picker: FullColorCategory): string | undefined =>
+      picker === category && this.selectedColor
+        ? this.selectedColor.hex
+        : ctx?.source === 'slot' && ctx.slotKey && SLOT_FULL_COLOR[ctx.slotKey] === picker
+          ? ctx.hex
+          : undefined;
+    const previous: Partial<Record<FullColorCategory, string>> = {};
+    previous[category] = held(category) ?? this.colors[0]?.hex;
+    if (category === 'hairColors') {
+      previous.highlightColors =
+        held('highlightColors') ?? this.characterColorService.getHighlightColors()[0]?.hex;
+    }
+    return previous;
+  }
+
+  /** A picker committed or became active: its color is the selection now. */
+  private selectPickedColor(category: FullColorCategory, hex: string): void {
+    this.selectionContext = { source: 'picker', hex, category };
+    this.selectedColor = null;
+    this.charaSheet?.setSelectedSlot(null);
+    this.updateSwatchSelection();
+    this.findMatchingDyes();
+    this.updateSelectionCard();
+    this.updateEmptyState();
+    this.updateShareButton();
+  }
+
   /**
    * 10A palette rail: seven palettes with a Dark/Light range toggle for the
    * two split ones. Chips write the swatch colorSheet config (commitConfig);
@@ -1878,21 +2111,24 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     return pins;
   }
 
-  // TODO(evercold-picker): for a category that goes to the free picker, the HSB
-  // picker and hex field take the place of this grid (or sit above it, if the
-  // presets stay as shortcuts), and a picked color has no R·C address or count.
-  // See docs/research/2026-12-04-evercold-color-picker/README.md
+  // In full color mode (beta) the picker panel takes this grid's place, and the
+  // grid is built but hidden; a picked color has no R·C address or count.
+  // TODO(evercold-picker): the palettes of the creator's new color steps, and
+  // release gating. See docs/research/2026-12-04-evercold-color-picker/README.md
   private updateColorGrid(): void {
     this.renderPaletteRail();
+    const fullColor = this.isFullColorActive();
     // Title tracks the palette — it went stale on category change before.
     if (this.gridTitleEl) {
-      this.gridTitleEl.textContent = LanguageService.tInterpolate('swatch.gridTitle', {
-        name: this.getCategoryDisplayName(this.colorCategory),
-        count: this.colors.length,
-      });
+      const name = this.getCategoryDisplayName(this.colorCategory);
+      this.gridTitleEl.textContent = fullColor
+        ? name
+        : LanguageService.tInterpolate('swatch.gridTitle', { name, count: this.colors.length });
     }
+    this.renderModeSwitch();
     if (!this.colorGridContainer) return;
     this.updateEvercoldNotice();
+    this.syncFullColor(fullColor);
     clearContainer(this.colorGridContainer);
 
     // Update the header label with category name and color count
@@ -2423,7 +2659,7 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
       // Set data property (ResultCardData interface)
       const cardData: ResultCardData = {
         dye: match.dye,
-        originalColor: this.selectedColor?.hex || match.dye.hex,
+        originalColor: this.selectedColor?.hex || this.pickedHex() || match.dye.hex,
         matchedColor: match.dye.hex,
         deltaE: match.distance,
         matchingMethod: this.matchingMethod,
@@ -2533,10 +2769,11 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
   /**
    * Select a color and find matching dyes
    *
-   * TODO(evercold-picker): this takes a sheet cell. A color from the HSB picker
-   * or the hex field has no sheet index, so it needs its own way in: the
-   * selection card, the share link and the grid highlight all read the index.
-   * See docs/research/2026-12-04-evercold-color-picker/README.md
+   * This takes a sheet cell. A color from the full color picker (beta) has no
+   * sheet index and comes in through selectPickedColor instead.
+   * TODO(evercold-picker): `.chara` picked colors (a file's value from the
+   * retail full color mode) have no way in yet. See
+   * docs/research/2026-12-04-evercold-color-picker/README.md
    */
   private selectColor(color: CharacterColor): void {
     this.selectedColor = color;
@@ -2626,7 +2863,13 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
    * Find dyes matching the selected color
    */
   private findMatchingDyes(): void {
-    if (!this.selectedColor) {
+    // A picked color (beta) has no cell: its index -1 lives only in this match
+    // request and is never stored where the grid, card or share link read it.
+    const picked = this.selectedColor ? null : this.pickedHex();
+    const color: CharacterColor | null =
+      this.selectedColor ??
+      (picked ? { index: -1, hex: picked, rgb: ColorService.hexToRgb(picked) } : null);
+    if (!color) {
       this.matchedDyes = [];
       this.updateMatchResults();
       return;
@@ -2640,7 +2883,7 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     const filtered = hasActiveFilters(this.dyeFiltersConfig);
     const requestCount = filtered ? dyeService.getAllDyes().length : this.maxResults;
 
-    let matches = this.characterColorService.findClosestDyes(this.selectedColor, dyeService, {
+    let matches = this.characterColorService.findClosestDyes(color, dyeService, {
       count: requestCount,
       matchingMethod: this.matchingMethod,
     });
@@ -2694,10 +2937,11 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
   /**
    * Drop the grid cell and everything drawn from it: its outline, the
    * CLOSEST DYES cards (updateMatchResults also redraws the empty state, the
-   * unit tag and SEND TO), the share link and the selection card. A slot
-   * context is left to the caller.
+   * unit tag and SEND TO), the share link and the selection card. A picked
+   * color goes with them; a slot context is left to the caller.
    */
   private clearForwardSelection(): void {
+    if (this.selectionContext?.source === 'picker') this.selectionContext = null;
     this.selectedColor = null;
     this.matchedDyes = [];
     this.updateSwatchSelection();

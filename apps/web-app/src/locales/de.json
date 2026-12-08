@@ -1430,6 +1430,9 @@
     "rgb": "RGB-Wert {rgb}",
     "hexInvalid": "Gib einen sechsstelligen Hex-Code ein",
     "outsideRange": "Außerhalb des Charaktereditor-Bereichs für {clan} ({gender})",
-    "rangeSource": "Bereich aus dem Evercold-Benchmark gelesen; er kann sich zum Release ändern"
+    "rangeSource": "Bereich aus dem Evercold-Benchmark gelesen; er kann sich zum Release ändern",
+    "modePalette": "Palette",
+    "modeFull": "Vollfarbe",
+    "modeLabel": "Farbauswahlmodus"
   }
 }

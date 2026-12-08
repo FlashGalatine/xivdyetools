@@ -1430,6 +1430,9 @@
     "rgb": "RGB値 {rgb}",
     "hexInvalid": "6桁のHexコードを入力してください",
     "outsideRange": "{clan}・{gender}のキャラクタークリエイトの範囲外",
-    "rangeSource": "範囲はEvercoldのベンチマークから取得したもので、正式リリースで変わる可能性があります"
+    "rangeSource": "範囲はEvercoldのベンチマークから取得したもので、正式リリースで変わる可能性があります",
+    "modePalette": "パレット",
+    "modeFull": "フルカラー",
+    "modeLabel": "色の選択方法"
   }
 }

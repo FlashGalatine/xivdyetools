@@ -1430,6 +1430,9 @@
     "rgb": "RVB {rgb}",
     "hexInvalid": "Saisissez un code hexadécimal à six chiffres",
     "outsideRange": "Hors de la plage du créateur pour {clan} ({gender})",
-    "rangeSource": "Plage lue dans le benchmark d'Evercold ; elle peut changer à la sortie"
+    "rangeSource": "Plage lue dans le benchmark d'Evercold ; elle peut changer à la sortie",
+    "modePalette": "Palette",
+    "modeFull": "Couleur libre",
+    "modeLabel": "Mode de sélection des couleurs"
   }
 }

@@ -1430,6 +1430,9 @@
     "rgb": "RGB 值 {rgb}",
     "hexInvalid": "请输入六位十六进制代码",
     "outsideRange": "超出{clan}{gender}的捏人范围",
-    "rangeSource": "范围读取自 Evercold 基准测试，正式发布时可能变化"
+    "rangeSource": "范围读取自 Evercold 基准测试，正式发布时可能变化",
+    "modePalette": "调色板",
+    "modeFull": "全彩",
+    "modeLabel": "颜色选择方式"
   }
 }
