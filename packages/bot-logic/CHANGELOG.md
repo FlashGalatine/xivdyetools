@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Three more `/i18n` barrel exports tagged `/** @public */`** (2026-12-07): `LOCALE_CODES`, `LocaleInfo` and `LocalePreferenceStore`. All three have been published since 3.2.0 and no workspace imports them, so they are kept as published API rather than removed. knip releases before 6.51.1 never checked this barrel: a discord-worker test reads one member off an awaited `import('@xivdyetools/bot-logic/i18n')`, and those releases counted that as a use of every export of the module. Comments only — no runtime change.
+
 ## [5.1.0] - 2026-12-07
 
 ### Added
@@ -20,10 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `slot:` route and the typed-color path share one private nearest-sheet helper; the `slot:` output is unchanged (pinned by a stored fixture).
 
 ## [5.0.1] - 2026-11-22
-
-### Changed
-
-- **Three more `/i18n` barrel exports tagged `/** @public */`** (2026-12-07): `LOCALE_CODES`, `LocaleInfo` and `LocalePreferenceStore`. All three have been published since 3.2.0 and no workspace imports them, so they are kept as published API rather than removed. knip releases before 6.51.1 never checked this barrel: a discord-worker test reads one member off an awaited `import('@xivdyetools/bot-logic/i18n')`, and those releases counted that as a use of every export of the module. Comments only — no runtime change.
 
 ### Fixed
 
