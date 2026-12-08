@@ -16,6 +16,15 @@
  * messages or raw field values. Replies still pass through the shared embed
  * sanitiser before the PUBLIC edit (FINDING-019, defense in depth).
  *
+ * `color:` (a typed hex, the nearest-dye sheet) is published on the beta bot
+ * only, and this handler reads it only when `ENVIRONMENT` is not
+ * `production`. So the `file:` attachment is required on production — a
+ * `color` there (a stale client or a hand-built interaction) is ignored and
+ * gets the missing-file reply — and optional beside `color:` on the beta bot.
+ * There, a color with no file skips the download; a file and a color run the
+ * file path, and bot-logic notes the color was ignored; neither is the
+ * ephemeral `errors.swatchNeedsInput` reply.
+ *
  * @module handlers/commands/swatch
  */
 
@@ -65,9 +74,27 @@ export async function handleSwatchCommand(
   const orderRaw = options.find((opt) => opt.name === 'order')?.value as string | undefined;
   const slotRaw = options.find((opt) => opt.name === 'slot')?.value as string | undefined;
 
-  const attachment = checkCharaAttachment(interaction, t);
-  if (!attachment.ok) {
-    return ephemeralResponse(attachment.message);
+  // `color:` exists on the beta bot only; production never reads it. An absent
+  // option stays `undefined` — bot-logic reads any string, '' included, as a
+  // color given.
+  const fullColor = env.ENVIRONMENT !== 'production';
+  const colorValue = fullColor ? options.find((opt) => opt.name === 'color')?.value : undefined;
+  const colorRaw = typeof colorValue === 'string' ? colorValue : undefined;
+  const hasFile = options.some((opt) => opt.name === 'file');
+
+  // Decided before the attachment checks: with no file, a beta color goes
+  // straight to the sheet and a beta call with neither gets its own reply.
+  // Production with no file falls through to today's missing-file reply.
+  let fileUrl: string | null = null;
+  if (!hasFile && colorRaw === undefined && fullColor) {
+    return ephemeralResponse(t.t('errors.swatchNeedsInput'));
+  }
+  if (hasFile || colorRaw === undefined) {
+    const attachment = checkCharaAttachment(interaction, t);
+    if (!attachment.ok) {
+      return ephemeralResponse(attachment.message);
+    }
+    fileUrl = attachment.url;
   }
 
   const input: SwatchInput = {
@@ -79,42 +106,50 @@ export async function handleSwatchCommand(
   if (slotRaw && (SLOT_VALUES as readonly string[]).includes(slotRaw)) {
     input.slot = slotRaw as SwatchSlotOption;
   }
+  // Beside a file, bot-logic ignores the color and says so in the embed.
+  if (colorRaw !== undefined) input.color = colorRaw;
 
   const deferResponse = deferredResponse();
-  ctx.waitUntil(processSwatchCommand(interaction, env, attachment.url, input, logger));
+  ctx.waitUntil(processSwatchCommand(interaction, env, fileUrl, input, logger));
   return deferResponse;
 }
 
+/**
+ * The deferred work. `fileUrl` is null on the beta color path, which skips
+ * the download and goes straight to `executeSwatch`.
+ */
 async function processSwatchCommand(
   interaction: DiscordInteraction,
   env: Env,
-  fileUrl: string,
+  fileUrl: string | null,
   input: SwatchInput,
   logger?: ExtendedLogger
 ): Promise<void> {
   const locale: LocaleCode = input.locale;
   const t = createTranslator(locale);
 
-  try {
-    const file = await downloadCharaAttachment(fileUrl, t);
-    if (!file.ok) {
-      markCommandOutcome(interaction, 'image_input');
+  if (fileUrl !== null) {
+    try {
+      const file = await downloadCharaAttachment(fileUrl, t);
+      if (!file.ok) {
+        markCommandOutcome(interaction, 'image_input');
+        await safeEditOriginalResponse(env.DISCORD_CLIENT_ID, interaction.token, {
+          embeds: [errorEmbed(t.t('common.error'), file.message)],
+        });
+        return;
+      }
+      // Preserve malformed UTF-8 for the reader's validation.
+      input.fileBytes = file.bytes;
+    } catch (error) {
+      // Only the CDN fetch and the capped read live in this try: a network
+      // failure or timeout here is neither our renderer nor the user's file.
+      markCommandOutcome(interaction, classifyError(error, 'unknown'));
+      if (logger) logger.error('Swatch download error', error instanceof Error ? error : undefined);
       await safeEditOriginalResponse(env.DISCORD_CLIENT_ID, interaction.token, {
-        embeds: [errorEmbed(t.t('common.error'), file.message)],
+        embeds: [errorEmbed(t.t('common.error'), t.t('errors.generationFailed'))],
       });
       return;
     }
-    // Preserve malformed UTF-8 for the reader's validation.
-    input.fileBytes = file.bytes;
-  } catch (error) {
-    // Only the CDN fetch and the capped read live in this try: a network
-    // failure or timeout here is neither our renderer nor the user's file.
-    markCommandOutcome(interaction, classifyError(error, 'unknown'));
-    if (logger) logger.error('Swatch download error', error instanceof Error ? error : undefined);
-    await safeEditOriginalResponse(env.DISCORD_CLIENT_ID, interaction.token, {
-      embeds: [errorEmbed(t.t('common.error'), t.t('errors.generationFailed'))],
-    });
-    return;
   }
 
   const result = await executeSwatch(input);
@@ -122,7 +157,8 @@ async function processSwatchCommand(
   if (!result.ok) {
     // PARSE_FAILED = the .chara file could not be read (user input);
     // GENERATION_FAILED = the card generator threw. NO_LIVE_SLOTS /
-    // SLOT_MISSING are answered like a validation reply and stay `ok`.
+    // SLOT_MISSING / INVALID_COLOR are answered like a validation reply and
+    // stay `ok`.
     if (result.error === 'PARSE_FAILED') markCommandOutcome(interaction, 'image_input');
     if (result.error === 'GENERATION_FAILED') markCommandOutcome(interaction, 'render');
     if (logger) logger.warn('Swatch command failed', { error: result.error });
@@ -130,10 +166,15 @@ async function processSwatchCommand(
     // does not relay raw parser values. This edit is public, so sanitise
     // the result as defense in depth — escape markdown /
     // masked links, defuse mentions, strip controls and cap it before it goes out.
+    // INVALID_COLOR is the exception: bot-logic already sanitised and capped
+    // the echoed input inside a fixed localized sentence, whose backticked
+    // `#7B7DBD` example must stay a code span — a second pass would escape it.
+    const message =
+      result.error === 'INVALID_COLOR'
+        ? result.errorMessage
+        : sanitizeEmbedText(result.errorMessage, MAX_ERROR_TEXT);
     await safeEditOriginalResponse(env.DISCORD_CLIENT_ID, interaction.token, {
-      embeds: [
-        errorEmbed(t.t('common.error'), sanitizeEmbedText(result.errorMessage, MAX_ERROR_TEXT)),
-      ],
+      embeds: [errorEmbed(t.t('common.error'), message)],
     });
     return;
   }

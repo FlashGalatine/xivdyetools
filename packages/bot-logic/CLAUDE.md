@@ -60,7 +60,7 @@ src/
     ├── gradient.ts                # /gradient — N-step gradient + dye matches per stop
     ├── comparison.ts              # /comparison — side-by-side dye grid
     ├── contrast.ts                # /contrast — WCAG 1.4.11 ratios between dye pairs
-    ├── swatch.ts                  # /swatch — character-color reference matching
+    ├── swatch.ts                  # /swatch — character-color reference matching; `SwatchInput.color` (a typed hex, no file) draws the nearest-dye sheet, `INVALID_COLOR` on a non-hex (the discord-worker handler offers it on the beta bot only)
     ├── glamour.ts                 # /glamour — the Glamour Reader (resolver injected) + GPOSERS list
     ├── chara-identity.ts          # what /swatch and /glamour share: palette service, producer token, tribe line
     ├── accessibility.ts           # /accessibility — colorblind sim + WCAG matrix

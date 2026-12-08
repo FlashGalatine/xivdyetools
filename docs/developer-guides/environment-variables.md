@@ -64,6 +64,12 @@ ANNOUNCEMENT_CHANNEL_ID = "..."      # release-announcement channel (differs per
 
 `ENVIRONMENT` gates two behaviors. The first is `validateEnv` (`src/utils/env-validation.ts`) — `/stats`'s System Health embed also prints it (`handlers/commands/stats.ts`), but only as a label. When it reads `production` the six `RL_*` rate-limit bindings become **required**, and `src/index.ts` refuses every request with `500 {"error":"Service misconfigured"}` — `/health` included — while any of them is unbound, the same as for a missing `DISCORD_TOKEN` (FINDING-013, `docs/audits/2026-08-29-security`). Losing a tier is otherwise silent: worker-kit routes the orphaned commands to the next larger tier, and Workers Logs are off on this script. On the beta worker (`development`) they stay optional and the limiter falls back to KV. The second gate is the webhook length check in `src/index.ts`: while `ENVIRONMENT` reads `production`, `/webhooks/preset-submission` answers `503 "Webhook misconfigured"` if `INTERNAL_WEBHOOK_SECRET` is shorter than 32 characters. It is deliberately outside `validateEnv`, which records the short secret as a non-fatal error, so only preset notifications wait and every other request is served.
 
+### Registration-time variable (`register-commands`, not a worker variable)
+
+| Variable | Description |
+|----------|-------------|
+| `SWATCH_FULL_COLOR` | `1` publishes the beta-only `/swatch color:` option (and makes `file` optional). Read by `scripts/register-commands.ts` only; the worker never reads it (its handler gates on `ENVIRONMENT !== 'production'`). The beta workflow sets it; production registration must not. **Guild-only:** the script exits with an error, without calling Discord, if it is set with no `DISCORD_GUILD_ID` (it loads `.env` through dotenv). Unset, the published payload is the production schema. `color:` stays beta-only until the feature leaves beta (planned with the Evercold expansion, 2027-02-23). |
+
 ### Secrets (set via `wrangler secret put`)
 
 | Secret | Required | Description |

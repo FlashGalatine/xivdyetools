@@ -32,8 +32,8 @@
 
 | Project | Version | Package Name | Platform | Status |
 |---------|---------|--------------|----------|--------|
-| **Web Application** | v5.18.6 | `xivdyetools-web-app` | Cloudflare Pages | Active |
-| **Discord Bot** | v5.9.13 | `xivdyetools-discord-worker` | Cloudflare Workers | Active |
+| **Web Application** | v5.19.0 | `xivdyetools-web-app` | Cloudflare Pages | Active |
+| **Discord Bot** | v5.10.0 | `xivdyetools-discord-worker` | Cloudflare Workers | Active |
 | **Image Worker** | v1.3.5 | `xivdyetools-image-worker` | Cloudflare Workers | Active |
 | **Moderation Bot** | v1.9.2 | `xivdyetools-moderation-worker` | Cloudflare Workers | Active |
 | **OAuth Worker** | v3.2.2 | `xivdyetools-oauth-worker` | Cloudflare Workers + D1 | Active |
@@ -54,7 +54,7 @@
 | **Logger** | v2.4.0 | `@xivdyetools/logger` | npm | Active |
 | **Worker Kit** (middleware + `/rate-limiter`) | v1.6.1 | `@xivdyetools/worker-kit` | npm | Active |
 | **SVG** | v4.4.2 | `@xivdyetools/svg` | npm | Active |
-| **Bot Logic** (incl. `/i18n`) | v5.0.1 | `@xivdyetools/bot-logic` | npm | Active |
+| **Bot Logic** (incl. `/i18n`) | v5.1.0 | `@xivdyetools/bot-logic` | npm | Active |
 | **Test Utils** | v3.0.0 | `@xivdyetools/test-utils` | workspace-private | Active (never published) |
 
 ### Deprecated
@@ -135,6 +135,7 @@
 
 | Version | Date | Highlights |
 |---------|------|------------|
+| v5.19.0 | Dec 2026 | Swatch Matcher full color mode on beta only (HSB picker on Skin, Eye, Hair and Highlights, skin range note, picked-color share links on beta.xivdyetools.app); production builds are checked to carry none of it |
 | v5.18.6 | Dec 2026 | Swatch Matcher's Evercold notice now says the palettes stay beside a full color mode, and also shows on the Highlights sheet |
 | v5.18.5 | Nov 2026 | Corrected the Evercold release date in Swatch Matcher |
 | v5.18.4 | Nov 2026 | Removed the unused Community Presets category client and added a regression for overlapping preset detail requests |
@@ -243,6 +244,7 @@
 
 | Version | Date | Highlights |
 |---------|------|------------|
+| v5.10.0 | Dec 2026 | `/swatch color:` on the beta bot only (a typed hex, five nearest dyes); registered only with `SWATCH_FULL_COLOR=1` in a guild, production schema unchanged; needs bot-logic 5.1.0 |
 | v5.9.13 | Nov 2026 | Private owner-scoped preset edits, duplicate and revision feedback, and durable release announcement records |
 | v5.9.12 | Nov 2026 | `/webhooks/github` reads `CHANGELOG-laymans.md` at the pushed commit SHA instead of the cached `main` branch URL (a fetch right after the push could return the pre-push file and skip the new release), and never announces a version older than the newest already announced (`announced:latest` KV key) |
 | v5.9.11 | Nov 2026 | The X/Twitter account was renamed from @AsheJunius to @FlashGalatine: `/about` prints the new X link from core's `SOCIAL_LINKS`. No discord-worker source changed; the production deploy's `register-commands` step re-registers an unchanged roster |
@@ -644,6 +646,7 @@
 
 | Version | Date | Highlights |
 |---------|------|------------|
+| v5.1.0 | Dec 2026 | `executeSwatch` takes `color` (a typed hex) and returns `INVALID_COLOR`; strings in all six locales |
 | v5.0.1 | Nov 2026 | Localized retry guidance for conflicting preset edits |
 | v5.0.0 | Oct 2026 | Conditional Bot Logic 5 source: remove the legacy character projection; successes expose only card/embed presentation data; registry/publication/consumer acceptance held |
 | v4.12.0 | Oct 2026 | A-BOT-LOGIC: metric-correct harmony distances, effective-color eye pairing, bounded glamour descriptions and shared sanitizer hardening; deprecated but retained legacy swatch result, legacy-oracle/fixture cleanup and five preparatory choice keys in six locales. Includes A-DISCORD favorite-list/neutral-preview locale companion; publish that source after core 5.16.0 and SVG 4.4.1, before the Discord consumer |

@@ -143,6 +143,10 @@ const BUNDLE_LIMITS = [
   { label: 'tool: harmony', pattern: /^harmony-tool-/, limit: 55 * KB },
   { label: 'tool: mixer', pattern: /^mixer-tool-/, limit: 50 * KB },
   { label: 'tool: swatch', pattern: /^swatch-tool-/, limit: 95 * KB },
+  // The Swatch Matcher's full color mode (web app 5.19.0): the HSB picker and
+  // the skin limit table, `import()`ed behind FULL_COLOR_MODE. A beta build
+  // emits it; a production build must not (scripts/check-full-color-absent.js).
+  { label: 'swatch: full color (beta only)', pattern: /^swatch-full-color-/, limit: 25 * KB },
   { label: 'tool: comparison', pattern: /^comparison-tool-/, limit: 60 * KB },
   { label: 'tool: accessibility', pattern: /^accessibility-tool-/, limit: 45 * KB },
   { label: 'tool: budget', pattern: /^budget-tool-/, limit: 45 * KB },

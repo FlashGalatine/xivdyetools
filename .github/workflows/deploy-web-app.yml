@@ -66,6 +66,13 @@ jobs:
       - name: Check bundle sizes
         run: pnpm --filter xivdyetools-web-app exec node scripts/check-bundle-size.js
 
+      # The Swatch Matcher's full color mode is beta only: no picker chunk and
+      # no picker code may reach production. A direct node invocation, like the
+      # smoke test below, so a filter typo cannot turn this into a no-op.
+      - name: Check full color mode is absent
+        working-directory: apps/web-app
+        run: node scripts/check-full-color-absent.js
+
       - name: Deploy to Cloudflare Pages
         id: deploy
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4

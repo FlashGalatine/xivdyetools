@@ -7,7 +7,10 @@ import {
   inspectCharaForTools,
   resolveCharaForTools,
 } from '@xivdyetools/core';
-import { generateSwatchCard } from '@xivdyetools/svg';
+import { generateNearestSheet, generateSwatchCard } from '@xivdyetools/svg';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dyeService } from '../input-resolution.js';
 import { executeSwatch, type SwatchInput } from './swatch.js';
 import { createTranslator } from '../i18n/index.js';
 import { readCharaForTools } from './chara-identity.js';
@@ -17,10 +20,15 @@ import {
 } from './__fixtures__/chara-fixtures.js';
 
 // BUG-125: a passthrough — every test renders the real card unless one asks
-// the generator to throw once.
+// the generator to throw once. The nearest sheet is spied the same way, so the
+// typed-color tests can read the rows it was given.
 vi.mock('@xivdyetools/svg', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@xivdyetools/svg')>();
-  return { ...actual, generateSwatchCard: vi.fn(actual.generateSwatchCard) };
+  return {
+    ...actual,
+    generateSwatchCard: vi.fn(actual.generateSwatchCard),
+    generateNearestSheet: vi.fn(actual.generateNearestSheet),
+  };
 });
 // The facade stays wrapped so a test can force a bot-side read failure.
 vi.mock('@xivdyetools/core', async (importOriginal) => {
@@ -78,6 +86,144 @@ const HETEROCHROMIA_SHARED_OFF_GRID = JSON.stringify({
   LEyeColor: 42,
   RightEyeColor: '0, 0, 1',
   LeftEyeColor: '0, 0, 1',
+});
+
+/** The slot: route's output captured from the code before the helper extraction. */
+const readFixture = (name: string): string =>
+  readFileSync(fileURLToPath(new URL(`./__fixtures__/${name}`, import.meta.url)), 'utf8');
+
+/** The glyph clip ids carry a per-process counter (xdtm0, xdtm1, …); two renders differ only there. */
+const stableIds = (svg: string): string => svg.replace(/xdtm\d+/g, 'xdtm0');
+
+it('the slot route output is unchanged by the helper extraction', async () => {
+  const result = await executeSwatch({
+    fileText: fixture('duskwight-heterochromia.chara'),
+    locale: 'en',
+    slot: 'hair',
+  });
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+  // svg captured from the unmodified executeSwatch (BASE da1a77f0) before the extraction
+  expect(stableIds(result.svgString)).toBe(stableIds(readFixture('swatch-slot-hair.svg')));
+  expect(result.embed).toEqual({
+    title: 'Character swatch',
+    description: 'HAIR `#BF6F69`\nhttps://xivdyetools.app/swatch',
+    color: 0xbf6f69,
+  });
+});
+
+describe('typed color', () => {
+  it('draws the nearest-dye sheet for a hex with no file', async () => {
+    const result = await executeSwatch({ color: '#7B7DBD', locale: 'en' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.svgString).toContain('#7B7DBD');
+    expect(result.svgString).toContain('/SWATCH');
+    expect(result.svgString).toContain('Full color');
+    expect(result.embed.color).toBe(0x7b7dbd);
+    expect(result.embed.description).toContain('`#7B7DBD`');
+    // Full color is beta only, so the link goes where the mode exists.
+    expect(result.embed.description).toBe('`#7B7DBD`\nhttps://beta.xivdyetools.app/swatch');
+  });
+
+  it('accepts no-hash and 3-digit shorthand', async () => {
+    const plain = await executeSwatch({ color: '7b7dbd', locale: 'en' });
+    const short = await executeSwatch({ color: '#abc', locale: 'en' });
+    expect(plain.ok && short.ok).toBe(true);
+    if (!plain.ok || !short.ok) return;
+    expect(plain.embed.description).toContain('`#7B7DBD`');
+    expect(short.embed.description).toContain('`#AABBCC`');
+    expect(short.embed.color).toBe(0xaabbcc);
+  });
+
+  it('ranks an exact dye first with five rows', async () => {
+    const all = dyeService.getAllDyes();
+    const exact = all.find((d) => all.filter((o) => o.hex.toUpperCase() === d.hex.toUpperCase()).length === 1)!;
+    vi.mocked(generateNearestSheet).mockClear();
+    const result = await executeSwatch({ color: exact.hex, locale: 'en' });
+    expect(result.ok).toBe(true);
+    const args = vi.mocked(generateNearestSheet).mock.calls[0][0];
+    expect(args.rows).toHaveLength(5);
+    expect(args.rows[0]).toMatchObject({ rank: 1, hex: exact.hex, deltaE: 0 });
+  });
+
+  it.each(['red', 'Dalamud Red', '101', '#12', '', 'x'.repeat(200)])(
+    'rejects %s as INVALID_COLOR',
+    async (color) => {
+      vi.mocked(generateNearestSheet).mockClear();
+      const result = await executeSwatch({ color, locale: 'en' });
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.error).toBe('INVALID_COLOR');
+      expect(result.errorMessage).toContain('is not a hex color');
+      expect(result.errorMessage).toContain('#7B7DBD');
+      // at most 32 characters of the input come back
+      // the echo is capped at 32 characters, ellipsis included
+      expect(result.errorMessage).not.toContain('x'.repeat(32));
+      if (color.length > 32) expect(result.errorMessage).toContain('x'.repeat(31) + '…');
+      expect(generateNearestSheet).not.toHaveBeenCalled();
+    }
+  );
+
+  it('sanitises the echoed input without touching the intended code span', async () => {
+    const result = await executeSwatch({ color: '@everyone [x](http://y) `a`', locale: 'en' });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toBe('INVALID_COLOR');
+    // no live mention, masked link or code span from the input
+    expect(result.errorMessage).not.toContain('@everyone');
+    expect(result.errorMessage).not.toContain('[x](http://y)');
+    expect(result.errorMessage).not.toContain('`a`');
+    // the example's code span survives intact
+    expect(result.errorMessage).toContain('`#7B7DBD`');
+    expect(result.errorMessage.match(/(?<!\\)`/g)).toHaveLength(2);
+  });
+
+  it('ignores order and slot on the color path', async () => {
+    const plain = await executeSwatch({ color: '#7B7DBD', locale: 'en' });
+    const withOpts = await executeSwatch({ color: '#7B7DBD', locale: 'en', order: 'hardest', slot: 'hair' });
+    expect(plain.ok && withOpts.ok).toBe(true);
+    if (!plain.ok || !withOpts.ok) return;
+    expect(stableIds(withOpts.svgString)).toBe(stableIds(plain.svgString));
+    expect(withOpts.embed).toEqual(plain.embed);
+    // a honoured slot would have put its label into the target text
+    expect(withOpts.embed.description).not.toContain('HAIR');
+  });
+
+  it('a file wins over a color and says the color was ignored', async () => {
+    const fileText = fixture('duskwight-heterochromia.chara');
+    const without = await executeSwatch({ fileText, locale: 'en' });
+    const withColor = await executeSwatch({ fileText, color: '#7B7DBD', locale: 'en' });
+    expect(without.ok && withColor.ok).toBe(true);
+    if (!without.ok || !withColor.ok) return;
+    expect(stableIds(withColor.svgString)).toBe(stableIds(without.svgString));
+    expect(withColor.embed.description).toBe(
+      `${without.embed.description}\nThe color was ignored because a file was attached.`
+    );
+    expect(without.embed.description).not.toContain('ignored');
+    // the slot: route carries the same note
+    const slot = await executeSwatch({ fileText, color: 'zzz', slot: 'hair', locale: 'en' });
+    expect(slot.ok).toBe(true);
+    if (!slot.ok) return;
+    expect(slot.embed.description?.endsWith('The color was ignored because a file was attached.')).toBe(true);
+  });
+
+  it('a failure drawing the sheet is GENERATION_FAILED and logs the class only', async () => {
+    vi.mocked(generateNearestSheet).mockImplementationOnce(() => {
+      throw new TypeError('secret #7B7DBD');
+    });
+    const warn = vi.fn();
+    const result = await executeSwatch({ color: '#7B7DBD', locale: 'en', logger: { warn } });
+    expect(result).toMatchObject({ ok: false, error: 'GENERATION_FAILED' });
+    expect(warn).toHaveBeenCalledWith('[swatch] generation failed: TypeError');
+  });
+
+  it('neither file nor color is still PARSE_FAILED', async () => {
+    const result = await executeSwatch({ locale: 'en' });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toBe('PARSE_FAILED');
+  });
 });
 
 describe('executeSwatch', () => {

@@ -49,6 +49,8 @@ $env:DISCORD_GUILD_ID = "<test-guild>"   # Optional — guild commands publish i
 npm run register-commands
 ```
 
+`SWATCH_FULL_COLOR=1` adds the beta-only `/swatch color:` option (and makes `file` optional). The beta workflow sets it; production registration never does, so the global schema stays `file` required with no `color`. It is **guild-only**: `register-commands` exits with an error, before calling Discord, if it is set without `DISCORD_GUILD_ID` (the script loads `.env`, so a stray local value must not reach a global registration). It is read at registration time only, never by the worker; the handler gates on `env.ENVIRONMENT !== 'production'`. `color:` stays beta-only until the feature leaves beta (planned with the Evercold expansion, 2027-02-23). A manual beta registration without it removes the option from the guild.
+
 ### Setting Secrets
 
 A bare `wrangler secret put` writes to the top-level block — the **beta** bot
@@ -310,7 +312,7 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains
 | `/accessibility` + `/a11y` | Color-vision lenses (13D/13E/13H via `vision:`) |
 | `/mixer` | 12F ratio-sweep blending card |
 | `/gradient` | 12H gradient card (distinct dyes, 3-stage cap) |
-| `/swatch` | `.chara` character-file frame (required `file:` attachment) |
+| `/swatch` | `.chara` character-file frame (required `file:` attachment). **Beta bot only:** `color:` (a typed hex, five nearest dyes) with `file:` optional; absent from the production schema |
 | `/glamour` | The Glamour Reader: `.chara` attachment → card 2a (dyed pieces, twin named, in-game verdict) + the GPOSERS list in the embed; resolves via `UNIVERSALIS_PROXY` → api-worker `POST /v1/chara/resolve` |
 | `/extractor` | Image ramp (14K) / color sheet (14J·2) |
 | `/preferences` | Race/clan/world/language/matching/theme preferences |

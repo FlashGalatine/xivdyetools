@@ -32,7 +32,8 @@
     "commandFailed": "An error occurred while processing your command.",
     "unsupportedComponent": "This component type is not yet supported.",
     "unknownModal": "Unknown modal submission.",
-    "unknownButton": "This button is not recognized."
+    "unknownButton": "This button is not recognized.",
+    "swatchNeedsInput": "Attach a .chara file or give a color."
   },
   "quality": {
     "perfect": "Perfect",
@@ -616,6 +617,9 @@
     "swatchActivityUnknown": "Some colors were not matched: the file does not say whether they are switched on.",
     "swatchUnusable": "Some colors were not matched: the file stores an invalid value, or lacks the clan or gender they need.",
     "swatchSlotMissing": "{slot} is not a live slot in this file.",
+    "swatchFullColor": "Full color",
+    "swatchInvalidColor": "\"{input}\" is not a hex color. Give six digits, like `#7B7DBD`.",
+    "swatchColorIgnored": "The color was ignored because a file was attached.",
     "swatchSlotName": {
       "skin": "Skin",
       "hair": "Hair",
@@ -849,6 +853,9 @@
         },
         "slot": {
           "description": "Show the five nearest dyes for one slot instead"
+        },
+        "color": {
+          "description": "Hex color to match instead of a file (beta)"
         }
       },
       "choices": {

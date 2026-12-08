@@ -418,3 +418,186 @@ describe('/swatch attachment bytes', () => {
     expect(trace.outcome).toBe('image_input');
   });
 });
+
+/**
+ * `color:` (a typed hex) — published on the beta bot only. The handler reads
+ * it only when `ENVIRONMENT` is not `production`, so a stale client or a
+ * hand-built interaction on the live bot gets today's missing-file reply.
+ */
+describe('/swatch color: (beta only)', () => {
+  let ctx: ExecutionContext;
+  let pending: Promise<unknown>[];
+
+  const settle = () => Promise.all(pending);
+  const envFor = (ENVIRONMENT: 'development' | 'production'): Env =>
+    ({
+      DISCORD_PUBLIC_KEY: 'k',
+      DISCORD_TOKEN: 't',
+      DISCORD_CLIENT_ID: 'app-1',
+      KV: {} as KVNamespace,
+      ENVIRONMENT,
+    }) as unknown as Env;
+  const beta = () => envFor('development');
+  const production = () => envFor('production');
+
+  /** A /swatch interaction with exactly these options and no attachment. */
+  const withOptions = (options: Array<{ name: string; type: number; value: string }>): DiscordInteraction =>
+    ({
+      id: 'int-1',
+      application_id: 'app-1',
+      type: 2,
+      token: 'token-1',
+      locale: 'en-US',
+      member: { user: { id: 'user-1' } },
+      data: { name: 'swatch', options },
+    }) as unknown as DiscordInteraction;
+  const colorOpt = (value: string) => ({ name: 'color', type: 3, value });
+  /** The file interaction from above, plus a color option. */
+  const fileAndColor = (value: string): DiscordInteraction => {
+    const interaction = makeInteraction(CDN_URL);
+    interaction.data!.options!.push(colorOpt(value) as never);
+    return interaction;
+  };
+  const traced = (interaction: DiscordInteraction) =>
+    startCommandTrace(interaction, { command: 'swatch', subcommand: '', userId: 'user-1', locale: 'en' });
+  const lastEdit = () => {
+    const call = mockSafeEdit.mock.calls.at(-1) as unknown[];
+    return call[2] as {
+      embeds: Array<{ description?: string; image?: { url: string } }>;
+      file?: { name: string };
+    };
+  };
+  const swatchInput = () => mockExecuteSwatch.mock.calls[0][0] as Record<string, unknown>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    pending = [];
+    ctx = {
+      waitUntil: vi.fn((p: Promise<unknown>) => {
+        pending.push(p);
+      }),
+      passThroughOnException: vi.fn(),
+    } as unknown as ExecutionContext;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{"SkinColor":1}')),
+    );
+    mockExecuteSwatch.mockResolvedValue({
+      ok: true,
+      svgString: '<svg/>',
+      embed: { title: 't', description: 'd', color: 0 },
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('beta: color with no file defers, downloads nothing and posts the sheet', async () => {
+    const res = await handleSwatchCommand(withOptions([colorOpt('#7B7DBD')]), beta(), ctx);
+    expect(((await res.json()) as InteractionResponseBody).type).toBe(5);
+
+    await settle();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(mockExecuteSwatch).toHaveBeenCalledTimes(1);
+    expect(swatchInput().color).toBe('#7B7DBD');
+    expect(swatchInput()).not.toHaveProperty('fileBytes');
+    const edit = lastEdit();
+    expect(edit.file?.name).toBe('swatch.png');
+    expect(edit.embeds[0].image?.url).toBe('attachment://swatch.png');
+  });
+
+  it('beta: an invalid color posts the sanitised error and marks no outcome', async () => {
+    const actual = await vi.importActual<typeof import('@xivdyetools/bot-logic')>('@xivdyetools/bot-logic');
+    mockExecuteSwatch.mockImplementationOnce(actual.executeSwatch);
+    const interaction = withOptions([colorOpt('@everyone [x](http://y)')]);
+    const trace = traced(interaction);
+
+    await handleSwatchCommand(interaction, beta(), ctx);
+    await settle();
+
+    const description = lastEdit().embeds[0].description!;
+    // the user's text stays inert: no live mention, no masked link
+    expect(description).not.toContain('@everyone');
+    expect(description).not.toContain('[x](http://y)');
+    expect(description).toContain(escapeDiscordMarkdown('[x](http://y)'));
+    // the example stays a code span: its backticks are not escaped
+    expect(description).toContain('`#7B7DBD`');
+    expect(description).not.toContain('\\`');
+    expect(renderSvgToPng).not.toHaveBeenCalled();
+    expect(trace.outcome).toBeNull();
+  });
+
+  it('beta: an empty or whitespace-only color with no file counts as a color given', async () => {
+    for (const value of ['', '   ']) {
+      vi.clearAllMocks();
+      const res = await handleSwatchCommand(withOptions([colorOpt(value)]), beta(), ctx);
+      expect(((await res.json()) as InteractionResponseBody).type).toBe(5);
+      await settle();
+      expect(swatchInput().color).toBe(value);
+    }
+  });
+
+  it('beta: neither file nor color is the needs-input reply', async () => {
+    for (const options of [[], [{ name: 'order', type: 3, value: 'hardest' }]]) {
+      const res = await handleSwatchCommand(withOptions(options), beta(), ctx);
+      const body = (await res.json()) as InteractionResponseBody;
+      expect(body.type).toBe(4);
+      expect(body.data!.flags).toBe(64);
+      expect(body.data!.content).toBe('Attach a .chara file or give a color.');
+    }
+    expect(ctx.waitUntil).not.toHaveBeenCalled();
+    expect(mockExecuteSwatch).not.toHaveBeenCalled();
+  });
+
+  it('beta: file and color runs the file path and passes the color through', async () => {
+    await handleSwatchCommand(fileAndColor('#7B7DBD'), beta(), ctx);
+    await settle();
+
+    expect(fetch).toHaveBeenCalledWith(CDN_URL, expect.anything());
+    expect(swatchInput().fileBytes).toBeInstanceOf(Uint8Array);
+    expect(swatchInput().color).toBe('#7B7DBD');
+  });
+
+  it('beta: a file with no color option passes no color at all (never an empty string)', async () => {
+    await handleSwatchCommand(makeInteraction(CDN_URL), beta(), ctx);
+    await settle();
+
+    expect(swatchInput().fileBytes).toBeInstanceOf(Uint8Array);
+    expect(swatchInput()).not.toHaveProperty('color');
+  });
+
+  it('beta: a failed render on the color path is render', async () => {
+    vi.mocked(renderSvgToPng).mockRejectedValueOnce(new Error('resvg exploded'));
+    const interaction = withOptions([colorOpt('#7B7DBD')]);
+    const trace = traced(interaction);
+
+    await handleSwatchCommand(interaction, beta(), ctx);
+    await settle();
+
+    expect(trace.outcome).toBe('render');
+  });
+
+  it('production: color with no file gets exactly the missing-file reply', async () => {
+    const withColor = await handleSwatchCommand(withOptions([colorOpt('#7B7DBD')]), production(), ctx);
+    const withNothing = await handleSwatchCommand(withOptions([]), production(), ctx);
+    const body = (await withColor.json()) as InteractionResponseBody;
+
+    expect(body).toEqual(await withNothing.json());
+    expect(body.type).toBe(4);
+    expect(body.data!.flags).toBe(64);
+    expect(body.data!.content).toBe('Please provide a color (hex code or dye name).');
+    expect(ctx.waitUntil).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(mockExecuteSwatch).not.toHaveBeenCalled();
+  });
+
+  it('production: file and color never passes color to executeSwatch', async () => {
+    await handleSwatchCommand(fileAndColor('#7B7DBD'), production(), ctx);
+    await settle();
+
+    expect(fetch).toHaveBeenCalledWith(CDN_URL, expect.anything());
+    expect(swatchInput().fileBytes).toBeInstanceOf(Uint8Array);
+    expect(swatchInput()).not.toHaveProperty('color');
+  });
+});
