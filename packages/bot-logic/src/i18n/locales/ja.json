@@ -617,7 +617,7 @@
     "swatchUnusable": "一部のカラーは照合していません：このファイルに無効な値があるか、必要な部族または性別の情報がありません。",
     "swatchSlotMissing": "{slot}はこのファイルでは有効な部位ではありません。",
     "swatchFullColor": "フルカラー",
-    "swatchInvalidColor": "「{input}」は16進数カラーではありません。`#7B7DBD` のように6桁で入力してください。",
+    "swatchInvalidColor": "「{input}」は16進数カラーではありません。`#7B7DBD` のように6文字で入力してください。",
     "swatchColorIgnored": "ファイルが添付されているため、色は無視されました。",
     "swatchSlotName": {
       "skin": "肌",

@@ -618,7 +618,7 @@
     "swatchSlotMissing": "{slot}在此文件中不是有效部位。",
     "swatchFullColor": "任意颜色",
     "swatchInvalidColor": "「{input}」不是十六进制颜色。请输入六位数字，例如 `#7B7DBD`。",
-    "swatchColorIgnored": "由于附带了文件，颜色已被忽略。",
+    "swatchColorIgnored": "由于附带了文件，没有使用该颜色。",
     "swatchSlotName": {
       "skin": "皮肤",
       "hair": "头发",
