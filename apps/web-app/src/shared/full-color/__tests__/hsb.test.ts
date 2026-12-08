@@ -34,6 +34,52 @@ describe('hexToHsb rounding', () => {
   });
 });
 
+describe('hexToHsb exact halves', () => {
+  it('rounds an exact .5 up, not down on float error', () => {
+    expect(hexToHsb('#001801').h).toBe(123); // exact 122.5
+    expect(hexToHsb('#281711').s).toBe(58); // exact 57.5
+  });
+});
+
+/** Nearest integer to n/m, ties up, found by cross-multiplication (no division). */
+function nearest(n: number, m: number, max: number): number {
+  for (let k = 0; k <= max; k++) {
+    // k is right when n/m < k + 0.5, i.e. 2n < (2k + 1) m
+    if (2 * n < (2 * k + 1) * m) return k;
+  }
+  return max;
+}
+
+function referenceHsb(rgb: number): { h: number; s: number; b: number } {
+  const r = (rgb >> 16) & 255;
+  const g = (rgb >> 8) & 255;
+  const b = rgb & 255;
+  const hi = Math.max(r, g, b);
+  const lo = Math.min(r, g, b);
+  const d = hi - lo;
+  const s = hi === 0 ? 0 : nearest(100 * d, hi, 100);
+  const v = nearest(100 * hi, 255, 100);
+  if (s === 0 || v === 0) return { h: 0, s, b: v };
+  // Exact hue x d, by walking the six sectors of the color wheel.
+  const sector = hi === r ? (g >= b ? 0 : 5) : hi === g ? 2 : 4;
+  const edge = hi === r ? (g >= b ? g - b : b - g) : hi === g ? b - r : r - g;
+  const from = sector * 60 * d;
+  const degrees = hi === r && g < b ? 360 * d - 60 * edge : from + 60 * edge;
+  return { h: nearest(degrees, d, 360) % 360, s, b: v };
+}
+
+describe('hexToHsb against an integer reference', () => {
+  it('agrees on a deterministic sample of 5,000+ colors', () => {
+    const toHex = (n: number): string => '#' + n.toString(16).padStart(6, '0');
+    let checked = 0;
+    for (let n = 0; n <= 0xffffff; n += 3000) {
+      expect(hexToHsb(toHex(n))).toEqual(referenceHsb(n));
+      checked++;
+    }
+    expect(checked).toBeGreaterThanOrEqual(5000);
+  });
+});
+
 describe('parseHexInput', () => {
   it('accepts 6 digits, optional #, 3-digit shorthand and surrounding space', () => {
     expect(parseHexInput(' 7b7dbd ')).toBe('#7B7DBD');

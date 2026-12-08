@@ -2,7 +2,9 @@
  * Whole-number HSB helpers for the beta full color picker.
  *
  * H is 0 to 359 and S and B are 0 to 100, matching the game's picker, which
- * only accepts whole numbers. The math is core's; this module only rounds.
+ * only accepts whole numbers. The hex-to-HSB math is done here on the exact RGB integers, with integer
+ * half-up rounding so an exact .5 never falls to float error; core supplies
+ * the hex parsing and the HSB-to-RGB conversion.
  */
 import { ColorService } from '@xivdyetools/core';
 
@@ -12,27 +14,32 @@ export interface Hsb {
   b: number;
 }
 
+/** Round the fraction n/m half up using integers only (n >= 0, m > 0). */
+function roundDiv(n: number, m: number): number {
+  return Math.floor((2 * n + m) / (2 * m));
+}
+
 /**
  * Hex to whole-number HSB, rounded once (half up) from the exact RGB. Core's
  * rgbToHsv already rounds to 2 decimals, so rounding its result again would
- * disagree with the game for about 0.4% of colors. H is 0 when S or B is 0.
+ * disagree with the game for about 0.4% of colors. Integer arithmetic keeps an
+ * exact .5 from landing just under the halfway point. H is 0 when S or B is 0.
  */
 export function hexToHsb(hex: string): Hsb {
   const { r, g, b } = ColorService.hexToRgb(hex);
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   const d = max - min;
-  const s = max === 0 ? 0 : Math.round((d / max) * 100);
-  const v = Math.round((max / 255) * 100);
+  const s = max === 0 ? 0 : roundDiv(100 * d, max);
+  const v = roundDiv(100 * max, 255);
   if (s === 0 || v === 0) return { h: 0, s, b: v };
-  let h: number;
-  if (max === r) h = ((g - b) / d) % 6;
-  else if (max === g) h = (b - r) / d + 2;
-  else h = (r - g) / d + 4;
-  h *= 60;
-  if (h < 0) h += 360;
+  // Hue in degrees, times d, so the whole thing stays an integer.
+  let num: number;
+  if (max === r) num = 60 * (g - b) + (g < b ? 360 * d : 0);
+  else if (max === g) num = 60 * (b - r) + 120 * d;
+  else num = 60 * (r - g) + 240 * d;
   // Hue 360 is the same color as 0; the picker's hue range stops at 359.
-  return { h: Math.round(h) % 360, s, b: v };
+  return { h: roundDiv(num, d) % 360, s, b: v };
 }
 
 /** HSB to `#RRGGBB`, uppercase. */
