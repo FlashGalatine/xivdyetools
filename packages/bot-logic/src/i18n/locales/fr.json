@@ -616,6 +616,9 @@
     "swatchActivityUnknown": "Certaines couleurs n’ont pas été comparées : le fichier n’indique pas si elles sont activées.",
     "swatchUnusable": "Certaines couleurs n’ont pas été comparées : le fichier contient une valeur invalide, ou il lui manque le clan ou le genre nécessaire.",
     "swatchSlotMissing": "\"{slot}\" n’est pas un emplacement actif dans ce fichier.",
+    "swatchFullColor": "Couleur libre",
+    "swatchInvalidColor": "\"{input}\" n'est pas une couleur hexadécimale. Indiquez six chiffres, comme `#7B7DBD`.",
+    "swatchColorIgnored": "La couleur a été ignorée, car un fichier est joint.",
     "swatchSlotName": {
       "skin": "Peau",
       "hair": "Cheveux",
@@ -849,6 +852,9 @@
         },
         "slot": {
           "description": "Afficher les cinq teintures proches d'un seul emplacement"
+        },
+        "color": {
+          "description": "Couleur hexadécimale à associer à la place d'un fichier (bêta)"
         }
       },
       "choices": {

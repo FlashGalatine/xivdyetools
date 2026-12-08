@@ -616,6 +616,9 @@
     "swatchActivityUnknown": "Einige Farben wurden nicht abgeglichen: Die Datei gibt nicht an, ob sie aktiviert sind.",
     "swatchUnusable": "Einige Farben wurden nicht abgeglichen: Die Datei enthält einen ungültigen Wert, oder ihr fehlen Stamm oder Geschlecht.",
     "swatchSlotMissing": "\"{slot}\" ist in dieser Datei kein aktiver Slot.",
+    "swatchFullColor": "Volle Farbe",
+    "swatchInvalidColor": "\"{input}\" ist keine Hex-Farbe. Gib sechs Ziffern an, z.B. `#7B7DBD`.",
+    "swatchColorIgnored": "Die Farbe wurde ignoriert, weil eine Datei angehängt ist.",
     "swatchSlotName": {
       "skin": "Haut",
       "hair": "Haar",
@@ -849,6 +852,9 @@
         },
         "slot": {
           "description": "Zeigt stattdessen die fünf nächsten Farbstoffe für einen Slot"
+        },
+        "color": {
+          "description": "Hex-Farbe, die statt einer Datei abgeglichen wird (Beta)"
         }
       },
       "choices": {

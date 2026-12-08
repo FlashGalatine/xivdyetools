@@ -616,6 +616,9 @@
     "swatchActivityUnknown": "一部のカラーは照合していません：このファイルには、それが有効かどうかの情報がありません。",
     "swatchUnusable": "一部のカラーは照合していません：このファイルに無効な値があるか、必要な部族または性別の情報がありません。",
     "swatchSlotMissing": "{slot}はこのファイルでは有効な部位ではありません。",
+    "swatchFullColor": "フルカラー",
+    "swatchInvalidColor": "「{input}」は16進数カラーではありません。`#7B7DBD` のように6桁で入力してください。",
+    "swatchColorIgnored": "ファイルが添付されているため、色は無視されました。",
     "swatchSlotName": {
       "skin": "肌",
       "hair": "髪",
@@ -849,6 +852,9 @@
         },
         "slot": {
           "description": "代わりに1つのスロットの最も近い5色を表示"
+        },
+        "color": {
+          "description": "ファイルの代わりに照合する16進数カラー（ベータ）"
         }
       },
       "choices": {

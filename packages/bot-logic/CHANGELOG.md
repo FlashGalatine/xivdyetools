@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.1.0] - 2026-12-07
+
+### Added
+
+- `executeSwatch` takes `color`, a typed hex (`#7B7DBD`, `7B7DBD`, `#ABC`), and with no file draws the five nearest dyes for it on the same nearest-dye sheet as `slot:`. Hex only, validated with `isValidHex`; a bare three-digit string such as `101` is refused because it reads as a dye id. `order` and `slot` do not apply. A file given together with a color wins, and the embed ends with a line saying the color was ignored.
+- `SwatchResult` gains the `INVALID_COLOR` error code. `errorMessage` echoes at most 32 characters of the input, unsanitised: the adapter must pass it through `sanitizeEmbedText`. Widening the union is semver-minor; a consumer with an exhaustive `never` switch needs the new case.
+- New strings `card.swatchFullColor`, `card.swatchInvalidColor`, `card.swatchColorIgnored` and `commands.swatch.options.color.description` in all six locales.
+
+### Changed
+
+- The `slot:` route and the typed-color path share one private nearest-sheet helper; the `slot:` output is byte-identical (pinned by a stored fixture).
+
 ## [5.0.1] - 2026-11-22
 
 ### Fixed
