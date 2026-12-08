@@ -34,6 +34,14 @@ Rules:
   entry is ever rendered, so the file's own size never enters into it.)
 -->
 
+## [5.14.2] - 2026-12-07
+
+### A corrected Evercold notice in the Swatch Matcher
+- The web app’s Swatch Matcher notice wrongly said that Evercold would retire the preset palettes and that the tool’s swatches would be replaced by a color picker. Evercold’s character creator keeps the palettes and adds a full color mode for eye, hair, and skin colors.
+- The Evercold notice in the web app’s Swatch Matcher now says, in all six languages, that some palette previews may change and that the tool’s swatches show the current game.
+- The web app’s Swatch Matcher now shows its Evercold notice on the Highlights sheet as well as the Eye, Hair, and Skin sheets, because highlights can also use Evercold’s new full color mode.
+- The Swatch Matcher guide now says that Evercold keeps the palettes and adds a full color mode, and that lip color and face paint stay palette-only and gain new colors.
+
 ## [5.14.1] - 2026-11-22
 
 ### Finding and sharing presets
