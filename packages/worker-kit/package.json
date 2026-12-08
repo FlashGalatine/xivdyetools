@@ -67,12 +67,12 @@
     "prepublishOnly": "npm run clean && npm run build"
   },
   "dependencies": {
-    "@upstash/redis": "^1.41.0",
+    "@upstash/redis": "^1.41.1",
     "@xivdyetools/logger": "workspace:*"
   },
   "peerDependencies": {
     "@cloudflare/workers-types": "^4.0.0 || ^5.0.0",
-    "hono": "^4.13.18"
+    "hono": "^4.13.23"
   },
   "peerDependenciesMeta": {
     "@cloudflare/workers-types": {
@@ -83,8 +83,8 @@
     }
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261030.1",
-    "hono": "^4.13.18",
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "hono": "^4.13.23",
     "@vitest/coverage-v8": "^5.1.0",
     "vitest": "^5.1.0"
   },
