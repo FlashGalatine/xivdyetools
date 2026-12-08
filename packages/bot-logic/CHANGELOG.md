@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.1.0] - 2026-12-07
+
+### Added
+
+- `executeSwatch` takes `color`, a typed hex (`#7B7DBD`, `7B7DBD`, `#ABC`), and with no file draws the five nearest dyes for it on the same nearest-dye sheet as `slot:`. Hex only, validated with `isValidHex`; a bare three-digit string such as `101` is refused because it reads as a dye id. `order` and `slot` do not apply. A file given together with a color wins, and the embed ends with a line saying the color was ignored.
+- `SwatchResult` gains the `INVALID_COLOR` error code. `errorMessage` echoes the input through `sanitizeEmbedText` capped at 32 characters (ellipsis included), so it is ready to render and needs no further sanitising. Widening the union is semver-minor; a consumer with an exhaustive `never` switch needs the new case.
+- New strings `card.swatchFullColor`, `card.swatchInvalidColor`, `card.swatchColorIgnored` and `commands.swatch.options.color.description` in all six locales.
+- The typed-color embed links to `https://beta.xivdyetools.app/swatch`, the only place full color mode exists; the file path keeps the production link.
+- New string `errors.swatchNeedsInput` ("Attach a .chara file or give a color.") in all six locales, for the Discord bot's beta `/swatch` called with neither a file nor a color.
+
+### Changed
+
+- The `slot:` route and the typed-color path share one private nearest-sheet helper; the `slot:` output is unchanged (pinned by a stored fixture).
+
 ## [5.0.1] - 2026-11-22
 
 ### Fixed

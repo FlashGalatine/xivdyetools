@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { initializeLocale } from '@xivdyetools/bot-logic';
 import { createTranslator } from '@xivdyetools/bot-logic/i18n';
-import { commands } from './schemas.js';
+import { commands, commandsFor } from './schemas.js';
 import {
   localizeCommands,
   countLocalizations,
@@ -271,13 +271,29 @@ describe('localizeCommands', () => {
     const en = JSON.parse(readFileSync(enPath, 'utf-8')) as {
       commands: Record<string, { options?: unknown }>;
     };
-    for (const cmd of commands as ReadonlyArray<SchemaOption>) {
+    // The beta schema is the superset (it adds /swatch color:), and en.json carries
+    // that key, so the gate compares against it.
+    for (const cmd of commandsFor({ swatchFullColor: true }) as ReadonlyArray<SchemaOption>) {
       const expected = buildOptionDescriptionTree(cmd.options);
       const actual = en.commands[cmd.name]?.options;
       expect(
         actual,
         `commands.${cmd.name}.options drifted from schemas.ts — re-run scripts/gen-option-description-keys.ts`,
       ).toEqual(expected);
+    }
+  });
+});
+
+describe('beta /swatch color option localization', () => {
+  it('localizes the swatch color option description in all six languages', async () => {
+    await Promise.all(LOCALE_CODES.map((l) => initializeLocale(l)));
+    const beta = localizeCommands(commandsFor({ swatchFullColor: true }));
+    const color = beta.find((c) => c.name === 'swatch')!.options!.find((o) => o.name === 'color')!;
+    const loc = color.description_localizations;
+    expect(loc, 'color has no description_localizations').toBeDefined();
+    for (const tag of DISCORD_TAGS) {
+      expect(loc?.[tag], `color missing ${tag}`).toBeTruthy();
+      expect(loc![tag].length).toBeLessThanOrEqual(100);
     }
   });
 });

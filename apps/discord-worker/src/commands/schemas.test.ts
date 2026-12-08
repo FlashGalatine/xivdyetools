@@ -6,7 +6,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { HARMONY_TYPES } from '@xivdyetools/bot-logic';
-import { commands as COMMAND_SCHEMAS } from './schemas.js';
+import { commands as COMMAND_SCHEMAS, commandsFor, swatchFullColorScopeError } from './schemas.js';
 import { QUICK_PICKS } from '../services/budget/quick-picks.js';
 import { WORLD_NAME_MAX_LENGTH } from '../services/preferences.js';
 
@@ -339,5 +339,60 @@ describe('/preferences set clan|gender descriptions', () => {
     expect(description).toMatch(/no command reads it yet/);
     // Discord's limit for an option description.
     expect(description.length).toBeLessThanOrEqual(100);
+  });
+});
+
+describe('commandsFor (beta-only /swatch color option)', () => {
+  const swatchOf = (list: ReadonlyArray<{ name: string }>): Option =>
+    list.find((c) => c.name === 'swatch') as unknown as Option;
+
+  it('commandsFor({ swatchFullColor: false }) is the production schema', () => {
+    expect(commandsFor({ swatchFullColor: false })).toBe(COMMAND_SCHEMAS);
+  });
+
+  it('commandsFor({ swatchFullColor: true }) adds color and makes file optional, and leaves every other command equal', () => {
+    const beta = commandsFor({ swatchFullColor: true });
+    const swatch = swatchOf(beta);
+    const names = swatch.options!.map((o) => o.name);
+    expect(names.slice(0, 2)).toEqual(['file', 'color']);
+    expect(names).toEqual(['file', 'color', 'order', 'slot']);
+
+    expect((findOption(['file'], swatch.options) as Option & { required?: boolean }).required).toBe(false);
+    expect(findOption(['color'], swatch.options)).toEqual({
+      name: 'color',
+      description: 'Hex color to match instead of a file (beta)',
+      type: STRING,
+      required: false,
+      max_length: 32,
+    });
+
+    expect(beta.map((c) => c.name)).toEqual(COMMAND_SCHEMAS.map((c) => c.name));
+    for (const cmd of COMMAND_SCHEMAS) {
+      if (cmd.name === 'swatch') continue;
+      expect(beta.find((c) => c.name === cmd.name)).toEqual(cmd);
+    }
+  });
+
+  it('does not mutate the exported commands', () => {
+    const before = JSON.stringify(COMMAND_SCHEMAS);
+    commandsFor({ swatchFullColor: true });
+    expect(JSON.stringify(COMMAND_SCHEMAS)).toBe(before);
+    const swatch = swatchOf(COMMAND_SCHEMAS);
+    const file = findOption(['file'], swatch.options) as Option & { required?: boolean };
+    expect(file.required).toBe(true);
+    expect(findOption(['color'], swatch.options)).toBeUndefined();
+  });
+});
+
+describe('swatchFullColorScopeError (color: is guild-only)', () => {
+  it('refuses the beta option on a global registration', () => {
+    expect(swatchFullColorScopeError({ swatchFullColor: true, guildId: undefined })).toMatch(/guild-only/);
+    expect(swatchFullColorScopeError({ swatchFullColor: true, guildId: '' })).toMatch(/guild-only/);
+  });
+
+  it('allows it with a guild id, and allows every registration without the option', () => {
+    expect(swatchFullColorScopeError({ swatchFullColor: true, guildId: '123' })).toBeNull();
+    expect(swatchFullColorScopeError({ swatchFullColor: false, guildId: undefined })).toBeNull();
+    expect(swatchFullColorScopeError({ swatchFullColor: false, guildId: '123' })).toBeNull();
   });
 });

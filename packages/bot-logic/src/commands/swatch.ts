@@ -18,6 +18,12 @@
  * `slot:` routes to the other confirmed shape: 14J·2 with the slot's winning
  * colour as target. The chip stays /SWATCH for every route.
  *
+ * `color` (a typed hex, beta) takes that same 14J·2 shape with the typed colour
+ * as target, when no file is given. Hex only (`isValidHex`, never
+ * `resolveColorInput`, which reads short digit strings as dye ids and accepts
+ * names); `order` and `slot` do not apply. A file wins over a color, and the
+ * embed says the color was ignored.
+ *
  * What the PNG deliberately leaves to the embed: the OFF-GRID hex pair, the
  * lip raw-vs-blend, worn gear dyes (already stain IDs — a text list), the
  * dropped-slot note, and the /manual pointer.
@@ -42,7 +48,8 @@ import {
   type NearestSheetRow,
   type SwatchCardRow,
 } from '@xivdyetools/svg';
-import { dyeService } from '../input-resolution.js';
+import { sanitizeEmbedText } from '../discord-markdown.js';
+import { dyeService, isValidHex, normalizeHex } from '../input-resolution.js';
 import { initializeLocale, getLocalizedDyeName } from '../localization.js';
 import { failureKind } from './failure-kind.js';
 import type { EmbedData } from './types.js';
@@ -81,6 +88,8 @@ export interface SwatchInput {
   order?: 'slots' | 'hardest';
   /** Routes to 14J·2 with this slot's winning colour as target */
   slot?: SwatchSlotOption;
+  /** A typed hex (`#7B7DBD`, `7B7DBD`, `#ABC`); used only when no file is given */
+  color?: string;
   locale: LocaleCode;
   theme?: 'dark' | 'light';
 }
@@ -93,7 +102,7 @@ export type SwatchResult =
     }
   | {
       ok: false;
-      error: 'PARSE_FAILED' | 'NO_LIVE_SLOTS' | 'SLOT_MISSING' | 'GENERATION_FAILED';
+      error: 'PARSE_FAILED' | 'NO_LIVE_SLOTS' | 'SLOT_MISSING' | 'INVALID_COLOR' | 'GENERATION_FAILED';
       errorMessage: string;
     };
 
@@ -102,6 +111,18 @@ export type SwatchResult =
 // ============================================================================
 
 const ROW_CAP = 5;
+
+/** How much of a rejected color is echoed back, after sanitizeEmbedText (cap includes its ellipsis). */
+const INVALID_COLOR_ECHO_MAX = 32;
+
+const SHARE_URL = 'https://xivdyetools.app/swatch';
+
+/**
+ * The typed-color path's link. Full color mode exists on the beta web app only,
+ * so the production Swatch Matcher has nothing to show for it. Becomes
+ * SHARE_URL when the mode reaches production.
+ */
+const FULL_COLOR_SHARE_URL = 'https://beta.xivdyetools.app/swatch';
 
 /** kind → slot-short locale key (leftEye/rightEye share the eyes label). */
 const SLOT_KEYS: Record<ImportedCharaSlot['kind'], string> = {
@@ -248,6 +269,63 @@ function withoutNickname(character: ImportedCharaCharacter): NamelessCharacter {
   return safeCharacter;
 }
 
+/**
+ * The 14J·2 nearest-dye sheet for one target colour: the top five dyes by
+ * ΔE2000 over every dye, rendered with the /SWATCH chip. Shared by the `slot:`
+ * route and the typed-color path.
+ */
+function nearestDyeSheet(args: {
+  targetHex: string;
+  targetText: string;
+  title: string;
+  description: string;
+  t: ReturnType<typeof createTranslator>;
+  locale: LocaleCode;
+  theme?: 'dark' | 'light';
+}): { svgString: string; embed: EmbedData } {
+  const { targetHex, targetText, title, description, t, locale, theme } = args;
+  const nearest = dyeService
+    .getAllDyes()
+    .map((dye) => ({
+      dye,
+      deltaE: ColorService.getDistanceForMethod(targetHex, dye.hex, 'ciede2000'),
+    }))
+    .sort((a, b) => a.deltaE - b.deltaE)
+    .slice(0, ROW_CAP);
+  const sheetRows: NearestSheetRow[] = nearest.map((n, i) => ({
+    rank: i + 1,
+    hex: n.dye.hex,
+    name: getLocalizedDyeName(n.dye.itemID, n.dye.name, locale),
+    deltaE: n.deltaE,
+  }));
+  const th = cardTheme(theme);
+  const svgString = generateNearestSheet({
+    targetHex,
+    targetText,
+    rows: sheetRows,
+    labels: {
+      target: t.t('card.target'),
+      rank: t.t('card.rank'),
+      nearest: t.t('card.found'),
+      matchKey: t.t('card.matchKey'),
+    },
+    lang: locale,
+    theme,
+    commandLabel: '/SWATCH',
+    commandGlyph: toolGlyph('swatch', 'compact', {
+      size: 13,
+      ink: th.pillInk,
+      accent: th.glyphAccent,
+    }),
+  });
+  const embed: EmbedData = {
+    title,
+    description,
+    color: parseInt(targetHex.replace('#', ''), 16),
+  };
+  return { svgString, embed };
+}
+
 interface LiveRow {
   slot: ImportedCharaSlot;
   label: string;
@@ -271,6 +349,47 @@ export async function executeSwatch(input: SwatchInput): Promise<SwatchResult> {
   // Neutral, localized title for the card and every embed — never the
   // character's name or the attachment filename (PRIVACY_POLICY §3).
   const title = t.t('card.swatchTitle');
+
+  const hasFile = input.fileText !== undefined || input.fileBytes !== undefined;
+  const colorIgnoredNote =
+    hasFile && input.color !== undefined ? t.t('card.swatchColorIgnored') : null;
+
+  // A typed hex with no file: the nearest-dye sheet for that colour. A file
+  // always wins, so this path runs only when none was given.
+  if (!hasFile && input.color !== undefined) {
+    const typed = input.color.trim();
+    // A bare three-digit string ('101') is not shorthand here: without the '#'
+    // it reads as a dye id, which this path never accepts.
+    if (!isValidHex(typed) || /^\d{3}$/.test(typed)) {
+      return {
+        ok: false,
+        error: 'INVALID_COLOR',
+        errorMessage: t.t('card.swatchInvalidColor', {
+          input: sanitizeEmbedText(input.color, INVALID_COLOR_ECHO_MAX),
+        }),
+      };
+    }
+    try {
+      const hex = normalizeHex(typed);
+      const { svgString, embed } = nearestDyeSheet({
+        targetHex: hex,
+        targetText: `${t.t('card.swatchFullColor')} ${hex}`,
+        title,
+        description: `\`${hex}\`\n${FULL_COLOR_SHARE_URL}`,
+        t,
+        locale,
+        theme: input.theme,
+      });
+      return { ok: true, svgString, embed };
+    } catch (error) {
+      input.logger?.warn(`[swatch] generation failed: ${failureKind(error)}`);
+      return {
+        ok: false,
+        error: 'GENERATION_FAILED',
+        errorMessage: t.t('errors.generationFailed'),
+      };
+    }
+  }
 
   // The nickname is stripped the moment the file is projected:
   // `projected` has no `nickname` member, so nothing below can print one.
@@ -358,7 +477,7 @@ export async function executeSwatch(input: SwatchInput): Promise<SwatchResult> {
     ]
       .filter(Boolean)
       .join(' · ');
-    const shareUrl = 'https://xivdyetools.app/swatch';
+    const shareUrl = SHARE_URL;
 
     // slot: routes to 14J·2 — the slot's winning colour as target
     if (input.slot) {
@@ -375,45 +494,17 @@ export async function executeSwatch(input: SwatchInput): Promise<SwatchResult> {
           }),
         };
       }
-      const nearest = dyeService
-        .getAllDyes()
-        .map((dye) => ({
-          dye,
-          deltaE: ColorService.getDistanceForMethod(target.sourceHex, dye.hex, 'ciede2000'),
-        }))
-        .sort((a, b) => a.deltaE - b.deltaE)
-        .slice(0, ROW_CAP);
-      const sheetRows: NearestSheetRow[] = nearest.map((n, i) => ({
-        rank: i + 1,
-        hex: n.dye.hex,
-        name: getLocalizedDyeName(n.dye.itemID, n.dye.name, locale),
-        deltaE: n.deltaE,
-      }));
-      const th = cardTheme(input.theme);
-      const svgString = generateNearestSheet({
+      const { svgString, embed } = nearestDyeSheet({
         targetHex: target.sourceHex,
         targetText: `${target.label} ${target.sourceHex.toUpperCase()}`,
-        rows: sheetRows,
-        labels: {
-          target: t.t('card.target'),
-          rank: t.t('card.rank'),
-          nearest: t.t('card.found'),
-          matchKey: t.t('card.matchKey'),
-        },
-        lang: locale,
-        theme: input.theme,
-        commandLabel: '/SWATCH',
-        commandGlyph: toolGlyph('swatch', 'compact', {
-          size: 13,
-          ink: th.pillInk,
-          accent: th.glyphAccent,
-        }),
-      });
-      const embed: EmbedData = {
         title,
-        description: `${target.label} \`${target.sourceHex.toUpperCase()}\`\n${shareUrl}`,
-        color: parseInt(target.sourceHex.replace('#', ''), 16),
-      };
+        description: [`${target.label} \`${target.sourceHex.toUpperCase()}\`\n${shareUrl}`, colorIgnoredNote]
+          .filter((l): l is string => l !== null)
+          .join('\n'),
+        t,
+        locale,
+        theme: input.theme,
+      });
       return { ok: true, svgString, embed };
     }
 
@@ -500,6 +591,7 @@ export async function executeSwatch(input: SwatchInput): Promise<SwatchResult> {
     }
     lines.push(`${t.t('card.manualLead')} \`/manual topic:👤\`${t.t('card.manualTail')}`);
     lines.push(shareUrl);
+    if (colorIgnoredNote !== null) lines.push(colorIgnoredNote);
 
     const embed: EmbedData = {
       title,

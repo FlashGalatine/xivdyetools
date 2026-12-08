@@ -1404,3 +1404,46 @@ export const commands = [
     ],
   },
 ];
+
+/**
+ * The command set to publish. `swatchFullColor` is the beta-only /swatch
+ * `color:` option (a typed hex instead of a `.chara` file): `file` turns
+ * optional and `color` follows it. With `false` this returns `commands`
+ * itself, so the production payload is the schema above, byte for byte.
+ * Pure: `commands` is never mutated.
+ */
+export function commandsFor(options: { swatchFullColor: boolean }): typeof commands {
+  if (!options.swatchFullColor) return commands;
+  return commands.map((cmd) => {
+    if (cmd.name !== 'swatch') return cmd;
+    const swatchOptions = (cmd.options as ReadonlyArray<Record<string, unknown>>).flatMap((o) =>
+      o.name === 'file'
+        ? [
+            { ...o, required: false },
+            {
+              name: 'color',
+              description: 'Hex color to match instead of a file (beta)',
+              type: OptionType.STRING,
+              required: false,
+              max_length: 32,
+            },
+          ]
+        : [o],
+    );
+    return { ...cmd, options: swatchOptions };
+  }) as unknown as typeof commands;
+}
+
+/**
+ * Registration guard: the beta-only `color:` option is guild-scoped. Returns an
+ * error message when `swatchFullColor` is set without a guild id (a global PUT
+ * would publish `color:` to every server, and register-commands loads `.env`
+ * through dotenv, so a local file could do that by accident), else null.
+ */
+export function swatchFullColorScopeError(options: {
+  swatchFullColor: boolean;
+  guildId: string | undefined;
+}): string | null {
+  if (!options.swatchFullColor || options.guildId) return null;
+  return 'SWATCH_FULL_COLOR=1 is the beta-only /swatch color: option and is guild-only. Set DISCORD_GUILD_ID, or unset SWATCH_FULL_COLOR for a global registration.';
+}

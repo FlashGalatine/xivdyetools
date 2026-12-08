@@ -21,7 +21,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { commands } from '../src/commands/schemas.js';
+import { commandsFor } from '../src/commands/schemas.js';
 
 export interface SchemaOption {
   name: string;
@@ -74,7 +74,8 @@ function main(): void {
       tally(v.options);
     }
   };
-  for (const cmd of commands as ReadonlyArray<SchemaOption>) {
+  // The beta schema is the superset (adds /swatch color:); en.json carries its key.
+  for (const cmd of commandsFor({ swatchFullColor: true }) as ReadonlyArray<SchemaOption>) {
     const entry = en.commands[cmd.name];
     if (!entry) throw new Error(`en.json has no commands.${cmd.name}`);
     const sub = buildOptionDescriptionTree(cmd.options);
