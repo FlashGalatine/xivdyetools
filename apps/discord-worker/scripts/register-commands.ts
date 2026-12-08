@@ -10,6 +10,8 @@
  *
  * For development, you can also set:
  * - DISCORD_GUILD_ID: Register commands to a specific guild (faster updates)
+ * - SWATCH_FULL_COLOR=1: Publish the beta-only /swatch `color:` option (the
+ *   beta workflow sets it; production registration must never set it)
  *
  * @see https://discord.com/developers/docs/interactions/application-commands
  */
@@ -20,7 +22,7 @@ import 'dotenv/config';
 // Command Definitions
 // ============================================================================
 
-import { commands } from '../src/commands/schemas.js';
+import { commands, commandsFor } from '../src/commands/schemas.js';
 import { COMMAND_REGISTRY } from '../src/commands/registry.js';
 import { localizeCommands, countLocalizations, LOCALE_CODES } from '../src/commands/localize.js';
 import { initializeLocale } from '@xivdyetools/bot-logic';
@@ -70,10 +72,12 @@ async function registerCommands() {
   // F-03 (2026-08-20 i18n audit): attach description_localizations /
   // name_localizations from the bot-logic locale files before publishing.
   await Promise.all(LOCALE_CODES.map((locale) => initializeLocale(locale)));
-  const payload = localizeCommands(commands);
+  const swatchFullColor = process.env.SWATCH_FULL_COLOR === '1';
+  const payload = localizeCommands(commandsFor({ swatchFullColor }));
   const localized = countLocalizations(payload);
 
   console.log(`\nRegistering ${commands.length} commands...`);
+  console.log(`/swatch color: option ${swatchFullColor ? 'included (beta)' : 'not included'}`);
   console.log(`Target: ${guildId ? `Guild ${guildId}` : 'Global'}`);
   console.log(`Localized fields: ${localized.descriptions} descriptions, ${localized.choiceNames} choice names`);
   console.log('');

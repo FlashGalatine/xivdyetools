@@ -187,6 +187,7 @@ jobs:
           DISCORD_TOKEN: ${{ secrets.BETA_DISCORD_TOKEN }}
           DISCORD_CLIENT_ID: '1536085517270261771'
           DISCORD_GUILD_ID: ${{ secrets.BETA_DISCORD_GUILD_ID }}
+          SWATCH_FULL_COLOR: '1'
 
       - name: Skipped command registration
         if: env.HAS_BETA_REGISTRATION_SECRETS != 'true'
