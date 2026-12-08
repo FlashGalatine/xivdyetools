@@ -175,7 +175,7 @@ describe('typed color', () => {
     expect(result.errorMessage).not.toContain('`a`');
     // the example's code span survives intact
     expect(result.errorMessage).toContain('`#7B7DBD`');
-    expect(result.errorMessage.match(/(?<!\)`/g)).toHaveLength(2);
+    expect(result.errorMessage.match(/(?<!\\)`/g)).toHaveLength(2);
   });
 
   it('ignores order and slot on the color path', async () => {
