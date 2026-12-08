@@ -193,4 +193,15 @@ describe('mountFullColorPanel', () => {
     expect(pickerRoots()).toHaveLength(0);
     expect(container.childElementCount).toBe(0);
   });
+
+  it('stops listening to language changes after destroy', async () => {
+    mount('hairColors');
+    panel.destroy();
+    try {
+      await LanguageService.setLocale('de');
+      expect(container.childElementCount).toBe(0);
+    } finally {
+      await LanguageService.setLocale('en');
+    }
+  });
 });
