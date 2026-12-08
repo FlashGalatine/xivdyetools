@@ -1,7 +1,7 @@
 # Swatch full color mode (beta): design
 
 **Date:** 2026-12-07
-**Status:** Design, awaiting the maintainer's approval. Nothing here is built.
+**Status:** The web part is built, beta only (web app 5.19.0, [plan](../plans/2026-12-07-swatch-full-color-mode-web.md)); it is off in production. The Discord part is not built.
 **Research:** [Evercold free color picker](../../research/2026-12-04-evercold-color-picker/README.md) and its [benchmark record of 2026-12-07](../../research/2026-12-04-evercold-color-picker/2026-12-07-benchmark-findings.md), which wins where the two disagree.
 
 ## Intent

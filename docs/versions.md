@@ -32,7 +32,7 @@
 
 | Project | Version | Package Name | Platform | Status |
 |---------|---------|--------------|----------|--------|
-| **Web Application** | v5.18.6 | `xivdyetools-web-app` | Cloudflare Pages | Active |
+| **Web Application** | v5.19.0 | `xivdyetools-web-app` | Cloudflare Pages | Active |
 | **Discord Bot** | v5.9.13 | `xivdyetools-discord-worker` | Cloudflare Workers | Active |
 | **Image Worker** | v1.3.5 | `xivdyetools-image-worker` | Cloudflare Workers | Active |
 | **Moderation Bot** | v1.9.2 | `xivdyetools-moderation-worker` | Cloudflare Workers | Active |
@@ -135,6 +135,7 @@
 
 | Version | Date | Highlights |
 |---------|------|------------|
+| v5.19.0 | Dec 2026 | Swatch Matcher full color mode on beta only (HSB picker on Skin, Eye, Hair and Highlights, skin range note, picked-color share links on beta.xivdyetools.app); production builds are checked to carry none of it |
 | v5.18.6 | Dec 2026 | Swatch Matcher's Evercold notice now says the palettes stay beside a full color mode, and also shows on the Highlights sheet |
 | v5.18.5 | Nov 2026 | Corrected the Evercold release date in Swatch Matcher |
 | v5.18.4 | Nov 2026 | Removed the unused Community Presets category client and added a regression for overlapping preset detail requests |
