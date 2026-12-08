@@ -1054,6 +1054,26 @@ describe('SwatchTool full color mode', () => {
         expect(lastMatch().color.hex).toBe('#123456');
       });
 
+      it('reopens a slot + color link in full color (the og:url form)', async () => {
+        // og-worker rewrites a cell-less swatch link's og:url to slot=…&color=…,
+        // so a link copied from a social card carries `color`, not `hex`.
+        openLink('slot=hairColors&color=C08060');
+        tool = mount();
+        await vi.waitFor(() => expect(panelShown()).not.toBeNull());
+        await flush();
+
+        expect(modeButton('full').getAttribute('aria-checked')).toBe('true');
+        expect(internals().selectionContext).toEqual({
+          source: 'picker',
+          hex: '#C08060',
+          category: 'hairColors',
+        });
+        expect(internals().selectedColor).toBeNull();
+        expect(lastMatch().color.hex).toBe('#C08060');
+        expect(shareButton().shareParams).toMatchObject({ slot: 'hairColors', hex: 'C08060' });
+        expect(shareButton().shareOrigin).toBe('beta');
+      });
+
       it('selects nothing when the tool is destroyed during the import', async () => {
         openLink('slot=eyeColors&hex=C08060');
         tool = mount();

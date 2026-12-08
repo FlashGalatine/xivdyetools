@@ -3214,18 +3214,21 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
 
     // Full color (beta): `slot` on a skin, eye, hair or highlights sheet with a
     // valid `hex` and no `i` is a picked color. Every other link reads as before.
+    // `color` is the legacy alias read below too; og-worker writes it into a
+    // cell-less swatch link's og:url, so a link copied from a card carries it.
     let fullColorLink: { category: FullColorCategory; hex: string } | null = null;
     // Set only when checked here, so a malformed hex is reported once.
     let linkHex: string | null | undefined;
     const linkSlot = params.slot;
+    const linkHexRaw = params.hex ?? params.color;
     if (
       FULL_COLOR_MODE &&
       params.i === undefined &&
-      params.hex !== undefined &&
+      linkHexRaw !== undefined &&
       isColorCategory(linkSlot) &&
       isFullColorCategory(linkSlot)
     ) {
-      linkHex = ShareService.parseSharedHex(params.hex);
+      linkHex = ShareService.parseSharedHex(linkHexRaw);
       if (linkHex) fullColorLink = { category: linkSlot, hex: linkHex.toUpperCase() };
     }
 
