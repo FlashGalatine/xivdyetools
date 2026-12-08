@@ -947,6 +947,25 @@ describe('SwatchTool full color mode', () => {
         expect('i' in shareButton().shareParams).toBe(false);
       });
 
+      it("a clan or gender change refreshes the kept skin selection's share link", async () => {
+        tool = mount();
+        await flush();
+        await showChip('skinColors');
+        await switchToFull();
+        commitHex('skinColors', '#C08060');
+        expect(shareButton().shareParams).toMatchObject({ race: 'Midlander', gender: 'Male' });
+
+        tool.setConfig({ race: 'Highlander', gender: 'Female' });
+        await flush();
+
+        expect(shareButton().shareParams).toMatchObject({
+          slot: 'skinColors',
+          hex: 'C08060',
+          race: 'Highlander',
+          gender: 'Female',
+        });
+      });
+
       it('asks ShareService for the beta origin for a picker selection and not for a cell', async () => {
         const writeText = vi.fn().mockResolvedValue(undefined);
         Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });

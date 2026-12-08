@@ -724,6 +724,8 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
 
     // The picker only re-reads the skin range for a new clan or gender; its color stays.
     if (tribeChanged) this.fullColorPanel?.setWho(this.subrace, this.gender);
+    // A kept skin pick shares its clan and gender, so the link follows them.
+    if (tribeChanged && this.selectionContext?.source === 'picker') this.updateShareButton();
     if (sheetChanged) this.destroyFullColorPanel();
 
     if (needsReload) {
