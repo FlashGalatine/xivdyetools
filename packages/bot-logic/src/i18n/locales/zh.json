@@ -616,7 +616,7 @@
     "swatchActivityUnknown": "部分颜色未进行匹配：此文件未说明这些颜色是否有效。",
     "swatchUnusable": "部分颜色未进行匹配：此文件含有无效的值，或没有所需的部族或性别。",
     "swatchSlotMissing": "{slot}在此文件中不是有效部位。",
-    "swatchFullColor": "任意颜色",
+    "swatchFullColor": "全彩",
     "swatchInvalidColor": "「{input}」不是十六进制颜色。请输入六位数字，例如 `#7B7DBD`。",
     "swatchColorIgnored": "由于附带了文件，没有使用该颜色。",
     "swatchSlotName": {

@@ -48,6 +48,7 @@ import {
   type NearestSheetRow,
   type SwatchCardRow,
 } from '@xivdyetools/svg';
+import { sanitizeEmbedText } from '../discord-markdown.js';
 import { dyeService, isValidHex, normalizeHex } from '../input-resolution.js';
 import { initializeLocale, getLocalizedDyeName } from '../localization.js';
 import { failureKind } from './failure-kind.js';
@@ -111,7 +112,7 @@ export type SwatchResult =
 
 const ROW_CAP = 5;
 
-/** How much of a rejected color is echoed back (the handler sanitises it). */
+/** How much of a rejected color is echoed back, after sanitizeEmbedText (cap includes its ellipsis). */
 const INVALID_COLOR_ECHO_MAX = 32;
 
 const SHARE_URL = 'https://xivdyetools.app/swatch';
@@ -357,7 +358,7 @@ export async function executeSwatch(input: SwatchInput): Promise<SwatchResult> {
         ok: false,
         error: 'INVALID_COLOR',
         errorMessage: t.t('card.swatchInvalidColor', {
-          input: input.color.slice(0, INVALID_COLOR_ECHO_MAX),
+          input: sanitizeEmbedText(input.color, INVALID_COLOR_ECHO_MAX),
         }),
       };
     }

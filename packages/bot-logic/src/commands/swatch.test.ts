@@ -157,11 +157,26 @@ describe('typed color', () => {
       expect(result.errorMessage).toContain('is not a hex color');
       expect(result.errorMessage).toContain('#7B7DBD');
       // at most 32 characters of the input come back
-      expect(result.errorMessage).not.toContain('x'.repeat(33));
-      if (color.length > 32) expect(result.errorMessage).toContain('x'.repeat(32));
+      // the echo is capped at 32 characters, ellipsis included
+      expect(result.errorMessage).not.toContain('x'.repeat(32));
+      if (color.length > 32) expect(result.errorMessage).toContain('x'.repeat(31) + '…');
       expect(generateNearestSheet).not.toHaveBeenCalled();
     }
   );
+
+  it('sanitises the echoed input without touching the intended code span', async () => {
+    const result = await executeSwatch({ color: '@everyone [x](http://y) `a`', locale: 'en' });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toBe('INVALID_COLOR');
+    // no live mention, masked link or code span from the input
+    expect(result.errorMessage).not.toContain('@everyone');
+    expect(result.errorMessage).not.toContain('[x](http://y)');
+    expect(result.errorMessage).not.toContain('`a`');
+    // the example's code span survives intact
+    expect(result.errorMessage).toContain('`#7B7DBD`');
+    expect(result.errorMessage.match(/(?<!\)`/g)).toHaveLength(2);
+  });
 
   it('ignores order and slot on the color path', async () => {
     const plain = await executeSwatch({ color: '#7B7DBD', locale: 'en' });
@@ -170,6 +185,8 @@ describe('typed color', () => {
     if (!plain.ok || !withOpts.ok) return;
     expect(stableIds(withOpts.svgString)).toBe(stableIds(plain.svgString));
     expect(withOpts.embed).toEqual(plain.embed);
+    // a honoured slot would have put its label into the target text
+    expect(withOpts.embed.description).not.toContain('HAIR');
   });
 
   it('a file wins over a color and says the color was ignored', async () => {
