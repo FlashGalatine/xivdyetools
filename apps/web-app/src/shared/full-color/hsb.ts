@@ -12,15 +12,27 @@ export interface Hsb {
   b: number;
 }
 
-/** Hex to whole-number HSB. H is 0 when S or B is 0 (no hue to speak of). */
+/**
+ * Hex to whole-number HSB, rounded once (half up) from the exact RGB. Core's
+ * rgbToHsv already rounds to 2 decimals, so rounding its result again would
+ * disagree with the game for about 0.4% of colors. H is 0 when S or B is 0.
+ */
 export function hexToHsb(hex: string): Hsb {
   const { r, g, b } = ColorService.hexToRgb(hex);
-  const hsv = ColorService.rgbToHsv(r, g, b);
-  const s = Math.round(hsv.s);
-  const v = Math.round(hsv.v);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const s = max === 0 ? 0 : Math.round((d / max) * 100);
+  const v = Math.round((max / 255) * 100);
+  if (s === 0 || v === 0) return { h: 0, s, b: v };
+  let h: number;
+  if (max === r) h = ((g - b) / d) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  h *= 60;
+  if (h < 0) h += 360;
   // Hue 360 is the same color as 0; the picker's hue range stops at 359.
-  const h = s === 0 || v === 0 ? 0 : Math.round(hsv.h) % 360;
-  return { h, s, b: v };
+  return { h: Math.round(h) % 360, s, b: v };
 }
 
 /** HSB to `#RRGGBB`, uppercase. */

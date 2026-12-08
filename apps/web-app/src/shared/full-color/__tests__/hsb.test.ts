@@ -15,6 +15,25 @@ describe('hexToHsb / hsbToHex', () => {
   });
 });
 
+describe('hexToHsb rounding', () => {
+  it('rounds once from the exact RGB, not from the already-rounded core result', () => {
+    // exact S 0.4975 -> 0
+    expect(hexToHsb('#C9C8C8')).toEqual({ h: 0, s: 0, b: 79 });
+    // exact H 239.496 -> 239
+    expect(hexToHsb('#000177').h).toBe(239);
+  });
+
+  it('wraps hue 360 to 0', () => {
+    // exact H 359.76 rounds to 360
+    expect(hexToHsb('#FF0001').h).toBe(0);
+  });
+
+  it("matches the benchmark's Snow White readout and nudge result", () => {
+    expect(hexToHsb('#E4DFD0')).toEqual({ h: 45, s: 9, b: 89 });
+    expect(hsbToHex({ h: 45, s: 9, b: 89 })).toBe('#E3DECF');
+  });
+});
+
 describe('parseHexInput', () => {
   it('accepts 6 digits, optional #, 3-digit shorthand and surrounding space', () => {
     expect(parseHexInput(' 7b7dbd ')).toBe('#7B7DBD');
