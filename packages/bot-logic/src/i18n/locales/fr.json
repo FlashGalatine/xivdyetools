@@ -32,7 +32,8 @@
     "commandFailed": "Une erreur s'est produite lors du traitement de votre commande.",
     "unsupportedComponent": "Ce type de composant n'est pas encore pris en charge.",
     "unknownModal": "Soumission de formulaire inconnue.",
-    "unknownButton": "Ce bouton n'est pas reconnu."
+    "unknownButton": "Ce bouton n'est pas reconnu.",
+    "swatchNeedsInput": "Joignez un fichier .chara ou indiquez une couleur."
   },
   "quality": {
     "perfect": "Parfait",

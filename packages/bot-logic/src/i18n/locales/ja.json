@@ -32,7 +32,8 @@
     "commandFailed": "コマンドの処理中にエラーが発生しました。",
     "unsupportedComponent": "このコンポーネントタイプはまだサポートされていません。",
     "unknownModal": "不明なモーダル送信です。",
-    "unknownButton": "このボタンは認識されません。"
+    "unknownButton": "このボタンは認識されません。",
+    "swatchNeedsInput": ".chara ファイルを添付するか、色を入力してください。"
   },
   "quality": {
     "perfect": "完璧",

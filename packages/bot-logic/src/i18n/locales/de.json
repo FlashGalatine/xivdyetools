@@ -32,7 +32,8 @@
     "commandFailed": "Bei der Verarbeitung deines Befehls ist ein Fehler aufgetreten.",
     "unsupportedComponent": "Dieser Komponententyp wird noch nicht unterstützt.",
     "unknownModal": "Unbekannte Modal-Übermittlung.",
-    "unknownButton": "Dieser Button wird nicht erkannt."
+    "unknownButton": "Dieser Button wird nicht erkannt.",
+    "swatchNeedsInput": "Hänge eine .chara-Datei an oder gib eine Farbe an."
   },
   "quality": {
     "perfect": "Perfekt",

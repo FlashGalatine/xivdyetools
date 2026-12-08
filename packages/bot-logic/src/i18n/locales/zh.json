@@ -32,7 +32,8 @@
     "commandFailed": "处理您的命令时发生错误。",
     "unsupportedComponent": "尚不支持此组件类型。",
     "unknownModal": "未知的模态框提交。",
-    "unknownButton": "无法识别此按钮。"
+    "unknownButton": "无法识别此按钮。",
+    "swatchNeedsInput": "请附带 .chara 文件或输入颜色。"
   },
   "quality": {
     "perfect": "完美",

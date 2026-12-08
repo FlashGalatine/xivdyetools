@@ -32,7 +32,8 @@
     "commandFailed": "An error occurred while processing your command.",
     "unsupportedComponent": "This component type is not yet supported.",
     "unknownModal": "Unknown modal submission.",
-    "unknownButton": "This button is not recognized."
+    "unknownButton": "This button is not recognized.",
+    "swatchNeedsInput": "Attach a .chara file or give a color."
   },
   "quality": {
     "perfect": "Perfect",

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `executeSwatch` takes `color`, a typed hex (`#7B7DBD`, `7B7DBD`, `#ABC`), and with no file draws the five nearest dyes for it on the same nearest-dye sheet as `slot:`. Hex only, validated with `isValidHex`; a bare three-digit string such as `101` is refused because it reads as a dye id. `order` and `slot` do not apply. A file given together with a color wins, and the embed ends with a line saying the color was ignored.
 - `SwatchResult` gains the `INVALID_COLOR` error code. `errorMessage` echoes the input through `sanitizeEmbedText` capped at 32 characters (ellipsis included), so it is ready to render and needs no further sanitising. Widening the union is semver-minor; a consumer with an exhaustive `never` switch needs the new case.
 - New strings `card.swatchFullColor`, `card.swatchInvalidColor`, `card.swatchColorIgnored` and `commands.swatch.options.color.description` in all six locales.
+- New string `errors.swatchNeedsInput` ("Attach a .chara file or give a color.") in all six locales, for the Discord bot's beta `/swatch` called with neither a file nor a color.
 
 ### Changed
 
