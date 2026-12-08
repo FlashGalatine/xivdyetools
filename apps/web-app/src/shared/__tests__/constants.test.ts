@@ -2,7 +2,7 @@
  * XIV Dye Tools - Application constants tests
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { SUPPORTED_LOCALES as CORE_SUPPORTED_LOCALES } from '@xivdyetools/core';
 import {
   APP_ENV,
@@ -45,5 +45,24 @@ describe('APP_ENV', () => {
     // without VITE_APP_ENV produces.
     expect(APP_ENV).toBe('production');
     expect(APP_NAME).toBe('XIV Dye Tools');
+  });
+});
+
+describe('FULL_COLOR_MODE', () => {
+  afterEach(() => {
+    vi.resetModules();
+    delete (globalThis as { __APP_ENV__?: string }).__APP_ENV__;
+  });
+
+  it('is false when __APP_ENV__ is not defined', async () => {
+    const mod = await import('../constants');
+    expect(mod.FULL_COLOR_MODE).toBe(false);
+  });
+
+  it('is true on a beta build', async () => {
+    vi.resetModules();
+    (globalThis as { __APP_ENV__?: string }).__APP_ENV__ = 'beta';
+    const mod = await import('../constants');
+    expect(mod.FULL_COLOR_MODE).toBe(true);
   });
 });

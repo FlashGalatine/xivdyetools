@@ -34,6 +34,13 @@ export function resolveAppName(env: string): string {
 }
 
 export const APP_NAME = resolveAppName(APP_ENV);
+
+/**
+ * Beta-only full color mode (HSB picker in the Swatch Matcher). A production
+ * build never reaches it.
+ */
+export const FULL_COLOR_MODE = APP_ENV === 'beta';
+
 // Version injected from package.json by Vite at build time
 declare const __APP_VERSION__: string;
 export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.0.0';

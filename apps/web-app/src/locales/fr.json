@@ -1417,5 +1417,27 @@
     },
     "empty": "Ce fichier ne porte aucun équipement.",
     "dropBody": "Anamnesis, Ktisis ou Brio. Toutes les pièces que porte le personnage, avec leurs teintures."
+  },
+  "fullColor": {
+    "hue": "Teinte",
+    "saturation": "Saturation",
+    "brightness": "Luminosité",
+    "hexLabel": "Code hexadécimal",
+    "copy": "Copier le code hexadécimal",
+    "paste": "Coller le code hexadécimal",
+    "previous": "PRÉCÉDENTE",
+    "current": "ACTUELLE",
+    "rgb": "RVB {rgb}",
+    "hexInvalid": "Saisissez un code hexadécimal à six chiffres",
+    "outsideRange": "Hors de la plage du créateur pour {clan} ({gender})",
+    "rangeSource": "Plage lue dans le benchmark d'Evercold ; elle peut changer à la sortie",
+    "modePalette": "Palette",
+    "modeFull": "Couleur libre",
+    "modeLabel": "Mode de sélection des couleurs",
+    "tag": "Couleur libre",
+    "selSentence": "{hex} · T {h} S {s} L {b} · RVB {rgb}",
+    "reverseHead": "À saisir dans le créateur",
+    "reverseSet": "Régler le sélecteur sur cette couleur",
+    "reverseInside": "Dans la plage du créateur pour {clan} ({gender})"
   }
 }

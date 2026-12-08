@@ -17,9 +17,17 @@ import { defineConfig, devices } from '@playwright/test';
  * plugins that are `apply: 'build'` (the Lit template whitespace minifier,
  * async CSS) and the minifier itself are only exercised this way. It uses its
  * own port so a dev server already on 5173 is never mistaken for it.
+ *
+ * VITE_APP_ENV=beta runs the suite against a BETA dev server (the variable
+ * reaches `vite` through the inherited environment), on its own port 5179 for
+ * the same reason: a production-flag dev server on 5173 must never be reused
+ * for it. Beta-only specs (e2e/swatch-full-color.spec.ts) need it and skip
+ * themselves on any other server; the default run, and CI, stay production.
  */
 const usePreview = process.env.E2E_SERVER === 'preview';
-const baseURL = usePreview ? 'http://localhost:4173' : 'http://localhost:5173';
+const useBetaDev = !usePreview && process.env.VITE_APP_ENV === 'beta';
+const devPort = useBetaDev ? 5179 : 5173;
+const baseURL = usePreview ? 'http://localhost:4173' : `http://localhost:${devPort}`;
 
 export default defineConfig({
   // Test directory
@@ -87,7 +95,11 @@ export default defineConfig({
 
   // Run your local dev server before starting the tests
   webServer: {
-    command: usePreview ? 'npm run preview -- --port 4173 --strictPort' : 'npm run dev',
+    command: usePreview
+      ? 'npm run preview -- --port 4173 --strictPort'
+      : useBetaDev
+        ? `npm run dev -- --port ${devPort} --strictPort`
+        : 'npm run dev',
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120 * 1000,

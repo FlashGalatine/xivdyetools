@@ -18,9 +18,10 @@ import type {
   ImportedCharaCharacter,
   ImportedCharaSlot,
 } from '@xivdyetools/core';
-import type { Dye } from '@xivdyetools/types';
+import type { Dye, Gender, SubRace } from '@xivdyetools/types';
 import { LanguageService } from '@services/index';
 import { ThemeService } from '@services/theme-service';
+import { SUBRACE_TO_CLAN_KEY } from '@shared/subrace-clan';
 
 export const MONO = 'var(--font-mono)';
 /** Matches globals.css h1–h6 — Space Grotesk with the system fallback. */
@@ -201,6 +202,19 @@ export function slotProblemText(
 /** OFF GRID and warning amber, legible on either theme. */
 export function amber(): string {
   return ThemeService.isDarkMode() ? OFF_GRID_AMBER : OFF_GRID_AMBER_LIGHT;
+}
+
+/** The {clan} and {gender} of the skin range lines (fullColor.outsideRange, reverseInside). */
+export function clanGenderParams(
+  subrace: SubRace,
+  gender: Gender
+): { clan: string; gender: string } {
+  return {
+    clan: LanguageService.getClan(SUBRACE_TO_CLAN_KEY[subrace]),
+    gender: LanguageService.t(
+      gender === 'Female' ? 'tools.character.female' : 'tools.character.male'
+    ),
+  };
 }
 
 /** LOCAL ONLY / valid-palette green, legible on either theme. */

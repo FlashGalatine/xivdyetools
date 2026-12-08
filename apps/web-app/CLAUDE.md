@@ -56,6 +56,7 @@ npm run validate:i18n        # referenced keys exist + key order, then locale pa
                              # scripts/i18n-identical-allowlist.json / i18n-same-english-allowlist.json
 npm run i18n:unused          # every defined key is referenced (also a vitest gate)
 npm run build:check          # build + check-bundle-size (CI guard)
+npm run check-full-color-absent # production dist/ holds no full color chunk or picker code (skips a beta dist)
 VITE_APP_ENV=beta npm run build     # Beta build (beta.xivdyetools.app)
 node scripts/check-beta-build.js    # Assert dist/ really is a beta build
 node scripts/generate-beta-icons.mjs # Regenerate the beta favicon set (rarely needed)
@@ -109,6 +110,8 @@ src/
 │   ├── budget-tool.ts
 │   ├── swatch-tool.ts
 │   │                                # (`glamour-tool.ts` is below; `presets` is the Lit v4/preset-tool.ts above)
+│   ├── swatch-full-color.ts         # Beta only: the Swatch Matcher's full color panel (one or two pickers, the skin range note) — a lazy chunk import()ed behind FULL_COLOR_MODE
+│   ├── full-color-picker.ts         # Beta only: the HSB picker (hue ring, S/B square, H S B sliders, hex field, PREVIOUS / CURRENT); only swatch-full-color.ts imports it
 │   ├── modal-container.ts           # Modal stack/host
 │   ├── toast-container.ts           # ToastService host
 │   ├── tutorial-spotlight.ts        # First-run tutorial overlay
@@ -154,7 +157,8 @@ src/
 ├── workers/
 │   └── chara-inspection.worker.ts   # The app's only Web Worker: core's inspectCharaForTools + resolveCharaWithProvider off the main thread. Imports ONLY `@xivdyetools/core/chara` (never the barrel: core declares no sideEffects), loads no palette JSON (it asks the page for each color by message, 64 per inspection) and sends no dye objects. Same-origin module worker, so `script-src 'self'` covers it; `vite.config.ts` sets `worker.format: 'es'` and minifies worker output
 ├── shared/
-│   ├── constants.ts                 # APP_VERSION, STORAGE_PREFIX, etc.
+│   ├── constants.ts                 # APP_VERSION, STORAGE_PREFIX, APP_ENV, FULL_COLOR_MODE (beta-only gate), etc.
+│   ├── full-color/                  # hsb.ts (whole-number HSB <-> hex, hex field parsing) + skin-color-limits.ts (the benchmark's skin range; lazy chunk only)
 │   ├── error-handler.ts             # Centralized error mapping + user-friendly messages
 │   ├── logger.ts                    # Wraps @xivdyetools/logger for browser
 │   ├── utils.ts                     # escapeHtml, clearContainer
@@ -293,6 +297,7 @@ Production builds and SSR do not apply it.
 
 - `npm run build:check` runs `vite build` then `scripts/check-bundle-size.js`, which enforces per-bundle byte ceilings (e.g. CSS ≤ 105 KB, main entry ≤ 150 KB raw, layout shell ≤ 200 KB; the one-locale JS payload ≤ 2250 KB, at 2186.67 KB since the template minifier in 5.18.1). CI fails if a chunk grows past its budget. The `.chara` inspection worker chunk has its own named row (35 KB; it measured 30 KB, 11 KB gzipped, at 5.16.0): a new limit for a new chunk, not a raised one. If it grows, the worker has started importing something beyond `@xivdyetools/core/chara` (usually the core barrel, which drags the whole library in) or has started shipping palette JSON; fix the import, don't raise the row.
 - **Fonts are a contract, not a per-file choice.** All three faces are self-hosted woff2 in `public/fonts/` (Space Grotesk display, Onest body, Fragment Mono numeric/mono — matching `FONTS` in `packages/svg`). The `@font-face` blocks and the `--font-display` / `--font-body` / `--font-mono` / `--font-cjk` variables in `src/styles/globals.css` are the **single** declaration site; `tailwind.config.js` points its `sans`/`mono` families at the same variables; the `.number` rule (Fragment Mono + tabular figures) lives in `src/styles/tool-content.css`, which is loaded both page-side and inside the layout shell's shadow root. Nothing else should name a family — that is how four sources ended up disagreeing before `REFACTOR-002`. There is no runtime Google Fonts request, and the CSP's `font-src` is `'self'` only. `--font-cjk` names locally-installed CJK families (nothing is downloaded) so ja/ko/zh rendering is a decision rather than an OS accident. The web app renders no SVG-to-PNG of its own; the Noto Sans JP/SC/KR subsets used for card rasterization live in `apps/discord-worker/src/fonts/` and `apps/og-worker/src/fonts/` (`@xivdyetools/svg` ships no font files — it only names the stacks in `FONTS`).
+- **Full color mode is beta only** (the Swatch Matcher's HSB picker, 5.19.0). `FULL_COLOR_MODE` in `src/shared/constants.ts` is `APP_ENV === 'beta'`, and `swatch-tool.ts` reaches `swatch-full-color.ts` (picker, panel, skin limit table) only through an `import()` behind both that constant and `__APP_ENV__ === 'beta'` at the import site: the constant alone was not folded early enough and left the chunk in a production `dist/`. Gated branches and the new `fullColor.*` strings ship in production unreachable. `scripts/check-full-color-absent.js` (`npm run check-full-color-absent`, run by `deploy-web-app.yml` after the production build) fails when a production `dist/assets` holds a `swatch-full-color-*` file or any `.js`/`.css` file containing the picker's `data-full-color-picker` marker, and exits 0 without checking on a beta `dist/` (`[BETA] ` title). The beta chunk has its own 25 KB row in `check-bundle-size.js` (15.50 KB at 5.19.0). Turning it on for production is a later change with its own design.
 - `src/index.html` is the Vite entry; `vite.config.ts` sets `root: 'src'` and `outDir: '../dist'`.
 - Tailwind v4 is compiled inside Vite by `@tailwindcss/postcss` (`postcss.config.js`) from `src/styles/tailwind.css` (`@import "tailwindcss" source("../")` + `@config "../../tailwind.config.js"`); there is no separate CSS build step and no committed CSS output. **The class scan is rooted at `src/`**, so a class written anywhere else (`public/`, `functions/`, a changelog, a script) generates nothing. Without `source()` the base was Vite's cwd: the scan read `CHANGELOG.md` and shipped about 2.5 KB of dead utilities, and a checkout under `.turbo/` (or any folder on Tailwind's ignored-dir list, such as `.next` or `.vercel`) turned off the scanner's ignore rules, pulled in `node_modules`, `dist` and `.git`, and pushed the index CSS past its 105 KB budget on a local `build:check` while CI passed.
 - `public/_headers` (Cloudflare Pages) is the **single** source of truth for the production CSP: `script-src 'self'`, `style-src 'self' 'unsafe-inline'`, `frame-ancestors 'none'`. Do not add a second copy — a `<meta http-equiv>` tag cannot express `frame-ancestors` and will silently diverge.
@@ -311,6 +316,7 @@ Production builds and SSR do not apply it.
 
 - **Unit (Vitest, jsdom):** Co-located `*.test.ts` next to source, plus `src/__tests__/`. Coverage thresholds (`vitest.config.ts`) are statements 79 / branches 65 / functions 76 / lines 80 — a ratchet: raise them as the tool-component suites deepen, never lower them.
 - **E2E (Playwright):** `e2e/` directory. Three projects: `chromium` (default), `chromium-coverage` (V8 coverage via CDP, merged in `global-teardown.ts`), `mobile-chrome`.
+- **Beta-only E2E:** `VITE_APP_ENV=beta npx playwright test e2e/swatch-full-color.spec.ts --project=chromium` starts a beta dev server on its own port, 5179 (`playwright.config.ts`), so a production-flag server on 5173 is never reused for it. `e2e/swatch-full-color.spec.ts` skips itself on any server whose title lacks `[BETA]`, so the default run and CI stay green without it.
 - **Mocks:** `msw` intercepts network in unit tests; shared component/service fakes live in `src/__tests__/mocks/`. (This app does **not** depend on `@xivdyetools/test-utils` — that is for the Workers.)
 
 ```bash
