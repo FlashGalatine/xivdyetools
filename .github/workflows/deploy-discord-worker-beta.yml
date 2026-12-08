@@ -187,13 +187,14 @@ jobs:
           DISCORD_TOKEN: ${{ secrets.BETA_DISCORD_TOKEN }}
           DISCORD_CLIENT_ID: '1536085517270261771'
           DISCORD_GUILD_ID: ${{ secrets.BETA_DISCORD_GUILD_ID }}
+          SWATCH_FULL_COLOR: '1'
 
       - name: Skipped command registration
         if: env.HAS_BETA_REGISTRATION_SECRETS != 'true'
         run: |
           echo "::notice::Beta worker deployed, but slash commands were NOT registered."
           echo "Add BETA_DISCORD_TOKEN and BETA_DISCORD_GUILD_ID as secrets on the beta environment to enable it."
-          echo "Until then, register manually — always with DISCORD_GUILD_ID set."
+          echo "Until then, register manually — always with DISCORD_GUILD_ID set, and with SWATCH_FULL_COLOR=1 to publish the beta-only /swatch color: option (a registration without it removes that option from the beta guild)."
 
       # No health smoke test: the beta worker is published on a *.workers.dev
       # subdomain that is account-specific, and hardcoding it here would rot.

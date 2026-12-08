@@ -182,14 +182,16 @@ Match a character file's colors to the nearest dyes. 5.0 replaced the v4 `color`
 
 | Option | Type | Required | Description |
 |--------|------|----------|-------------|
-| `file` | Attachment | Yes | `.chara` character file |
+| `file` | Attachment | Yes (production); No on the beta bot | `.chara` character file |
 | `order` | String (choice) | No | Row order: `slots` (file order, default) or `hardest` (worst match first) — both show the same five rows |
 | `slot` | String (choice) | No | Show the five nearest dyes for one slot: `skin`, `hair`, `highlights`, `eyes`, `lip`, `facepaint`, `limbal` |
+| `color` | String | Beta bot only | A hex color (`#7B7DBD`, `7B7DBD`, `#ABC`; hex only, no dye names or ids): shows the five nearest dyes, matched by ΔE2000 over all dyes, on the same sheet as `slot:`. A file given with it wins and the embed says the color was ignored. Exists on the beta bot only and stays so until the feature leaves beta (planned with the Evercold expansion, 2027-02-23); production does not register it and ignores a stray value. |
 
 **Example usage:**
 ```
 /swatch file:[attach .chara]
 /swatch file:[attach .chara] slot:hair
+/swatch color:#7B7DBD      (beta bot only)
 ```
 
 **Rate limit:** 15/min

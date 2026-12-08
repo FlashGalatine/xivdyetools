@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.19.0] - 2026-12-07
+
+### Added
+
+- **Swatch Matcher full color mode, beta builds only.** For Evercold's character creator, which adds a full color mode beside the palettes. `FULL_COLOR_MODE` in `src/shared/constants.ts` is `APP_ENV === 'beta'`, so only `beta.xivdyetools.app` (or `VITE_APP_ENV=beta` locally) has it; production behaves as in 5.18.6. Design: `docs/superpowers/specs/2026-12-07-swatch-full-color-mode-design.md`.
+  - A Palette / Full color switch (`[data-swatch-mode]`, a radio group) beside the grid title on the Skin, Eye, Hair and Highlights sheets, remembered per sheet for the visit in memory only. Full color hides the grid and the Evercold notice; Palette clears the picked color.
+  - `src/components/full-color-picker.ts`: a hue ring around a saturation/brightness square, H S B sliders in whole numbers with a PREVIOUS tick, a hex field with copy and paste (six digits, optional `#`, or three-digit shorthand; a typed hex is kept exactly until a control moves), and PREVIOUS / CURRENT chips with RGB. Ring, square and sliders take arrow keys and carry accessible names and values. The Hair sheet shows Hair and Highlights side by side; the one touched last is the selection.
+  - `src/components/swatch-full-color.ts`: the panel that owns the pickers and the skin range note, a lazy chunk.
+  - `src/shared/full-color/hsb.ts` (whole-number HSB and hex conversion, rounded half up once from exact RGB) and `src/shared/full-color/skin-color-limits.ts` (the skin picker's saturation and brightness range per clan and gender, read from the pre-release benchmark executable; only the lazy chunk imports it).
+  - A picked color is a selection (source `'picker'`): the forward match runs on each committed change with the sheet's method, limit and filters; the selection card shows a "Full color" tag, the hex, H S B and RGB; reverse matching shows the dye's hex with Copy and "Set the picker to this color".
+  - For skin, the range is a dashed box on the square and a color outside it gets an amber line naming the clan and gender. A color is never blocked or changed, and hue is never limited.
+  - A picker selection shares `slot` + `hex` (+ `algo`, `limit`, and `race` / `gender` for skin), never `i`, on `https://beta.xivdyetools.app` (`ShareService.generateUrl(data, { origin })`, the share button's `shareOrigin`). Every other link stays on `https://xivdyetools.app`. On beta such a link reopens the sheet in full color with that color selected; the legacy `color` alias is read too, since og-worker writes it into a cell-less link's `og:url`. On production the link takes the legacy path.
+  - New `fullColor.*` strings in all six locales.
+- `scripts/check-full-color-absent.js` (`npm run check-full-color-absent`, with `check-full-color-absent.test.js`): fails a production `dist/` that holds a `swatch-full-color-*` file or a `.js` / `.css` file containing the picker's `data-full-color-picker` marker, and skips a beta `dist/`. `deploy-web-app.yml` runs it after the production build, before deploy.
+- `e2e/swatch-full-color.spec.ts`, run against a beta dev server: `VITE_APP_ENV=beta` makes `playwright.config.ts` start `vite` on port 5179 (never reusing a production-flag server on 5173), and the spec skips itself on any server that is not a beta build, so CI's default run is unchanged.
+
+### Changed
+
+- `check-bundle-size.js` names the beta chunk: `swatch: full color (beta only)`, `/^swatch-full-color-/`, 25 KB (15.50 KB measured). No other row changed. A production build measured `tool: swatch` 59.85 KB of 95 KB and the one-locale payload 2204.17 KB of 2250 KB; a beta build, swatch-tool 63.05 KB and the payload 2222.86 KB, so the payload row needed no raise.
+- The gate is the constant plus an `__APP_ENV__ === 'beta'` check at the `import()` site in `swatch-tool.ts`: the constant alone left the chunk in a production `dist/`. Gated branches and the new strings ship in production, unreachable.
+- One accepted exception to "theme colors only": the picker's square marker and the dashed range box are fixed white with a dark edge, so they read over any hue. The hue and S/B gradients are the other fixed colors.
+
+---
+
 ## [5.18.6] - 2026-12-07
 
 ### Fixed

@@ -271,6 +271,27 @@ describe('ShareButton', () => {
     });
   });
 
+  it('asks for the beta origin only when shareOrigin says so', async () => {
+    await mount({ tool: 'swatch', shareParams: { slot: 'eyeColors', hex: 'AABBCC' } });
+    expect(el.shareOrigin).toBe('production');
+
+    el.share();
+    await vi.waitFor(() => expect(mockShareAndCopy).toHaveBeenCalledTimes(1));
+    // The default asks for nothing: every other tool's call is unchanged.
+    expect(mockShareAndCopy.mock.calls[0]).toEqual([
+      { tool: 'swatch', params: { slot: 'eyeColors', hex: 'AABBCC' } },
+    ]);
+    await el.updateComplete;
+
+    el.shareOrigin = 'beta';
+    el.share();
+    await vi.waitFor(() => expect(mockShareAndCopy).toHaveBeenCalledTimes(2));
+    expect(mockShareAndCopy.mock.calls[1]).toEqual([
+      { tool: 'swatch', params: { slot: 'eyeColors', hex: 'AABBCC' } },
+      { origin: 'beta' },
+    ]);
+  });
+
   it('honours disabled through share() too, not just the pointer path', async () => {
     await mount({ disabled: true });
 

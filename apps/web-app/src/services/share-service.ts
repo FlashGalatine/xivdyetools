@@ -15,6 +15,7 @@ import { logger } from '@shared/logger';
 import type { ToolId } from './router-service';
 import type { MatchingMethod, ColorWheelId } from '@xivdyetools/core';
 import type { MixingMode, InterpolationMode } from '@shared/tool-config-types';
+import { BETA_ORIGIN } from '@shared/beta-branding';
 
 // Local harmony type definition (matches @components/v4/v4-color-wheel)
 type HarmonyType =
@@ -43,6 +44,17 @@ const SHARE_URL_VERSION = 1;
  * Base URL for the application (production)
  */
 const BASE_URL = 'https://xivdyetools.app';
+
+/**
+ * Which site a link opens. Every link is production's except a Swatch Matcher
+ * full color selection, which exists on beta only for now.
+ */
+export type ShareOrigin = 'production' | 'beta';
+
+interface ShareUrlOptions {
+  /** Defaults to production. */
+  origin?: ShareOrigin;
+}
 
 /**
  * Tool-specific share parameters
@@ -87,10 +99,13 @@ export interface MixerShareParams {
 }
 
 /**
- * TODO(evercold-picker): `slot` + `i` address a preset cell, and `race` /
- * `gender` pick the hair or skin sheet. A color from the free picker has no
- * cell, and a bare `hex` is the legacy form that loads the sheet cell with
- * exactly that color, so a picked color needs a form of its own. See
+ * `slot` + `i` address a preset cell, and `race` / `gender` pick the hair or
+ * skin sheet. A color from the full color picker (beta) has no cell: it is
+ * shared as `slot` + `hex` with no `i`, on beta.xivdyetools.app, with `race` /
+ * `gender` for skin only (the skin range note reads them).
+ * TODO(evercold-picker): the OG worker still describes such a link as a plain
+ * color match; the link moves to the production origin when full color is
+ * released; and a `.chara` file's picked colors are not shared yet. See
  * docs/research/2026-12-04-evercold-color-picker/README.md
  */
 export interface SwatchShareParams {
@@ -98,7 +113,11 @@ export interface SwatchShareParams {
   slot?: string;
   /** Cell index within the sheet (the R·C address derives from it) */
   i?: number;
-  /** Bare colour (RRGGBB without #) — the reverse-match form */
+  /**
+   * Bare colour (RRGGBB without #). With `slot` (a skin, eye, hair or
+   * highlights sheet) and no `i` it is a full color selection on beta; alone
+   * it is the legacy form that selects the sheet cell with exactly that color.
+   */
   hex?: string;
   /** Legacy read alias for `hex` (pre-5.0 links) */
   color?: string;
@@ -230,13 +249,15 @@ export class ShareService {
   // ==========================================================================
 
   /**
-   * Generate a shareable URL for a tool with specific parameters
+   * Generate a shareable URL for a tool with specific parameters. The link
+   * opens production unless `options.origin` asks for beta.
    */
-  static generateUrl(shareData: ShareParams): ShareResult {
+  static generateUrl(shareData: ShareParams, options: ShareUrlOptions = {}): ShareResult {
     const { tool, params } = shareData;
 
     // Build URL
-    const url = new URL(`${BASE_URL}/${tool}/`);
+    const base = options.origin === 'beta' ? BETA_ORIGIN : BASE_URL;
+    const url = new URL(`${base}/${tool}/`);
 
     // Cast params to Record for internal methods
     const paramsRecord = params as unknown as Record<string, unknown>;
@@ -605,9 +626,12 @@ export class ShareService {
   /**
    * Generate and copy a share URL in one step
    */
-  static async shareAndCopy(shareData: ShareParams): Promise<ShareResult | null> {
+  static async shareAndCopy(
+    shareData: ShareParams,
+    options?: ShareUrlOptions
+  ): Promise<ShareResult | null> {
     try {
-      const result = this.generateUrl(shareData);
+      const result = this.generateUrl(shareData, options);
       const copied = await this.copyToClipboard(result.url);
 
       if (!copied) {
@@ -656,7 +680,8 @@ export class ShareService {
       case 'swatch': {
         // 5.0 grammar: a character swatch is addressed by its cell (`slot` +
         // `i`); a bare colour rides on `hex` (`color` kept as a legacy read
-        // alias). Either form satisfies the link.
+        // alias), and `slot` + `hex` without `i` is a full color selection
+        // (beta). Any of these satisfies the link; a hex must be well-formed.
         const hasCell =
           typeof record.slot === 'string' &&
           record.slot.length > 0 &&

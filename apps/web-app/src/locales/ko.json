@@ -1417,5 +1417,27 @@
     },
     "empty": "이 파일에는 장비가 없습니다.",
     "dropBody": "Anamnesis, Ktisis, Brio 지원. 캐릭터가 착용한 모든 장비와 염색."
+  },
+  "fullColor": {
+    "hue": "색상",
+    "saturation": "채도",
+    "brightness": "명도",
+    "hexLabel": "Hex 코드",
+    "copy": "Hex 코드 복사",
+    "paste": "Hex 코드 붙여넣기",
+    "previous": "이전",
+    "current": "현재",
+    "rgb": "RGB 값 {rgb}",
+    "hexInvalid": "6자리 Hex 코드를 입력하세요",
+    "outsideRange": "{clan} {gender}의 캐릭터 생성 범위를 벗어남",
+    "rangeSource": "범위는 Evercold 벤치마크에서 읽은 값이며 정식 출시 때 바뀔 수 있습니다",
+    "modePalette": "팔레트",
+    "modeFull": "풀 컬러",
+    "modeLabel": "색상 선택 방식",
+    "tag": "풀 컬러",
+    "selSentence": "{hex} · 색상 {h} 채도 {s} 명도 {b} · RGB 값 {rgb}",
+    "reverseHead": "캐릭터 생성에서 이 값을 입력",
+    "reverseSet": "색상 선택기를 이 색으로 설정",
+    "reverseInside": "{clan} {gender}의 캐릭터 생성 범위 안"
   }
 }
