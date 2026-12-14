@@ -963,6 +963,7 @@ export class V4LayoutShell extends BaseLitComponent {
                 <dye-palette-drawer
                   ?is-open=${this.paletteDrawerOpen}
                   active-tool=${this.activeTool}
+                  .mobile=${this.isMobile}
                   .slots=${this.paletteSlots}
                   .slotMode=${this.paletteSlotMode}
                   .slotTarget=${this.target}
