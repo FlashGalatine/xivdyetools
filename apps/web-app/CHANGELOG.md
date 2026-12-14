@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.22.0] - 2026-12-14
+
+### Added
+
+- On portrait phones up to 480 CSS pixels wide, open the palette as a bottom sheet with a grip. Use larger close buttons and keep floating controls above the bottom safe area.
+- Swipe the palette header down on a bottom sheet or right on a side drawer. Swipe the Options header left. These gestures share the existing close and focus handling. The content still scrolls normally, and reduced motion disables the drag preview.
+
+### Changed
+
+- Keep touch-first screens up to 1024 × 500 CSS pixels in the mobile layout. Short phone screens at least 520 pixels wide show controls beside swatches with separate scrolling. Wider desktop layouts keep their docked panels.
+
 ## [5.21.0] - 2026-12-14
 
 ### Changed
