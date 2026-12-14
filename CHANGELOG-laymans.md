@@ -34,6 +34,13 @@ Rules:
   entry is ever rendered, so the file's own size never enters into it.)
 -->
 
+## [5.14.3] - 2026-12-14
+
+### Picking dyes on a phone
+- On the web app, rotating your phone from portrait to landscape keeps your dye selection in the slot you tapped.
+- On phones, the web app opens Options and the Color Palette one at a time. Back or Escape closes the open panel.
+- The web app’s tool menu now fits narrow screens, and you can scroll to the last row of dyes without cutting it off.
+
 ## [5.14.2] - 2026-12-07
 
 ### A corrected Evercold notice in the Swatch Matcher
