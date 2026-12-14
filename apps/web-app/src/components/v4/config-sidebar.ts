@@ -14,7 +14,7 @@
 import { html, css, nothing, CSSResultGroup, TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { BaseLitComponent } from './base-lit-component';
-import { mobileLayout } from './mobile-layout';
+import { mobileLayout, drawerSwipe } from './mobile-layout';
 import { ConfigController } from '@services/config-controller';
 import { authService, LanguageService } from '@services/index';
 import { CharaSessionService } from '@services/chara-session-service';
@@ -321,6 +321,8 @@ export class ConfigSidebar extends BaseLitComponent {
   };
   private configUnsubscribes: Array<() => void> = [];
 
+  private readonly swipe = drawerSwipe('options', () => this.handleCollapseClick());
+
   static override styles: CSSResultGroup = [
     BaseLitComponent.baseStyles,
     css`
@@ -579,7 +581,20 @@ export class ConfigSidebar extends BaseLitComponent {
           box-shadow: var(--v4-shadow-soft, 0 4px 6px rgba(0, 0, 0, 0.3));
         }
 
-        /* Close button styles are now set in base styles */
+        .v4-sidebar-header {
+          padding-block: 6px;
+          touch-action: pinch-zoom;
+          user-select: none;
+        }
+
+        .v4-sidebar-collapse {
+          width: 44px;
+          height: 44px;
+        }
+
+        .v4-sidebar-content {
+          overscroll-behavior: contain;
+        }
       }
 
       /* Auth section styles */
@@ -2141,7 +2156,13 @@ export class ConfigSidebar extends BaseLitComponent {
         aria-label="${LanguageService.t('aria.toggleConfigSidebar')}"
       >
         <!-- Sidebar Header -->
-        <header class="v4-sidebar-header">
+        <header
+          class="v4-sidebar-header"
+          @touchstart=${this.swipe}
+          @touchmove=${this.swipe}
+          @touchend=${this.swipe}
+          @touchcancel=${this.swipe}
+        >
           <span class="v4-sidebar-title">${LanguageService.t('common.options')}</span>
           <button
             class="v4-sidebar-collapse"

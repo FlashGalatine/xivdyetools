@@ -13,7 +13,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { BaseLitComponent } from './base-lit-component';
-import { mobileLayout } from './mobile-layout';
+import { mobileLayout, paletteSheet, drawerSwipe } from './mobile-layout';
 import { DyeService, type Dye } from '@services/dye-service-wrapper';
 import { filterDyesBySpectra, ALL_SPECTRA } from '@shared/spectrum-filter-utils';
 import { dyeNameMatches } from '@shared/dye-name';
@@ -169,6 +169,8 @@ export class DyePaletteDrawer extends BaseLitComponent {
 
   private unsubscribeFavorites: (() => void) | null = null;
   private languageUnsubscribe: (() => void) | null = null;
+
+  private readonly swipe = drawerSwipe('palette', () => this.handleClose());
 
   // Slot marks (issue 422), noted here because CSS comments ship: a held dye
   // gets a two-layer ring (a background-color gap, then --ring) that reads on
@@ -947,7 +949,9 @@ export class DyePaletteDrawer extends BaseLitComponent {
         }
 
         .drawer-header {
-          padding: 10px 12px;
+          touch-action: pinch-zoom;
+          user-select: none;
+          padding: 6px 12px;
         }
 
         .drawer-content {
@@ -975,15 +979,14 @@ export class DyePaletteDrawer extends BaseLitComponent {
         }
 
         .slot-chip,
-        .filter-chip,
-        .close-btn,
-        .action-btn {
+        .filter-chip {
           min-height: 38px;
         }
 
         .close-btn,
         .action-btn {
-          min-width: 38px;
+          min-width: 44px;
+          min-height: 44px;
         }
 
         .mobile-actions {
@@ -1015,6 +1018,31 @@ export class DyePaletteDrawer extends BaseLitComponent {
         .swatch-favorite-btn svg {
           width: 15px;
           height: 15px;
+        }
+      }
+
+      @media ${paletteSheet} {
+        .drawer {
+          border: 1px solid var(--theme-border);
+          border-bottom: none;
+          border-radius: 18px 18px 0 0;
+          overflow: hidden;
+        }
+
+        .drawer-header {
+          position: relative;
+          padding-top: 16px;
+        }
+
+        .drawer-header::before {
+          content: '';
+          position: absolute;
+          top: 7px;
+          left: calc(50% - 20px);
+          width: 40px;
+          height: 4px;
+          border-radius: 4px;
+          background: var(--theme-text-muted);
         }
       }
 
@@ -1423,7 +1451,13 @@ export class DyePaletteDrawer extends BaseLitComponent {
 
     return html`
       <aside class="drawer">
-        <div class="drawer-header">
+        <div
+          class="drawer-header"
+          @touchstart=${this.swipe}
+          @touchmove=${this.swipe}
+          @touchend=${this.swipe}
+          @touchcancel=${this.swipe}
+        >
           <div class="drawer-heading">
             <span class="drawer-title">${LanguageService.t('colorPalette.title')}</span>
             <span class="drawer-target-line" aria-live="polite"
