@@ -32,7 +32,7 @@
 
 | Project | Version | Package Name | Platform | Status |
 |---------|---------|--------------|----------|--------|
-| **Web Application** | v5.20.0 | `xivdyetools-web-app` | Cloudflare Pages | Active |
+| **Web Application** | v5.21.0 | `xivdyetools-web-app` | Cloudflare Pages | Active |
 | **Discord Bot** | v5.10.0 | `xivdyetools-discord-worker` | Cloudflare Workers | Active |
 | **Image Worker** | v1.3.5 | `xivdyetools-image-worker` | Cloudflare Workers | Active |
 | **Moderation Bot** | v1.9.2 | `xivdyetools-moderation-worker` | Cloudflare Workers | Active |
@@ -135,6 +135,7 @@
 
 | Version | Date | Highlights |
 |---------|------|------------|
+| v5.21.0 | Dec 2026 | Mobile tool switcher and More actions menu (#422) |
 | v5.20.0 | Dec 2026 | Compact mobile palette and five recent dye picks (#422) |
 | v5.19.1 | Dec 2026 | Phone drawer dismissal, rotation, tool menu and screen bounds |
 | v5.19.0 | Dec 2026 | Swatch Matcher full color mode on beta only (HSB picker on Skin, Eye, Hair and Highlights, skin range note, picked-color share links on beta.xivdyetools.app); production builds are checked to carry none of it |

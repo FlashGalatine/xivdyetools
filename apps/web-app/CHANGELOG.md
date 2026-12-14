@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.21.0] - 2026-12-14
+
+### Changed
+
+- Give the active tool a 44 px title button on phones and group the five secondary header controls under More actions. Desktop keeps the rail and inline actions.
+- Let translated tool names and descriptions wrap. The list uses a single column on narrow phones and two when space permits.
+- Close the previous drawer or menu when opening another header menu. Support arrow keys, Home, End and Escape in tool selection and reset menus on tool and breakpoint changes.
+
 ## [5.20.0] - 2026-12-14
 
 ### Added

@@ -2,6 +2,13 @@
 
 ---
 
+## Web-App Version 5.21.0 — December 14, 2026
+
+### Easier navigation on phones
+
+- **Switch tools by name.** Tap the current tool at the top of your screen to see all ten tools with descriptions. Long names wrap on narrow phones.
+- **Find settings under the three dots.** Open More actions for language, theme, Advanced Settings, What's New and About.
+
 ## Web-App Version 5.20.0 — December 14, 2026
 
 ### Find dyes faster on a phone
