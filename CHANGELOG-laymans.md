@@ -34,6 +34,12 @@ Rules:
   entry is ever rendered, so the file's own size never enters into it.)
 -->
 
+## [5.16.0] - 2026-12-14
+
+### Easier navigation on phones
+- Tap the tool name at the top of the web app to see all ten tools and their descriptions. Longer names wrap to fit your phone.
+- Tap the three dots for language, theme, Advanced Settings, What's New and About.
+
 ## [5.15.0] - 2026-12-14
 
 ### Find dyes faster on a phone
