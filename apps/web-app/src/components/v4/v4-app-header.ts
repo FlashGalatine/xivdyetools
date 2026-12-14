@@ -101,6 +101,7 @@ export class V4AppHeader extends BaseLitComponent {
       }
 
       .v4-app-header {
+        position: relative;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -234,7 +235,6 @@ export class V4AppHeader extends BaseLitComponent {
 
       /* ---- 2B title-menu (mobile) -------------------------------------- */
       .tool-menu-wrap {
-        position: relative;
         min-width: 0;
       }
 
@@ -306,10 +306,13 @@ export class V4AppHeader extends BaseLitComponent {
 
       .tool-menu {
         position: absolute;
-        top: 42px;
-        left: 0;
+        top: 100%;
+        left: clamp(12px, calc(100% - 472px), 56px);
         z-index: 100;
-        width: min(460px, calc(100vw - 24px));
+        width: min(460px, calc(100% - 24px));
+        max-height: calc(100dvh - var(--v4-header-height, 54px) - 12px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
         padding: 8px;
         border-radius: 14px;
         background: var(--theme-background-secondary, #141416);
@@ -476,6 +479,26 @@ export class V4AppHeader extends BaseLitComponent {
         /* 3F: mobile drops the globe — the mono code alone is the control */
         .lang-globe {
           display: none;
+        }
+      }
+
+      @media (max-width: 400px) {
+        .v4-app-header {
+          padding-inline: 8px;
+        }
+
+        .v4-app-header,
+        .v4-header-left {
+          gap: 8px;
+        }
+
+        .v4-header-nav {
+          gap: 4px;
+        }
+
+        .tool-menu-btn {
+          gap: 5px;
+          padding-inline: 6px;
         }
       }
 
