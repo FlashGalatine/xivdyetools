@@ -2,6 +2,14 @@
 
 ---
 
+## Web-App Version 5.19.1 — December 14, 2026
+
+### Picking dyes on a phone
+
+- **Rotate your phone while choosing a dye.** The palette remembers the slot you tapped when it moves to the side of the screen.
+- **Close a panel with Back or Escape.** Options and the Color Palette open one at a time, so you can see your result after you pick a dye.
+- **Reach every tool and the last row of dyes.** The tool menu fits narrow screens and scrolls in landscape. Both panels now fit below the header.
+
 ## Web-App Version 5.18.6 — December 7, 2026
 
 ### Swatch Matcher
