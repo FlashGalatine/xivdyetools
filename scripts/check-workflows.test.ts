@@ -64,6 +64,30 @@ function jobBlock(yaml: string, name: string): string {
   const end = lines.findIndex((l, i) => i > start && /^ {0,2}[A-Za-z_][\w-]*:/.test(l));
   return lines.slice(start, end < 0 ? undefined : end).join('\n');
 }
+
+test('API deployment builds the documentation once after the checks and before Wrangler', () => {
+  const deploy = jobBlock(read('deploy-api-worker.yml'), 'deploy');
+  // The worker's Turbo build runs VitePress too, but docs/.vitepress/dist
+  // is outside Turbo's cached dist/**. Keep the explicit asset build.
+  const steps = [
+    ...deploy.matchAll(/^ +(?:- )?(?:(?:run|command): )?((?:pnpm|turbo|vitepress|deploy) .+)$/gm),
+  ];
+  assert.deepEqual(
+    steps.map((m) => m[1]),
+    [
+      'pnpm install --frozen-lockfile',
+      "pnpm turbo run build --filter='xivdyetools-api-worker^...'",
+      'pnpm turbo run type-check --filter=xivdyetools-api-worker',
+      'pnpm turbo run test --filter=xivdyetools-api-worker',
+      'pnpm --filter xivdyetools-api-worker run build:docs',
+      'deploy --env production',
+    ],
+  );
+  const smoke = deploy.slice(deploy.indexOf('command: deploy --env production'));
+  assert.match(smoke, /https:\/\/data\.xivdyetools\.app\/health/);
+  assert.match(smoke, /https:\/\/developers\.xivdyetools\.app\//);
+});
+
 const betas = deploys.filter((f) => /-beta\.yml$/.test(f));
 
 test('Beta guard: there are 3 beta deploy workflows', () => {

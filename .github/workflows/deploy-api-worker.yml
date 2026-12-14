@@ -55,7 +55,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Build dependencies
-        run: pnpm turbo run build --filter=xivdyetools-api-worker...
+        run: pnpm turbo run build --filter='xivdyetools-api-worker^...'
 
       - name: Type-check
         run: pnpm turbo run type-check --filter=xivdyetools-api-worker
