@@ -355,6 +355,12 @@ export async function initializeV4Layout(container: HTMLElement): Promise<void> 
     syncPaletteSlots();
 
     if (!consumed) return;
+    // Record only accepted palette picks. Untargeted removal and a full
+    // Comparison are handled above. Custom colors use a separate event.
+    if (layoutElement) {
+      const recent = layoutElement.recentDyes ?? [];
+      layoutElement.recentDyes = [dye, ...recent.filter((d) => d.id !== dye.id)].slice(0, 5);
+    }
     if (random) {
       ToastService.info(
         LanguageService.tInterpolate('colorPalette.randomDyeSelected', {

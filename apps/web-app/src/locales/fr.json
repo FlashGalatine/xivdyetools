@@ -270,6 +270,7 @@
     "noDyesAvailable": "Aucune teinture disponible",
     "randomDyeSelected": "{name} sélectionné",
     "mobileHint": "Nouveau ici ? Appuyez sur le bouton palette pour choisir des teintures.",
+    "recentWithCount": "Récents ({count})",
     "favoritesWithCount": "Favoris ({count})",
     "slotStripLabel": "Emplacements de teinture",
     "slotChipEmpty": "Emplacement {slot}, vide",

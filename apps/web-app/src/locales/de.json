@@ -270,6 +270,7 @@
     "noDyesAvailable": "Keine Farbstoffe verfügbar",
     "randomDyeSelected": "{name} ausgewählt",
     "mobileHint": "Neu hier? Tippe auf die Palettentaste, um Farbstoffe auszuwählen.",
+    "recentWithCount": "Zuletzt ({count})",
     "favoritesWithCount": "Favoriten ({count})",
     "slotStripLabel": "Farbstoffplätze",
     "slotChipEmpty": "Platz {slot}, leer",

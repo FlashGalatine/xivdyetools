@@ -270,6 +270,7 @@
     "noDyesAvailable": "没有可用的染剂",
     "randomDyeSelected": "已选择 {name}",
     "mobileHint": "第一次使用？点击调色板按钮即可选择染料。",
+    "recentWithCount": "最近使用 ({count})",
     "favoritesWithCount": "收藏夹（{count}）",
     "slotStripLabel": "染剂槽位",
     "slotChipEmpty": "槽位 {slot}，空",

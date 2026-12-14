@@ -99,6 +99,10 @@ export class DyePaletteDrawer extends BaseLitComponent {
   @property({ type: Boolean })
   mobile = false;
 
+  @property({ attribute: false })
+  recentDyes: Dye[] = [];
+
+  @state() private recentOnly = false;
   @state() private filtersExpanded = false;
 
   /** The active tool's dye slots; a swatch whose dye one of them holds is marked. */
@@ -956,6 +960,11 @@ export class DyePaletteDrawer extends BaseLitComponent {
           border-radius: 8px;
         }
 
+        .recent-toggle:disabled {
+          opacity: 0.65;
+          cursor: default;
+        }
+
         .swatch-favorite-btn {
           top: -2px;
           right: -2px;
@@ -1016,6 +1025,7 @@ export class DyePaletteDrawer extends BaseLitComponent {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    if (changed.has('activeTool') || changed.has('mobile')) this.recentOnly = false;
     if (changed.has('mobile')) {
       this.customColorExpanded = !this.mobile;
       this.favoritesExpanded = !this.mobile || this.favoriteDyes.length > 0;
@@ -1419,11 +1429,23 @@ export class DyePaletteDrawer extends BaseLitComponent {
           </div>
           ${this.mobile ? this.renderMobileActions() : nothing}
           ${!this.mobile || this.filtersExpanded ? html`<div id="palette-filters">${this.renderFilters()} ${this.renderSpectrumFilters()}</div>` : nothing}
-          ${this.shouldShowCustomColor ? this.renderCustomColor() : nothing}
-          ${this.renderFavorites()} ${this.renderDyeGrid(groupedDyes)}
+          ${
+            this.recentOnly
+              ? this.renderRecent()
+              : html`${this.shouldShowCustomColor ? this.renderCustomColor() : nothing}
+                ${this.renderFavorites()} ${this.renderDyeGrid(groupedDyes)}`
+          }
         </div>
       </aside>
     `;
+  }
+
+  private renderRecent(): TemplateResult {
+    const recent = this.recentDyes.filter((dye) => this.filteredDyes.some((d) => d.id === dye.id));
+    if (!recent.length) return this.renderDyeGrid(new Map());
+    return html`<div class="swatch-grid recent-grid">
+      ${recent.map((dye) => this.renderSwatch(dye))}
+    </div>`;
   }
 
   private renderMobileActions(): TemplateResult {
@@ -1441,6 +1463,17 @@ export class DyePaletteDrawer extends BaseLitComponent {
         >
           ${LanguageService.t('colorPalette.filters')}
           <span aria-hidden="true">${this.filtersExpanded ? '▴' : '▾'}</span>
+        </button>
+        <button
+          type="button"
+          class="recent-toggle filter-chip ${this.recentOnly ? 'active' : ''}"
+          aria-pressed=${String(this.recentOnly)}
+          ?disabled=${!this.recentDyes.length}
+          @click=${() => {
+            this.recentOnly = !this.recentOnly;
+          }}
+        >
+          ${LanguageService.tInterpolate('colorPalette.recentWithCount', { count: this.recentDyes.length })}
         </button>
       </div>
     `;

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures/coverage';
-import { gotoTool, seedStartupStorage } from './fixtures/navigation';
+import { gotoTool, seedStartupStorage, switchToolViaMenu } from './fixtures/navigation';
 
 const drawer = (page: Page) => page.locator('dye-palette-drawer');
 const open = (page: Page) => page.locator('.v4-palette-toggle').tap();
@@ -58,6 +58,54 @@ test('both filter groups and custom colors remain usable after collapsing', asyn
   await expect(palette).not.toHaveAttribute('is-open');
   await open(page);
   await expect(palette.locator('.slot-chip').nth(1)).not.toHaveAttribute('aria-label', /empty/);
+  await expect(palette.locator('.recent-toggle')).toBeDisabled();
+});
+
+test('recent picks follow tools, respect filters and expire on reload', async ({ page }) => {
+  await slot(page, 1).tap();
+  await drawer(page).locator('.category-section .swatch-pick').first().tap();
+  await expect(drawer(page)).not.toHaveAttribute('is-open');
+  await switchToolViaMenu(page, 'comparison');
+  await open(page);
+  const recent = drawer(page).locator('.recent-toggle');
+  await recent.tap();
+  const picks = drawer(page).locator('.recent-grid .swatch-pick');
+  await expect(picks).toHaveCount(1);
+  await expect(picks).toHaveAttribute('aria-label', 'Snow White');
+  await drawer(page).locator('.search-input').fill('Jet Black');
+  await expect(picks).toHaveCount(0);
+  await drawer(page).locator('.search-input').clear();
+  await picks.tap();
+  await expect(picks).toHaveAttribute('aria-pressed', 'true');
+  await expect(picks).toHaveCount(1);
+  await page.reload();
+  await open(page);
+  await expect(recent).toBeDisabled();
+});
+
+test('Recent keeps five unique accepted picks, newest first', async ({ page }) => {
+  await switchToolViaMenu(page, 'comparison');
+  await open(page);
+  const palette = drawer(page);
+  const dyes = palette.locator('.category-section .swatch-pick');
+  const names = await dyes.evaluateAll((items) =>
+    items.slice(0, 6).map((item) => item.getAttribute('aria-label')!)
+  );
+  for (let i = 0; i < 4; i++) await dyes.nth(i).tap();
+  const recent = palette.locator('.recent-toggle');
+  await expect(recent).toHaveText('Recent (4)');
+  await dyes.nth(4).tap(); // Full Comparison rejects a fifth dye.
+  await expect(recent).toHaveText('Recent (4)');
+  for (let i = 0; i < 2; i++) {
+    await dyes.nth(i).tap(); // Removal must not refresh this dye.
+    await dyes.nth(i + 4).tap();
+  }
+  await recent.tap();
+  const picks = palette.locator('.recent-grid .swatch-pick');
+  await expect(picks).toHaveCount(5);
+  for (const [i, name] of names.slice(1).reverse().entries()) {
+    await expect(picks.nth(i)).toHaveAttribute('aria-label', new RegExp('^' + name + '(,|$)'));
+  }
 });
 
 test('desktop retains the expanded palette when a phone rotates', async ({ page }) => {
@@ -66,4 +114,5 @@ test('desktop retains the expanded palette when a phone rotates', async ({ page 
   await expect(drawer(page).locator('.custom-color-content')).toBeVisible();
   await expect(drawer(page).locator('.favorites-content')).toBeVisible();
   await expect(drawer(page).locator('.filter-bar').first()).toBeVisible();
+  await expect(drawer(page).locator('.recent-toggle')).toHaveCount(0);
 });

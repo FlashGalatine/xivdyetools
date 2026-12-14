@@ -270,6 +270,7 @@
     "noDyesAvailable": "利用可能な染料がありません",
     "randomDyeSelected": "{name}を選択しました",
     "mobileHint": "初めてですか？パレットボタンをタップしてカララントを選択できます。",
+    "recentWithCount": "履歴 ({count})",
     "favoritesWithCount": "お気に入り（{count}）",
     "slotStripLabel": "染料スロット",
     "slotChipEmpty": "スロット {slot}：空き",
