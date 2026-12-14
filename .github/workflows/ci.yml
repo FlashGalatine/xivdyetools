@@ -345,7 +345,9 @@ jobs:
       matrix:
         project: [chromium, mobile-chrome]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Ubuntu dependencies took nearly 10 minutes on a slow mirror even with
+    # a browser cache hit. Budget setup separately from the test step.
+    timeout-minutes: 30
     # Same reasoning as `ci`: the nightly schedule exists for the audit alone,
     # and re-running the browser suite against an unchanged tree buys nothing.
     if: github.event_name != 'schedule'
@@ -383,6 +385,7 @@ jobs:
         run: pnpm --filter xivdyetools-web-app exec playwright install --with-deps chromium
 
       - name: Run E2E suite
+        timeout-minutes: 20
         run: pnpm --filter xivdyetools-web-app exec playwright test --project=${{ matrix.project }}
 
       # Only on failure: the HTML report is the first thing worth opening when
