@@ -302,7 +302,7 @@ export class DyePaletteDrawer extends BaseLitComponent {
       .drawer-content {
         flex: 1;
         overflow-y: auto;
-        padding: 16px;
+        padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
         scrollbar-width: thin;
       }
 

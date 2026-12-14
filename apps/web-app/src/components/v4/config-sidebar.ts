@@ -398,7 +398,7 @@ export class ConfigSidebar extends BaseLitComponent {
       .v4-sidebar-content {
         flex: 1;
         overflow-y: auto;
-        padding: 16px;
+        padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
         scrollbar-width: thin;
       }
 
@@ -548,6 +548,7 @@ export class ConfigSidebar extends BaseLitComponent {
           top: calc(var(--v4-header-height, 48px) + var(--v4-tool-bar-height, 0px));
           left: 0;
           bottom: 0;
+          height: auto;
           width: min(86vw, 320px);
           z-index: 100;
           transform: translateX(-100%);

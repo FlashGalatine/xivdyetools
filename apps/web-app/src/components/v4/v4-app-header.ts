@@ -297,7 +297,7 @@ export class V4AppHeader extends BaseLitComponent {
       .tool-menu-backdrop {
         position: fixed;
         inset: 0;
-        z-index: 90;
+        z-index: 101;
         background: transparent;
         border: none;
         padding: 0;
@@ -308,7 +308,7 @@ export class V4AppHeader extends BaseLitComponent {
         position: absolute;
         top: 100%;
         left: clamp(12px, calc(100% - 472px), 56px);
-        z-index: 100;
+        z-index: 102;
         width: min(460px, calc(100% - 24px));
         max-height: calc(100dvh - var(--v4-header-height, 54px) - 12px);
         overflow-y: auto;
@@ -527,6 +527,7 @@ export class V4AppHeader extends BaseLitComponent {
 
   private toggleToolMenu(): void {
     this.toolMenuOpen = !this.toolMenuOpen;
+    if (this.toolMenuOpen) this.emit('tool-menu-open');
   }
 
   private closeToolMenu(): void {
