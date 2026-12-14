@@ -17,7 +17,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures/coverage';
-import { gotoTool, seedStartupStorage } from './fixtures/navigation';
+import { gotoTool, revealHeaderActions, seedStartupStorage } from './fixtures/navigation';
 
 const chip = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const fullColor = (page: Page) => page.getByRole('radio', { name: 'Full color', exact: true });
@@ -221,6 +221,7 @@ test.describe('Swatch Matcher full color mode (beta)', () => {
 
     const seen: string[] = [];
     for (const theme of ['standard-light', 'standard-dark']) {
+      await revealHeaderActions(page);
       await page.locator('button.v4-header-nav-btn[aria-label*="theme" i]').first().click();
       await page.locator(`button[data-theme="${theme}"]`).click();
       await expect(page.locator('html')).toHaveClass(new RegExp(`theme-${theme}`));

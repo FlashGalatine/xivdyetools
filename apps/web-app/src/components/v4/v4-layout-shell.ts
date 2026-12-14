@@ -901,7 +901,8 @@ export class V4LayoutShell extends BaseLitComponent {
         .activeTool=${this.activeTool}
         @tool-select=${this.handleToolSelect}
         @changelog-click=${this.handleChangelogClick}
-        @tool-menu-open=${this.clearMobilePanels}
+        .mobile=${this.isMobile}
+        @header-menu-open=${this.clearMobilePanels}
         @theme-click=${this.handleThemeClick}
         @about-click=${this.handleAboutClick}
         @language-click=${this.handleLanguageClick}
