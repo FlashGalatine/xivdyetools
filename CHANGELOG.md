@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Run the full Chromium and mobile Chrome Playwright projects in parallel. Require both results under the existing E2E check and keep separate failure reports (#422).
 - Add guarded Pages retention and retained/retired-origin checks. Retention remains dry-run until both deletion controls are separately authorized.
 - Exclude `codex/release-cut-*` preparation branches from automatic shared-beta deployments; pull-request CI remains available. Production activation remains on hold.
 - Keep the presets test loader's `.js` alias limited to relative source imports, so Windows dependency filenames remain intact when validating intermediate release cuts. No presets runtime behavior changes in this bootstrap.

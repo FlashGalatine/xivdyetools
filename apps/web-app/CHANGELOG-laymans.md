@@ -2,6 +2,12 @@
 
 ---
 
+## Web-App Version 5.22.1 — December 14, 2026
+
+### Community Presets on phones
+
+- **Get back to the gallery.** If you submit a preset that already exists, Options closes so you can see the matching preset. Tap Back once to return to the list.
+
 ## Web-App Version 5.22.0 — December 14, 2026
 
 ### Pick dyes with one hand

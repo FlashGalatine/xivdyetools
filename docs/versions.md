@@ -135,7 +135,7 @@
 
 | Version | Date | Highlights |
 |---------|------|------------|
-| v5.22.1 | Dec 2026 | Desktop and mobile Playwright CI coverage (#422) |
+| v5.22.1 | Dec 2026 | Mobile duplicate preset navigation and Playwright CI coverage (#422) |
 | v5.22.0 | Dec 2026 | Phone palette bottom sheet, landscape controls and swipe dismissal (#422) |
 | v5.21.0 | Dec 2026 | Mobile tool switcher and More actions menu (#422) |
 | v5.20.0 | Dec 2026 | Compact mobile palette and five recent dye picks (#422) |
