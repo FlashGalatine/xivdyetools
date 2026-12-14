@@ -17,7 +17,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures/coverage';
-import { gotoTool, revealHeaderActions, seedStartupStorage } from './fixtures/navigation';
+import { gotoTool, openOptionsPanel, revealHeaderActions, seedStartupStorage } from './fixtures/navigation';
 
 const chip = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const fullColor = (page: Page) => page.getByRole('radio', { name: 'Full color', exact: true });
@@ -91,9 +91,16 @@ test.describe('Swatch Matcher full color mode (beta)', () => {
     page,
   }) => {
     await chip(page, 'Skin').click();
+    const options = page.locator('.v4-options-toggle');
+    const wasCollapsed = (await options.getAttribute('aria-expanded')) === 'false';
+    await openOptionsPanel(page);
     const [clan, gender] = [clanAndGender(page).first(), clanAndGender(page).last()];
     await clan.selectOption('Midlander');
     await gender.selectOption('Male');
+    if (wasCollapsed) {
+      await page.locator('v4-config-sidebar .v4-sidebar-collapse').click();
+      await expect(options).toHaveAttribute('aria-expanded', 'false');
+    }
     await openFullColor(page, null);
 
     // The grid gives way to the picker, and its PREVIOUS color is already a selection.
