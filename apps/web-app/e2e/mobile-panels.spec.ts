@@ -8,7 +8,9 @@ import {
 } from './fixtures/navigation';
 
 const portrait = { width: 390, height: 844 };
-const landscape = { width: 844, height: 390 };
+// Cross into the docked layout even on touch devices. Shorter landscape
+// phones stay in overlay mode and are covered in mobile-layout.spec.ts.
+const landscape = { width: 844, height: 540 };
 const compactLandscape = { width: 667, height: 375 };
 const palette = (page: Page) => page.locator('dye-palette-drawer');
 const mixerSlot = (page: Page, index: number) =>
@@ -160,7 +162,9 @@ test.describe('Mobile drawers (#422)', () => {
       const content = palette(page).locator('.drawer-content');
       const lastSwatch = content.locator('.category-section .swatch').last();
       await expect(lastSwatch).toBeAttached();
-      await content.hover({ position: { x: 20, y: 20 } });
+      // The left column has its own scroll area on short landscape screens.
+      const width = (await content.boundingBox())!.width;
+      await content.hover({ position: { x: width - 24, y: 20 } });
       await page.mouse.wheel(0, await content.evaluate((element) => element.scrollHeight));
       await expect.poll(() => content.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
       await expect(lastSwatch).toBeInViewport({ ratio: 1 });

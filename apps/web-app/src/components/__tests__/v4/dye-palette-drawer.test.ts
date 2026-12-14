@@ -514,7 +514,9 @@ describe('DyePaletteDrawer slot marks, strip and target line (issue 422)', () =>
     expect(strip.getAttribute('aria-label')).toBe('colorPalette.slotStripLabel');
     // Slot selection and search scroll together on desktop and stay pinned on tall phones.
     const controls = root(multi).querySelector('.picker-controls')!;
-    expect(root(multi).querySelector('.drawer-content')!.firstElementChild).toBe(controls);
+    const tools = root(multi).querySelector('.palette-tools')!;
+    expect(root(multi).querySelector('.drawer-content')!.firstElementChild).toBe(tools);
+    expect(tools.firstElementChild).toBe(controls);
     expect(controls.firstElementChild).toBe(strip);
     expect(strip.nextElementSibling).toBe(controls.querySelector('.search-box'));
 

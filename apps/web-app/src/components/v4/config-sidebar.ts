@@ -14,6 +14,7 @@
 import { html, css, nothing, CSSResultGroup, TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { BaseLitComponent } from './base-lit-component';
+import { mobileLayout } from './mobile-layout';
 import { ConfigController } from '@services/config-controller';
 import { authService, LanguageService } from '@services/index';
 import { CharaSessionService } from '@services/chara-session-service';
@@ -542,7 +543,7 @@ export class ConfigSidebar extends BaseLitComponent {
 
       /* Mobile Styles — the column becomes a left overlay that slides in from
          the edge, opened by the shell's bottom-left Options FAB. */
-      @media (max-width: 768px) {
+      @media ${mobileLayout} {
         :host {
           position: fixed;
           top: calc(var(--v4-header-height, 48px) + var(--v4-tool-bar-height, 0px));

@@ -13,6 +13,7 @@
 import { html, css, CSSResultGroup, TemplateResult, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { BaseLitComponent } from './base-lit-component';
+import { mobileLayout } from './mobile-layout';
 import type { ToolId } from '@services/router-service';
 import { LanguageService, StorageService } from '@services/index';
 import { STORAGE_KEYS } from '@shared/constants';
@@ -455,7 +456,7 @@ export class V4LayoutShell extends BaseLitComponent {
       }
 
       /* Mobile Styles */
-      @media (max-width: 768px) {
+      @media ${mobileLayout} {
         dye-palette-drawer {
           position: fixed;
           top: var(--v4-header-height, 54px);
@@ -540,7 +541,7 @@ export class V4LayoutShell extends BaseLitComponent {
     this.languageUnsubscribe = LanguageService.subscribe(() => this.requestUpdate());
 
     // Set up mobile detection
-    this.mobileQuery = window.matchMedia('(max-width: 768px)');
+    this.mobileQuery = window.matchMedia(mobileLayout.cssText);
     this.isMobile = this.mobileQuery.matches;
 
     // On mobile both side panels are full-height overlays, so start with
