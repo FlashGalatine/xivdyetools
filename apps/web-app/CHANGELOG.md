@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.20.0] - 2026-12-14
+
+### Added
+
+- The mobile palette offers the last five distinct, accepted dye picks across tools. The list stays in memory until reload and respects search and filters.
+
+### Changed
+
+- On phones, group category and spectrum filters under Filters, collapse Custom Color and empty Favorites by default, and enlarge the favorite targets. Keep slot selection and search visible during scrolling when the viewport is tall enough.
+- Cover touch selection, filtering, rotation and recent picks in Playwright.
+
 ## [5.19.1] - 2026-12-14
 
 ### Fixed
