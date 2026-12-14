@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.22.1] - 2026-12-14
+
+### Tests
+
+- Run both Chromium and mobile Chrome on pull requests and protected branch pushes. The existing required E2E check depends on both projects.
+- Calculate Mixer cell widths from the space available after scrollbar allocation. Verify five equal columns, the next row, the grid width cap and pane overflow across both projects.
+
 ## [5.22.0] - 2026-12-14
 
 ### Added
