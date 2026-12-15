@@ -1,6 +1,6 @@
 # Open operational items
 
-**Status:** living list, last walked 2026-09-05; individual items updated through 2026-11-16.
+**Status:** living list, last walked 2026-09-05; individual items updated through 2026-12-07.
 **Owner:** the maintainer — every item needs credentials CI does not have (GitHub settings,
 the Cloudflare dashboard, `wrangler` against production, a browser session).
 **Where it came from:** the 5.0 post-merge checklist
@@ -233,10 +233,16 @@ moderation-worker 1.8.0 (2026-10-04, Sprint 4: bans follow XIVAuth identities). 
 
 ## 7. Accepted residual risks
 
-- `pnpm audit` is clean (0 advisories) only because of three scoped overrides: `vitepress>vite`
-  and `tsup>esbuild` (2026-08-21 FINDING-036) and `miniflare>undici` (2026-10-03 FINDING-025). A
-  vitepress / tsup / wrangler upgrade that changes its own vite / esbuild / undici range may need
-  them revisited.
+- `pnpm audit` is clean (0 advisories) only because of the security overrides in
+  `pnpm-workspace.yaml`, whose comments say what each one is for. Three are parent-scoped:
+  `vitepress>vite` and `tsup>esbuild` (2026-08-21 FINDING-036) and `miniflare>undici`
+  (2026-10-03 FINDING-025). A vitepress / tsup / wrangler upgrade that changes its own vite /
+  esbuild / undici range may need them revisited. The three added on 2026-12-07 for Dependabot
+  alerts #28-#32 (`cross-spawn`, `ws`, `minimatch`) are floors for a vulnerable version range
+  inside one major, and all three packages are reached only through devDependencies. The `ws`
+  floor patches only the copy miniflare loads from `node_modules`: wrangler 4.161.0 and its
+  miniflare also carry ws 8.21.0 bundled inside their own dist files, which no override and no
+  audit reaches. Those go with a wrangler release built on ws 8.23.0 or later.
 - Beta surfaces share production presets-api / oauth data by design.
 - stoat-worker stays parked; its abuse controls exist but it has no deploy workflow.
 - discord-worker `PRIVACY_POLICY.md` states Analytics Engine retention as "3 months" — confirm
