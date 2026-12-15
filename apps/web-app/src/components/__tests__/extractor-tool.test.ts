@@ -964,6 +964,44 @@ describe('ExtractorTool', () => {
       expect(ToastService.success).not.toHaveBeenCalled();
     });
 
+    it('discards a settings frame queued on the visible image while its replacement loads', async () => {
+      tool = mount();
+      await loadImage();
+      const replacement = await holdDecodes()('next.png');
+      const frames: FrameRequestCallback[] = [];
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb));
+      tool.setConfig({ maxColors: 3 });
+      expect(workspace().dataset.busy).toBeDefined();
+      const previousFrames = frames.splice(0);
+      replacement.onload?.(new Event('load'));
+      ctx.getImageData.mockClear();
+      for (const cb of previousFrames) cb(0);
+      await flush();
+      expect(ctx.getImageData).not.toHaveBeenCalled();
+      expect(workspace().dataset.busy).toBeDefined();
+      for (const cb of frames.splice(0)) cb(0);
+      await flush();
+      expect(ctx.getImageData).toHaveBeenCalled();
+      expect(workspace().dataset.busy).toBeUndefined();
+    });
+
+    it('finishes the visible palette if an oversized replacement is rejected', async () => {
+      const { MAX_USER_FILE_BYTES } = await import('@shared/constants');
+      tool = mount();
+      const image = await holdDecodes()('old.png');
+      const frames: FrameRequestCallback[] = [];
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb));
+      image.onload?.(new Event('load'));
+      const big = new File(['x'], 'big.png', { type: 'image/png' });
+      Object.defineProperty(big, 'size', { value: MAX_USER_FILE_BYTES + 1 });
+      rightPanel.dispatchEvent(dropEvent([big]));
+      ctx.getImageData.mockClear();
+      for (const cb of frames.splice(0)) cb(0);
+      await flush();
+      expect(ctx.getImageData).toHaveBeenCalled();
+      expect(workspace().dataset.busy).toBeUndefined();
+    });
+
     it('does not sample the previous canvas after Clear during the extraction frame', async () => {
       tool = mount();
       const image = await holdDecodes()('old.png');

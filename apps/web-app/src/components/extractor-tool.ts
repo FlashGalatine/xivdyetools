@@ -272,6 +272,7 @@ export class ExtractorTool extends BaseComponent {
   /** A colour-count change arrived while K-means was running: run again after. */
   private pendingReextract: boolean = false;
   private imageGeneration = 0;
+  private extractionGeneration = 0;
 
   // ---- Child components ----
   private imageZoom: ImageZoomController | null = null;
@@ -1273,6 +1274,7 @@ export class ExtractorTool extends BaseComponent {
    * memory only.
    */
   private onImageLoaded(image: HTMLImageElement): void {
+    this.invalidateExtraction();
     // A real extraction replaces a shared palette outright — the link's
     // colours were read from someone else's picture, not from this one. But
     // the `?colors=&algo=` query is still sitting in the address bar at this
@@ -1309,16 +1311,20 @@ export class ExtractorTool extends BaseComponent {
     void this.extractPalette(true);
   }
 
-  // Each selection owns its clipboard, reader, decoder and animation callbacks.
-  // A stale frame must also leave the next extraction's busy state alone.
-  private invalidateImageWork(): number {
+  private invalidateImageWork(): void {
     this.imageGeneration++;
+    this.invalidateExtraction();
+  }
+
+  // The displayed image can still be sampled while its replacement decodes.
+  // Cancel its frames only when replacing or removing the actual canvas.
+  private invalidateExtraction(): void {
+    this.extractionGeneration++;
     this.pendingReextract = false;
     if (this.isExtracting) {
       this.isExtracting = false;
       this.setBusy(false);
     }
-    return this.imageGeneration;
   }
 
   /**
@@ -1327,7 +1333,7 @@ export class ExtractorTool extends BaseComponent {
    * the tab (WEB-13). A file that cannot be read or decoded says so: this is
    * the one entry point for drop, dialog, camera and both paste paths.
    */
-  private handleDroppedFile(file: File, generation = this.invalidateImageWork()): void {
+  private handleDroppedFile(file: File, generation = ++this.imageGeneration): void {
     if (file.size > MAX_USER_FILE_BYTES) {
       ToastService.error(LanguageService.t('errors.imageTooLarge'));
       return;
@@ -1369,7 +1375,7 @@ export class ExtractorTool extends BaseComponent {
    * paste listener in bindEvents.
    */
   private async pasteFromClipboardAPI(): Promise<void> {
-    const generation = this.invalidateImageWork();
+    const generation = ++this.imageGeneration;
     try {
       const clipboardItems = await navigator.clipboard.read();
       if (generation !== this.imageGeneration) return;
@@ -2180,14 +2186,14 @@ export class ExtractorTool extends BaseComponent {
       return;
     }
 
-    const generation = this.imageGeneration;
+    const generation = this.extractionGeneration;
     this.isExtracting = true;
     this.setBusy(true);
 
     // OPT-011: yield a frame so the busy state actually paints — the work
     // below is synchronous
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    if (generation !== this.imageGeneration) return;
+    if (generation !== this.extractionGeneration) return;
 
     try {
       const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
