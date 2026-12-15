@@ -32,6 +32,23 @@ const NOTE = EN.preset.privacyNote;
 const PRIVACY = PRIVACY_MD.replace(/\s+/g, ' ');
 const TERMS = readFileSync(resolve(APP_ROOT, 'TERMS_OF_SERVICE.md'), 'utf-8').replace(/\s+/g, ' ');
 
+describe('share preview disclosures', () => {
+  it.each(['en', 'de', 'fr', 'ja', 'ko', 'zh'])(
+    '%s distinguishes the preview counter from browser analytics',
+    (locale) => {
+      const guide = readFileSync(
+        resolve(APP_ROOT, locale === 'en' ? 'PRIVACY.md' : `PRIVACY.${locale}.md`),
+        'utf-8'
+      );
+      const item = guide.match(/^4\. [^\n]*[\s\S]*?(?=^5\. )/m)?.[0];
+      expect(item).toContain('`og-worker`');
+      expect(item).toContain('`User-Agent`');
+      expect(item).toContain('`none`');
+      expect(item).toContain('IP');
+    }
+  );
+});
+
 describe('device storage disclosures in the published privacy guides', () => {
   const lastUpdated = (guide: string) => guide.match(/^\*\*[^\n]+?\*\* (\d{4}-\d{2}-\d{2})/m)?.[1];
   const englishDate = lastUpdated(PRIVACY_MD);
