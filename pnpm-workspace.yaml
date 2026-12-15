@@ -36,6 +36,12 @@ overrides:
   # (vitepress), postcss, css-tree and magicast pin ^1.2.x, and the lockfile
   # kept 1.2.1 for them. Drop this once a fresh resolve no longer lists 1.2.1.
   source-map-js: '>=1.2.2'
+  # December 2026 audit, FINDING-002–004. Cover the cross-env and ESLint
+  # paths, Miniflare's pinned WebSocket library and 11.x tooling globs.
+  # Remove each floor when its upstream ranges exclude affected versions.
+  'cross-spawn@7': '>=7.1.1 <8'
+  'ws@8': '>=8.23.0 <9'
+  'minimatch@11': '>=11.0.10 <12'
 
 # Explicit build-script policy (pnpm 11 `allowBuilds` map — replaces the
 # pnpm 10 onlyBuiltDependencies/ignoredBuiltDependencies pair): no dependency
