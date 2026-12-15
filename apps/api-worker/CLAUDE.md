@@ -15,7 +15,7 @@ pnpm dev                    # wrangler dev on http://localhost:8790
 pnpm deploy                 # Retained script would recreate the retired routeless dev worker; local development uses pnpm dev
 pnpm deploy:production      # Deploy to env.production (data/proxy/developers domains) — CI does this on merge to main
 pnpm docs:dev               # VitePress dev server for docs/
-pnpm build                  # = build:docs — the turbo `build` task, so CI builds the docs site on every PR
+pnpm build                  # = build:docs — runs when Turbo selects the API worker for build
 pnpm build:docs             # Build docs/.vitepress/dist (required before a by-hand production deploy)
 pnpm test                   # vitest run
 pnpm test:watch             # vitest in watch mode
@@ -245,7 +245,7 @@ The site is on the **API Docs Directions 1d** design (confirmed 2026-09-04; `not
 
 1. `pnpm lint && pnpm type-check && pnpm test` — must be green.
 2. Bump `version` in `package.json` if behavior changed (the current number lives in `package.json` and `docs/versions.md` — not here).
-3. Merging to `main` **is** the production deploy: `.github/workflows/deploy-api-worker.yml` builds dependencies/docs, checks types/tests, deploys `--env production`, then smoke-tests the API and docs hosts. Local testing uses `pnpm dev`. The deployed dev worker was retired; this sprint adds no API beta workflow or manual deployment.
+3. **Merging API Worker changes to `main` triggers production deployment**, including changes to `.github/workflows/deploy-api-worker.yml` itself. The workflow builds workspace dependencies, runs type checks and tests, then runs `build:docs` once to populate `docs/.vitepress/dist`. It deploys with `--env production` and smoke-tests the API and docs hosts. Use `pnpm dev` for local testing. The deployed dev worker was retired.
 4. Deploying by hand: `pnpm build:docs && pnpm deploy:production` (the assets directory must exist or the production deploy fails). See `docs/operations/DEPLOY_ENVIRONMENTS.md`.
 5. If any new endpoints/parameters were added, update the endpoint's `<EndpointCard>` in `docs/reference/dyes.md` (or `matching.md` / `chara.md` / `harmony.md`) **and** its row in `docs/.vitepress/theme/lib/endpoints.ts` — the docs site is the public contract, and the registry is what the live index, sidebar counts and section sheet render. Internal routes (`/v1/telemetry`) and the Universalis proxy stay off the docs site on purpose; record them in this file's route table instead.
 6. Verify `X-RateLimit-*` headers appear on a `/v1/*` response and `X-Request-Id` is unique per call.
