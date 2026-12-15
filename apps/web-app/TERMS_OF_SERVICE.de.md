@@ -2,7 +2,7 @@
 
 > Dies ist eine zur Verständlichkeit bereitgestellte Übersetzung. Maßgeblich ist die englische Fassung; weichen beide voneinander ab, gilt die englische Fassung. [Englisch](TERMS_OF_SERVICE.md)
 
-**Zuletzt aktualisiert:** 2026-11-01 · Gilt für **xivdyetools.app** und **beta.xivdyetools.app**. Wie
+**Zuletzt aktualisiert:** 2026-12-14 · Gilt für **xivdyetools.app** und **beta.xivdyetools.app**. Wie
 wir mit deinen Daten umgehen, ist ein eigenes Dokument: [`PRIVACY.md`](PRIVACY.de.md). Der
 Discord-Bot hat eigene Bedingungen:
 [`apps/discord-worker/TERMS_OF_SERVICE.md`](../discord-worker/TERMS_OF_SERVICE.de.md).
@@ -65,10 +65,11 @@ Kanal für etwas, das nichts mit Farbstoffen zu tun hat.
 
 ### Moderation
 
-Einreichungen durchlaufen automatisierte Inhaltsprüfungen, bevor sie erscheinen. Eine Einreichung,
-die sie besteht, wird sofort veröffentlicht und zur Prüfung protokolliert. Eine, die markiert wird,
-wird stattdessen für einen menschlichen Moderator zurückgehalten, ebenso eine, bei der eine Prüfung
-läuft, aber zu keinem Ergebnis kommt — etwa bei einem Dienstausfall. Im Zweifel geht nichts live.
+Ein Moderator muss jede neue Community-Vorlage und jede Änderung an ihrem Namen oder ihrer
+Beschreibung vor der Veröffentlichung freigeben. Sobald eine Änderung zur Prüfung ansteht,
+verschwindet die Vorlage aus der Galerie und bleibt dort während der gesamten Warte- und Prüfzeit
+verborgen. Automatische Prüfungen bestimmen nur die Reihenfolge der Bearbeitung. Auch bei einem
+Ausfall ist die Freigabe durch einen Moderator erforderlich.
 
 Moderatoren dürfen jede Einreichung entfernen oder bearbeiten, und wiederholte Verstöße können dich
 die Möglichkeit zum Einreichen kosten. Wir können Inhalte auch aus Gründen entfernen, die nichts

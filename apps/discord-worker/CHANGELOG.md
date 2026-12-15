@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.10.1] - 2026-12-14
+
+### Changed
+
+- Recognize the Presets API's `unscored` notification type. Tests confirm that both low-scored and unscored pending submissions reach only the moderation channel.
+- Updated the privacy notice and terms in all six languages to explain Google processing, retention and moderator approval for new presets and text changes.
+
 ## [5.10.0] - 2026-12-07
 
 ### Added

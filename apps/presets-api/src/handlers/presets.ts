@@ -12,6 +12,7 @@ import type {
   PresetFilters,
   PresetSubmission,
   PresetEditRequest,
+  PresetModerationResult,
 } from '../types.js';
 import { requireAuth, requireUserContext } from '../middleware/auth.js';
 import { isUserBanned, requireNotBanned } from '../middleware/ban-check.js';
@@ -42,7 +43,7 @@ import {
 } from '../services/preset-service.js';
 import { getOwnerSuggestions } from '../services/owner-suggestions.js';
 import { moderateContent } from '../services/moderation-service.js';
-import { presetModerationInput, presetSnapshotView, metadataModerationEnabled, type PresetSnapshot } from '../services/preset-moderation-input.js';
+import { presetSnapshotView, metadataModerationEnabled, type PresetSnapshot } from '../services/preset-moderation-input.js';
 // PRESETS-REF-001 FIX: Import from centralized validation service
 import {
   validatePresetName,
@@ -97,6 +98,15 @@ type Variables = {
 };
 
 export const presetsRouter = new Hono<{ Bindings: Env; Variables: Variables }>();
+
+// Discord routes by preset.status. A normal Google result still goes to
+// moderators, without describing the text as having triggered a flag.
+function notificationVerdict(result?: PresetModerationResult): 'clean' | 'flagged' | 'unscored' {
+  if (result?.method === 'google_unavailable' || result?.method === 'google_budget_exhausted') {
+    return 'unscored';
+  }
+  return result && !result.passed && result.reviewPriority !== 'normal' ? 'flagged' : 'clean';
+}
 
 // BUG-014/015 (2026-07-18 audit): statuses anonymous callers may list, and the
 // helper that keeps the previous_values audit snapshot out of public responses.
@@ -514,7 +524,7 @@ presetsRouter.delete('/:id', async (c) => {
  * | stored     | new text                                     | anything else |
  * |------------|----------------------------------------------|---------------|
  * | `pending`  | stays `pending`, moderators re-notified       | no status write, no notify |
- * | `approved` | stays `approved` unless it tripped moderation, then → `pending` + notify | no status write, no notify |
+ * | `approved` | moves to `pending` + notify when review is required, including Google low scores | no status write, no notify |
  * | `rejected` | → `pending` + notify — this IS the resubmission | no status write, no notify |
  * | `flagged`  | no status write, no notify — the flag is the moderator's alone | no status write, no notify |
  *
@@ -526,11 +536,11 @@ presetsRouter.delete('/:id', async (c) => {
  */
 function ownerEditOutcome(
   status: string,
-  { textChanged, flaggedByThisEdit }: { textChanged: boolean; flaggedByThisEdit: boolean }
+  { textChanged, requiresReview }: { textChanged: boolean; requiresReview: boolean }
 ): { nextStatus: 'pending' | undefined; notifiesModerators: boolean } {
   // Text a moderator has not judged in this form yet: either it differs from
   // what is stored, or the filter just tripped on what was sent.
-  const newTextToJudge = textChanged || flaggedByThisEdit;
+  const newTextToJudge = textChanged || requiresReview;
 
   switch (status) {
     // Already in the queue — nothing to write, and moderators only need to
@@ -540,11 +550,9 @@ function ownerEditOutcome(
     case 'pending':
       return { nextStatus: undefined, notifiesModerators: newTextToJudge };
 
-    // Live. It leaves public view only because the owner's own new text just
-    // tripped moderation; a clean edit of an approved preset is nobody's
-    // business and must never re-queue it.
+    // Only an explicit publication pass may leave changed text live.
     case 'approved':
-      return flaggedByThisEdit
+      return requiresReview
         ? { nextStatus: 'pending', notifiesModerators: true }
         : { nextStatus: undefined, notifiesModerators: false };
 
@@ -655,11 +663,6 @@ presetsRouter.patch('/:id', async (c) => {
   // Determine whether the effective moderated fields changed.
   // PRESETS-BUG-003: Vote counts are preserved during edits - this is intentional
   // as users voted on the dye combination, not just the name/description.
-  let previousValues: PresetSnapshot | null | undefined;
-  // Did the text *this* request supplied trip moderation? (A preset that is
-  // merely still pending has not; see `ownerEditOutcome` above.)
-  let flaggedByThisEdit = false;
-
   // Compare stored values, including the full link: a query-only URL edit
   // still changes stored content even when the projected path is identical.
   const metadataEnabled = metadataModerationEnabled(c.env);
@@ -678,25 +681,12 @@ presetsRouter.patch('/:id', async (c) => {
   // again: re-sending all stored text pulled an approved preset
   // out of public view (or resubmitted a rejected one) and pinged a moderator
   // about nothing new. Unchanged text was already judged when it was stored,
-  // so it spends neither a Perspective call nor a text-edit slot.
+  // so it spends neither a scorer call nor a text-edit slot.
   if (textChanged) {
-    // FINDING-005: the Perspective call is the scarce resource — its default
-    // quota is ~1 QPS — so the per-user cap has to sit in front of it. The
-    // flagged-edit cap below cannot do that job: it runs *after* the call, and
-    // only for edits that reach a moderator — an edit an approved preset's
-    // moderation clears, or any edit of a `flagged` one, reaches nobody, so it
-    // would spend a Perspective call and cost nothing, bounded only by the
-    // 100/min per-IP limiter (which is per IP, not per user). This cap
-    // applies to every status, and the slot is charged here, at the point of
-    // spend, rather than after a successful UPDATE — otherwise a user sitting
-    // on the flagged-edit 429 could loop text edits and never be counted.
-    //
-    // BUG-015 (2026-09-16 deep-dive): reserve-then-act closes the race a
-    // separate check + later insert left open (concurrent requests could all
-    // pass a stale pre-insert count). This reservation is deliberately never
-    // released below — not even when the flagged-edit cap refuses the same
-    // request further down — for the exact reason above: releasing it would
-    // reopen the free-retry loophole this cap exists to close.
+    // FINDING-005 / BUG-015: reserve a text-edit slot before scoring for every
+    // status. Keep this charge even when the notification cap or UPDATE later
+    // refuses the edit. In legacy mode, a cleared or non-notifying edit can
+    // still spend a Perspective call.
     const textEditReservation = await reserveDailyEvent(
       c.env.DB,
       auth.userDiscordId,
@@ -716,57 +706,25 @@ presetsRouter.patch('/:id', async (c) => {
         429
       );
     }
+  }
 
-    const moderationInput = metadataEnabled ? presetModerationInput({
-      name: body.name ?? preset.name,
-      description: body.description ?? preset.description,
-      tags: body.tags ?? preset.tags,
-      example_link: body.example_link === undefined ? preset.example_link : body.example_link,
-    }) : { name: body.name ?? preset.name, description: body.description ?? preset.description };
-    const moderationResult = await moderateContent(
-      moderationInput.name,
-      moderationInput.description,
+  const moderateEdit = () =>
+    moderateContent(
+      body.name ?? preset.name,
+      body.description ?? preset.description,
       c.env,
-      c.get('logger')
+      c.get('logger'),
+      {
+        tags: body.tags ?? preset.tags,
+        example_link: body.example_link === undefined ? preset.example_link : body.example_link,
+      }
     );
 
-    // FINDING-005: `passed: false` now covers a third outcome —
-    // `method: 'perspective_unavailable'`, meaning nobody judged this text. It
-    // is handled here exactly like flagged content: an approved preset's
-    // write-once revert snapshot is taken, an approved (or rejected) preset
-    // moves to `pending`, and a moderator is notified (subject to the
-    // flagged-edit cap below).
-    if (!moderationResult.passed) {
-      flaggedByThisEdit = true;
-      // BUG-052 (2026-07-18 audit): write-once snapshot — only capture
-      // previous_values when none exists yet, so successive flagged edits
-      // can't overwrite the oldest known-good state (the revert target).
-      //
-      // BUG-003 follow-up (2026-10-04 deep-dive): and only from an APPROVED
-      // preset, because a revert restores the snapshot AND approves it. A
-      // pending preset's text has not been approved, a rejected one's was
-      // refused, and a flagged one's is out of public view by a moderator's
-      // decision — snapshotting any of them armed a Revert that would publish
-      // that text. Nor does a later approval disarm it: only a revert clears
-      // previous_values, so a rejected preset resubmitted, approved and then
-      // edited again offered "Revert" to the rejected text. A non-approved
-      // preset neither creates nor overwrites a snapshot; one it already
-      // holds (a row written before this rule) is left as it is.
-      if (preset.status === 'approved' && !preset.previous_values) {
-        previousValues = {
-          name: preset.name,
-          description: preset.description,
-          tags: preset.tags,
-          dyes: preset.dyes,
-          ...(metadataEnabled ? { example_link: preset.example_link ?? null } : {}),
-        };
-      }
-    }
-    // PRESETS-CRITICAL-004: Do NOT clear previous_values when moderation passes.
-    // previous_values holds the oldest clean snapshot (last-known-good for
-    // moderator revert), not an append-only history — leaving previousValues
-    // undefined here preserves whatever snapshot already exists.
-  }
+  // Google only prioritizes human review, so decide admission before scoring.
+  // Legacy moderation can clear an approved edit and must run first.
+  const googleReview = textChanged && c.env.GOOGLE_MODERATION_ENABLED === 'true';
+  let moderationResult = textChanged && !googleReview ? await moderateEdit() : undefined;
+  const requiresReview = googleReview || moderationResult?.passed === false;
 
   // FINDING-004: what this edit does to the status, and whether a moderator
   // hears about it — see `ownerEditOutcome` above for the whole four-status
@@ -774,9 +732,23 @@ presetsRouter.patch('/:id', async (c) => {
   // moderator decision survives the edit untouched.
   const { nextStatus, notifiesModerators } = ownerEditOutcome(preset.status, {
     textChanged,
-    flaggedByThisEdit,
+    requiresReview,
   });
   const resultingStatus = nextStatus ?? preset.status;
+
+  // BUG-052 / BUG-003 follow-up: a revert restores the snapshot and approves
+  // it. Capture only an approved preset, and keep the oldest snapshot until a
+  // revert consumes it.
+  let previousValues: PresetSnapshot | undefined;
+  if (requiresReview && preset.status === 'approved' && !preset.previous_values) {
+    previousValues = {
+      name: preset.name,
+      description: preset.description,
+      tags: preset.tags,
+      dyes: preset.dyes,
+      ...(metadataEnabled ? { example_link: preset.example_link ?? null } : {}),
+    };
+  }
 
   // FINDING-008 + FINDING-004: every moderator notification fans out a
   // moderation embed and, when it fails, dead-letter rows — cap them per user
@@ -786,9 +758,8 @@ presetsRouter.patch('/:id', async (c) => {
   // BUG-015 (2026-09-16 deep-dive): reserve-then-act, same shape as the
   // text-edit reservation above. Unlike that one, this reservation IS tied to
   // the UPDATE below succeeding — see the catch/conflict branches, which give
-  // the slot back on failure — because (unlike text-edit's Perspective spend)
-  // nothing has happened yet at the point this reserves: a refused UPDATE
-  // means this request notified nobody, so it must not cost a slot.
+  // the slot back on failure. The notification cap accounts for successful
+  // edits separately from the external scorer's usage.
   let flaggedEditReservation: DailyEventReservation | undefined;
   if (notifiesModerators) {
     flaggedEditReservation = await reserveDailyEvent(
@@ -815,13 +786,18 @@ presetsRouter.patch('/:id', async (c) => {
   // Update the preset
   let updatedPreset;
   try {
+    // A flagged preset stays out of text review, so it has no use for a score.
+    if (googleReview && notifiesModerators) {
+      moderationResult = await moderateEdit();
+    }
     updatedPreset = await updatePreset(
       c.env.DB,
       id,
       { authorId: auth.userDiscordId, contentRevision: presetRow.content_revision },
       body,
       previousValues,
-      nextStatus
+      nextStatus,
+      moderationResult ? (moderationResult.reviewPriority ?? 'normal') : undefined
     );
   } catch (error) {
     // BUG-015: the act failed outright — give the reservation back (best
@@ -928,7 +904,7 @@ presetsRouter.patch('/:id', async (c) => {
         // FINDING-004: a clean text edit on a preset that is merely still in
         // the queue has not tripped anything — claiming 'flagged' told
         // moderators every edit had failed the filter.
-        moderation_status: flaggedByThisEdit ? 'flagged' : 'clean',
+        moderation_status: notificationVerdict(moderationResult),
         source: auth.authSource,
       },
     };
@@ -1054,12 +1030,12 @@ presetsRouter.post('/', async (c) => {
   }
 
   // Admission is retained from this point, including failed writes/collisions.
-  const moderationInput = metadataModerationEnabled(c.env) ? presetModerationInput(body) : { name: body.name, description: body.description };
   const moderationResult = await moderateContent(
-    moderationInput.name,
-    moderationInput.description,
+    body.name,
+    body.description,
     c.env,
-    c.get('logger')
+    c.get('logger'),
+    body
   );
 
   // Determine status based on moderation
@@ -1079,7 +1055,8 @@ presetsRouter.post('/', async (c) => {
       auth.userDiscordId!,
       authorName,
       status,
-      presetId
+      presetId,
+      moderationResult.reviewPriority
     );
   } catch (error) {
     // Check if this is a UNIQUE constraint violation on dye_signature
@@ -1118,7 +1095,7 @@ presetsRouter.post('/', async (c) => {
       author_name: authorName, // PRESETS-HIGH-002
       author_discord_id: auth.userDiscordId!,
       status,
-      moderation_status: moderationResult.passed ? 'clean' : 'flagged',
+      moderation_status: notificationVerdict(moderationResult),
       source: auth.authSource,
     },
   } : null;

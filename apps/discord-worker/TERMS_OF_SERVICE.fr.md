@@ -2,7 +2,7 @@
 
 > Ceci est une traduction fournie à titre pratique. La version anglaise fait foi ; en cas de divergence, c'est elle qui prévaut. [Anglais](TERMS_OF_SERVICE.md)
 
-**Dernière mise à jour** : 2026-10-12
+**Dernière mise à jour** : 2026-12-14
 
 > L'application web sur xivdyetools.app a ses propres conditions : [`apps/web-app/TERMS_OF_SERVICE.md`](../web-app/TERMS_OF_SERVICE.fr.md). Le traitement des données est couvert par la [Politique de confidentialité](PRIVACY_POLICY.fr.md).
 
@@ -54,7 +54,11 @@ Le Bot met en œuvre une limitation de débit pour garantir un usage équitable 
 
 Les préréglages soumis par les utilisateurs sont soumis à modération :
 
-- Les soumissions passent un contrôle de contenu automatisé. Celles qui le franchissent sont publiées immédiatement et journalisées pour audit ; tout ce qui est signalé, ou que le contrôle ne peut résoudre, est mis en attente pour un examen par un modérateur
+- Un modérateur doit approuver chaque nouveau préréglage communautaire et toute modification de son
+  nom ou de sa description avant publication. Dès qu’une modification est soumise à examen, le
+  préréglage disparaît de la galerie et reste masqué en attendant la décision. Les contrôles
+  automatiques déterminent uniquement l’ordre d’examen. Même en cas de panne, l’accord d’un
+  modérateur reste nécessaire.
 - Le contenu offensant, inapproprié, ou qui viole des droits de propriété intellectuelle sera rejeté
 - Les modérateurs se réservent le droit de supprimer ou de modifier tout contenu soumis
 - Des violations répétées peuvent entraîner la perte des privilèges de soumission

@@ -2,7 +2,7 @@
 
 > Also available in: [日本語](TERMS_OF_SERVICE.ja.md) · [Deutsch](TERMS_OF_SERVICE.de.md) · [Français](TERMS_OF_SERVICE.fr.md) · [한국어](TERMS_OF_SERVICE.ko.md) · [中文](TERMS_OF_SERVICE.zh.md). This English version is the authoritative text.
 
-**Last updated:** 2026-11-01 · Covers **xivdyetools.app** and **beta.xivdyetools.app**. How we handle
+**Last updated:** 2026-12-14 · Covers **xivdyetools.app** and **beta.xivdyetools.app**. How we handle
 your data is a separate document: [`PRIVACY.md`](PRIVACY.md). The Discord bot has its own terms:
 [`apps/discord-worker/TERMS_OF_SERVICE.md`](../discord-worker/TERMS_OF_SERVICE.md).
 
@@ -59,10 +59,10 @@ anything unrelated to dyes.
 
 ### Moderation
 
-Submissions go through automated content checks before they appear. A submission that clears them
-is published straight away and logged for audit. One that gets flagged is held for a human
-moderator instead, and so is one where a check runs but cannot reach a verdict — a service outage,
-say. When in doubt, nothing goes live.
+A moderator must approve each new community preset and any change to its name or description before
+publication. An edit that needs review takes the preset out of the gallery while it is pending.
+Automated checks only set the order of review. If a check is unavailable, the preset still waits
+for a moderator.
 
 Moderators may remove or edit any submission, and repeated violations may cost you the ability to
 submit. We can also remove content for reasons that have nothing to do with you — a legal request,

@@ -51,7 +51,7 @@ Request → Auth Middleware → Handler → D1 Database
       Moderation Pipeline (for submissions)
               │
               ├── Local Profanity Filter
-              ├── Perspective API (optional)
+              ├── Google Natural Language or legacy Perspective
               └── Manual Review Queue
 ```
 
@@ -185,17 +185,17 @@ CREATE TABLE submission_events (
    - Word lists in 6 languages
    - A hit short-circuits the pipeline and files the preset as `pending` — it never refuses the write
 
-2. **Perspective API** (optional, ML-based)
-   - `TOXICITY`, `SEVERE_TOXICITY`, `IDENTITY_ATTACK`, `INSULT`, `PROFANITY`; flags at ≥ 0.7
-   - Requires `PERSPECTIVE_API_KEY`; **fail-closed** — with a key set, an error or timeout also
-     queues the preset for a moderator (FINDING-005). With no key, locally clean text is reported
-     as `unscored` and queued the same way (FINDING-019)
+2. **Selected scorer**
+   - Both release configurations select Google Natural Language. A combined score of at least 0.10
+     raises review priority. Every Google result requires human approval.
+   - Legacy mode uses Perspective at 0.7. Both modes require manual
+     review when the selected key is absent or the scorer fails.
 
 3. **Manual Review** (for anything not cleared above)
    - Moderators approve/reject
    - Audit trail in `moderation_log`
 
-### Flow
+### Legacy flow with the Google flag off
 
 ```
 Submission → Local Filter ─[hit]────────────────────────┐
@@ -211,7 +211,8 @@ Submission → Local Filter ─[hit]──────────────�
 ```
 
 "No verdict" covers a timeout or error with a key set (`perspective_unavailable`) and a missing
-`PERSPECTIVE_API_KEY` (`unscored`); only a scored, clean result is auto-approved.
+`PERSPECTIVE_API_KEY` (`unscored`). Only a scored, clean Perspective result is auto-approved.
+See the [moderation pipeline](moderation.md) for Google review ordering and budget handling.
 
 Nothing on this path rejects a submission outright: the preset is always created, and the only
 question the pipeline answers is `approved` vs `pending`.

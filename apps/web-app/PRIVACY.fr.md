@@ -2,7 +2,7 @@
 
 > Ceci est une traduction fournie à titre pratique. La version anglaise fait foi ; en cas de divergence, c'est elle qui prévaut. [Anglais](PRIVACY.md)
 
-**Dernière mise à jour :** 2026-11-22 · Couvre **xivdyetools.app** et **beta.xivdyetools.app**. Le bot
+**Dernière mise à jour :** 2026-12-14 · Couvre **xivdyetools.app** et **beta.xivdyetools.app**. Le bot
 Discord a sa propre politique : [`apps/discord-worker/PRIVACY_POLICY.md`](../discord-worker/PRIVACY_POLICY.fr.md).
 
 XIV Dye Tools fonctionne dans votre navigateur. Les outils de couleur — l'Extracteur de palette,
@@ -135,15 +135,37 @@ n'autorise rien d'autre) ainsi qu'avec les tiers nommés ci-dessous :
    connexion (là encore, pas tant qu'un bannissement est actif). Les préréglages et les
    votes que vous soumettez sont stockés sous ce compte. Soumettre un préréglage compte
    comme votre vote pour lui ; si un préréglage publié a déjà les mêmes teintures, votre
-   soumission devient un vote pour ce préréglage à la place. Un préréglage contient ce que
-   vous saisissez dans le formulaire — et, si notre vérification automatique retient pour examen le
-   nouveau nom, la description, les étiquettes ou le lien d'exemple d'une modification apportée à un préréglage déjà publié, la version antérieure à la première
-   modification de ce type, conservée jusqu'à ce qu'un modérateur la restaure ou que le
-   préréglage soit supprimé — plus l'image d'aperçu facultative décrite sous Images ci-dessus. Pour
+   soumission devient un vote pour ce préréglage à la place. Un préréglage contient les données du formulaire et l’image d’aperçu facultative décrite dans la
+   section Images ci-dessus. Si une modification d’un préréglage publié nécessite un examen, nous
+   conservons la version précédant la première modification de ce type jusqu’à sa restauration par
+   un modérateur ou à la suppression du préréglage. Pour
    supprimer une image d'aperçu, utilisez le formulaire de modification du préréglage ou supprimez celui-ci
    depuis **Mes soumissions**. Au prochain chargement du préréglage, la galerie n’affichera plus l’image. Son ancienne URL
    peut encore fonctionner le temps que la suppression soit terminée (voir *Supprimer vos données*).
-   Lorsque vous soumettez ou modifiez un préréglage, son nom, sa description, ses étiquettes et le texte du chemin du lien d'exemple peuvent être envoyés à la [Perspective API](https://perspectiveapi.com/) de Google pour un score de modération (facultatif — modération de contenu uniquement). La requête indique à Google de ne pas stocker ces textes (`doNotStore`). Les paramètres de requête, fragments, identifiants de connexion et noms d'hôte de l'URL sont exclus du texte du lien. Nous ne joignons aucun identifiant de compte au texte et n'accédons jamais au lien d'exemple fourni. Ce
+
+   L’API des préréglages vérifie d’abord le texte localement. Si une règle se déclenche, le préréglage
+   passe directement en examen prioritaire. Sinon, si le service est disponible et que notre quota
+   le permet, notre serveur envoie à
+   [Google Cloud Natural Language](https://cloud.google.com/natural-language/docs/data_usage) le
+   nom et la description actuels, séparés par un espace, à des fins de modération. Nous ne joignons
+   ni identifiant de compte, ni nom d’auteur, ni étiquettes, ni lien d’exemple, ni image d’aperçu.
+   Nous n’ouvrons jamais ce lien. Évitez de saisir des données personnelles dans ces deux champs.
+   Google peut également traiter le nom et la description du préréglage en dehors de votre pays.
+
+   Un modérateur doit approuver chaque nouveau préréglage communautaire et toute modification de son
+   nom ou de sa description avant publication. Dès qu’une modification est soumise à examen, le
+   préréglage disparaît de la galerie et reste masqué en attendant la décision. Les contrôles
+   automatiques déterminent uniquement l’ordre d’examen. Même en cas de panne, l’accord d’un
+   modérateur reste nécessaire.
+
+   Google indique traiter le texte en mémoire sans le conserver et enregistrer temporairement des
+   métadonnées telles que l’heure et la taille de la requête. Nous conservons la priorité dans
+   Cloudflare D1 jusqu’à la décision du modérateur. Nous supprimons les scores et la réponse de
+   Google. Un compteur distinct enregistre uniquement les horaires et le nombre d’unités. Après un
+   peu plus de 32 jours, les entrées ne comptent plus dans le quota. Nous les supprimons par lots
+   lors des tentatives de vérification suivantes.
+
+   Ce
    que nous conservons d'autre sur vos préréglages, et pour combien de temps, figure sous
    *Préréglages communautaires : ce que nous conservons* ci-dessous ; la façon de le
    supprimer figure sous *Supprimer vos données*. Les images d'aperçu des préréglages sont
@@ -152,7 +174,7 @@ n'autorise rien d'autre) ainsi qu'avec les tiers nommés ci-dessous :
    vous avez choisies. Ouvrir un tel lien charge cette URL comme n'importe quelle page ; les
    aperçus de lien sur Discord et ailleurs sont générés par notre propre `og-worker`, qui ne voit
    que l'URL.
-5. **Analyses d'utilisation** (avec consentement — voir la section suivante) : `data.xivdyetools.app`.
+5. **Analyses d'utilisation** (avec consentement — voir ci-dessous) : `data.xivdyetools.app`.
 
 Les polices sont auto-hébergées. Il n'y a aucun script d'analyse tiers, aucun traqueur
 publicitaire ou social, et aucun cookie.
@@ -190,7 +212,7 @@ connexion (`auth.xivdyetools.app`), le reste par notre service de préréglages
 - **Votre enregistrement de compte, vos préréglages et vos votes** (élément 3 ci-dessus)
   sont conservés jusqu'à ce que vous les supprimiez ou nous demandiez de les supprimer (voir
   *Supprimer vos données*).
-- **Limites quotidiennes.** Les limites quotidiennes comptent les tentatives de soumission qui atteignent la modération, les changements du nom ou de la description d'un préréglage, et les tentatives de traitement des images d'aperçu. Les changements d'étiquettes ou de lien d'exemple ne comptent comme modifications que lorsque les vérifications étendues sont activées ; les étiquettes et le texte du chemin du lien ne peuvent être envoyés pour modération que dans ce cas. Les champs textuels inchangés ne consomment pas de place de modification. Les échecs de décodage d'image et les délais dépassés restent comptés. Pour les tentatives de traitement d'image d'aperçu uniquement, les rejets de validation précoce et les erreurs de stockage d'image ou de base de données ne sont pas décomptés du quota. Si le résultat d'une écriture en base de données ne peut pas être confirmé, la tentative reste comptée. Une tentative de soumission reste comptée dès le début de la modération, même si aucun préréglage n'est créé. Le compteur consigne l'identifiant de votre compte, le type d'action, le préréglage et l'heure, et il est supprimé après **30 jours** ; supprimer le préréglage ne supprime pas ce compteur plus tôt.
+- **Limites quotidiennes.** Les limites quotidiennes comptent les tentatives de soumission qui atteignent la modération, les changements du nom ou de la description d'un préréglage, et les tentatives de traitement des images d'aperçu. Les changements d’étiquettes ou de lien d’exemple ne comptent comme modifications que si les contrôles étendus sont activés. Ces contrôles analysent localement les étiquettes et les chemins des liens. Les champs textuels inchangés ne consomment pas de place de modification. Les échecs de décodage d'image et les délais dépassés restent comptés. Pour les tentatives de traitement d'image d'aperçu uniquement, les rejets de validation précoce et les erreurs de stockage d'image ou de base de données ne sont pas décomptés du quota. Si le résultat d'une écriture en base de données ne peut pas être confirmé, la tentative reste comptée. Une tentative de soumission reste comptée dès le début de la modération, même si aucun préréglage n'est créé. Le compteur consigne l'identifiant de votre compte, le type d'action, le préréglage et l'heure, et il est supprimé après **30 jours** ; supprimer le préréglage ne supprime pas ce compteur plus tôt.
 - **Messages sur notre serveur Discord.** Nos modérateurs travaillent dans deux salons privés de
   notre serveur Discord. Le salon de modération reçoit chaque préréglage, modification ou
   image d'aperçu qui nécessite une vérification : le message montre le préréglage (par
@@ -199,10 +221,9 @@ connexion (`auth.xivdyetools.app`), le reste par notre service de préréglages
   modérateur tranche. Si un modérateur vous bannit, le salon de modération reçoit aussi un message
   avec votre nom d'auteur, le motif et le nombre de vos préréglages qui ont été masqués.
   Les modérateurs peuvent aussi publier dans le salon de modération la liste des
-  préréglages en attente de vérification, avec le nom de leurs auteurs. Le salon de journal des
-  soumissions reçoit chaque préréglage publié sans vérification, avec le nom de son auteur,
-  et une note nommant le préréglage lorsqu'un modérateur en approuve ou en rejette un, ou
-  en annule une modification, avec le motif d'un rejet ou d'une annulation. Les messages publiés
+  préréglages en attente de vérification, avec le nom de leurs auteurs. Le journal des soumissions indique le nom du préréglage et la décision du modérateur, avec le motif
+  en cas de rejet ou d’annulation d’une modification. Des messages plus anciens peuvent mentionner
+  les préréglages publiés automatiquement et leurs auteurs. Les messages publiés
   après le 2026-10-05 ne montrent pas votre identifiant utilisateur Discord ; ceux publiés à cette
   date ou avant peuvent le montrer. Les messages restent dans ces salons, soumis à la
   [politique de confidentialité de Discord](https://discord.com/privacy), jusqu'à ce qu'un

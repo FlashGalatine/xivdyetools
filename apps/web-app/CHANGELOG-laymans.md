@@ -2,6 +2,13 @@
 
 ---
 
+## Web-App Version 5.19.1 — December 14, 2026
+
+### Community presets
+
+- **A moderator reviews every new preset.** If you change the name or description of a published preset, it leaves the gallery while it waits for review.
+- **Keep personal details out of names and descriptions.** We may send these two fields together to Google Cloud Natural Language to help moderators decide what to review first. We never include your account ID, tags, example link or preview image in that request.
+
 ## Web-App Version 5.18.6 — December 7, 2026
 
 ### Swatch Matcher

@@ -104,12 +104,97 @@ database failures refund, while unconfirmed database outcomes retain the slot an
 The other daily reservation kinds retain their existing fail-open backend policy.
 
 `PRESET_METADATA_MODERATION_ENABLED` remains explicitly `false` in both environments. Only exact
-`true` extends scoring, changed-field quota accounting and new snapshots to tags/example links.
+`true` extends local filtering, changed-field quota accounting and new snapshots to tags/example links.
 Derived link text is the decoded path only; hostnames, credentials, queries and fragments are
 excluded and supplied links are never fetched. Keep the flag off until Discord and moderation
 consumer production deployments are verified; use a later activation-only PR. Recorded link
 targets remain validated/restored after disabling the flag. Missing legacy targets preserve the
 current link while disabled and clear it when enabled, with truthful privileged review views.
+
+## Google moderation budget
+
+The development and production release configurations both select Google with
+`GOOGLE_MODERATION_ENABLED="true"`. The currently deployed settings are separate.
+Coordinate the production release with the [activation checklist](#activation-checklist).
+Without a Google key, this mode queues submissions for a moderator without contacting
+either service. Both Worker environments point at the same remote database. Use local D1
+and synthetic presets for development tests.
+
+**Human review is required at every score.** Apply the daily review limit before
+scoring a notifying edit. Edits that remain flagged skip scoring because they
+stay outside the text queue. The local filter runs first. A local match
+gets high priority and makes no external request. Otherwise the API sends the effective
+name, one space and the effective description together. Tags and link paths can still be
+checked locally under the separate metadata flag. Google receives neither field.
+If any Toxic, Derogatory, Insult or Profanity confidence reaches **0.10**, the pending
+preset receives high priority. A lower score means normal priority. The threshold comes
+from the [six-language comparison](../../docs/research/2026-12-14-perspective-replacement/GOOGLE_REVIEW.md).
+
+The pending queue lists high-priority text first, then the remaining text and image
+reviews. Each group is oldest first, with preset ID breaking ties. Only an internal bit
+is stored. A changed text verdict replaces that bit in the same write. A moderator's
+decision or revert clears it. An approved preset with a held edit leaves the gallery
+and keeps its revert snapshot. The existing moderator-only channel receives a pending
+notification even when the score was below 0.10.
+
+The API reserves one unit per started 100 Unicode code points in the final document,
+including spaces, before sending a single [moderation-only request](https://docs.cloud.google.com/natural-language/docs/reference/rest/v1/documents/annotateText).
+It uses the [Google pricing rules](https://cloud.google.com/products/natural-language/pricing).
+The [D1 transaction](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)
+counts concurrent callers together. Timeouts, errors and failed preset writes keep
+their reservations. There are no retries or redirects.
+
+| Reserved units | Behavior |
+| --- | --- |
+| Below 40,000 | Admit a request if its full cost fits. |
+| 40,000–44,999 | Report a warning. Continue to admit requests that fit. |
+| 45,000 | Hold affected submissions and edits for manual review until capacity returns. |
+
+Moderators can inspect `google_moderation` on `GET /api/v1/moderation/stats` when enabled.
+The warning appears there and in the request logger on crossing 40,000. There is no
+automatic email or Discord budget alert. A missing ledger, uncertain write, missing key,
+unsupported language or unusable verdict leaves the text in the normal review queue.
+These cases never fall back to Perspective.
+
+The shared D1 table holds second-level timestamps and counters only. Capacity returns
+gradually after 32 days plus the five-second dispatch deadline and boundary second.
+Each reservation attempt prunes up to 64 expired rows. Preserve the ledger across
+deployments and key changes. After a database restore, pause Google scoring until
+usage is reconciled or the full window has passed.
+
+### Activation checklist
+
+1. **Before deploying either Worker environment**, apply [migration 0018](migrations/0018_google_moderation_usage.sql)
+   and then [migration 0019](migrations/0019_preset_review_priority.sql) once to the shared
+   presets database. The queue uses `review_priority` even with Google disabled. Verify
+   existing rows default to zero. New installations use [schema.sql](schema.sql) alone.
+2. Verify the [billing account's remaining allowance](https://cloud.google.com/skus?currency=USD&filter=4A52-08FD-AF8B).
+   The guard covers only requests through this database. Standalone pilots, other projects,
+   separate databases and unauthorized key use are outside its control.
+3. Verify the moderator queue, review capacity and failed notification recovery with
+   synthetic inputs. Complete privacy review and coordinate all six languages of the
+   notices before sending real submissions to Google.
+4. Use a separate [API-restricted key](https://docs.cloud.google.com/docs/authentication/api-keys-best-practices)
+   limited to Cloud Natural Language as the `GOOGLE_MODERATION_API_KEY` Worker secret.
+   Enable the flag only for the intended environment. Verify the moderator statistics
+   and queue behavior. To pause Google calls while retaining full manual review,
+   leave the flag on and remove the Google key. Turning the flag off with a Perspective
+   key still configured restores the legacy automatic approval path.
+
+**Release checks.** Staging a secret with [Wrangler versions secret put](https://developers.cloudflare.com/workers/configuration/secrets/)
+creates an undeployed version based on the last upload. That version can still contain
+the old code. Do not deploy it as the replacement. Verify the approved release version
+contains the Google implementation, the enabled flag and the secret binding by name.
+Retire the Perspective secret in the same release window as the notices. Check both
+the deployed version and traffic allocation before closing the release.
+
+Use a synthetic name and description that do not trigger the local filter. Verify
+`pending`, a matching unit increase in `GET /api/v1/moderation/stats`, a private
+moderator notification and no automatic publication. Inspect the full
+`GET /api/v1/moderation/pending` queue when Discord's first ten results are insufficient.
+Check failed notifications separately. Resolving a failure marks it handled without
+resending the original post. Never test through a remote development instance as if
+its database and notifications were isolated.
 
 ## Development
 

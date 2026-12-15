@@ -2,7 +2,7 @@
 
 > Ceci est une traduction fournie à titre pratique. La version anglaise fait foi ; en cas de divergence, c'est elle qui prévaut. [Anglais](TERMS_OF_SERVICE.md)
 
-**Dernière mise à jour :** 2026-11-01 · Couvre **xivdyetools.app** et **beta.xivdyetools.app**. La
+**Dernière mise à jour :** 2026-12-14 · Couvre **xivdyetools.app** et **beta.xivdyetools.app**. La
 façon dont nous traitons vos données fait l'objet d'un document séparé : [`PRIVACY.md`](PRIVACY.fr.md).
 Le bot Discord a ses propres conditions :
 [`apps/discord-worker/TERMS_OF_SERVICE.md`](../discord-worker/TERMS_OF_SERVICE.fr.md).
@@ -67,11 +67,11 @@ préréglage comme un canal pour quoi que ce soit sans rapport avec les teinture
 
 ### Modération
 
-Les soumissions passent par des contrôles de contenu automatisés avant d'apparaître. Une soumission
-qui les franchit est publiée immédiatement et journalisée pour audit. Une soumission signalée est à
-la place mise en attente pour un modérateur humain, tout comme celle pour laquelle un contrôle
-s'exécute mais ne peut aboutir à un verdict — une panne de service, par exemple. En cas de doute,
-rien n'est mis en ligne.
+Un modérateur doit approuver chaque nouveau préréglage communautaire et toute modification de son
+nom ou de sa description avant publication. Dès qu’une modification est soumise à examen, le
+préréglage disparaît de la galerie et reste masqué en attendant la décision. Les contrôles
+automatiques déterminent uniquement l’ordre d’examen. Même en cas de panne, l’accord d’un
+modérateur reste nécessaire.
 
 Les modérateurs peuvent supprimer ou modifier toute soumission, et des violations répétées peuvent
 vous coûter la possibilité de soumettre. Nous pouvons aussi supprimer du contenu pour des raisons

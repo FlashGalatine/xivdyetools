@@ -57,7 +57,7 @@ export type { ModerationResult, ModerationLogEntry, RateLimitResult } from '@xiv
 
 /**
  * How a moderation verdict was reached — the shared `ModerationResult.method`
- * plus this worker's fourth outcome.
+ * plus the worker's provider-specific verdicts and manual-review outcomes.
  *
  * FINDING-005 (2026-08-29 security audit): a Perspective call that produced no
  * usable verdict (non-OK status including 429, the 5 s timeout, a thrown fetch,
@@ -81,11 +81,16 @@ export type { ModerationResult, ModerationLogEntry, RateLimitResult } from '@xiv
 export type PresetModerationMethod =
   | SharedModerationResult['method']
   | 'perspective_unavailable'
+  | 'google'
+  | 'google_unavailable'
+  | 'google_budget_exhausted'
   | 'unscored';
 
 /** A `ModerationResult` that can also report "the service could not answer". */
 export interface PresetModerationResult extends Omit<SharedModerationResult, 'method'> {
   method: PresetModerationMethod;
+  /** Internal queue order only. Even a normal Google verdict requires a human. */
+  reviewPriority?: 'high' | 'normal';
 }
 
 // ============================================
@@ -151,6 +156,9 @@ export interface Env {
   BOT_SIGNING_SECRET?: string; // HMAC signing key for bot request verification
   MODERATOR_IDS: string;
   PERSPECTIVE_API_KEY?: string;
+  /** The opt-in Google path never approves a preset, even with a valid low score. */
+  GOOGLE_MODERATION_ENABLED?: string;
+  GOOGLE_MODERATION_API_KEY?: string;
   /** Temporary default-off release control; only exact "true" enables metadata moderation. */
   PRESET_METADATA_MODERATION_ENABLED?: string;
 

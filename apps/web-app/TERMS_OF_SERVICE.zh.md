@@ -2,7 +2,7 @@
 
 > 本文档是为方便用户提供的翻译版本。英文版为具有法律效力的正式文本；如两者存在差异，以英文版为准。[English](TERMS_OF_SERVICE.md)
 
-**最后更新：** 2026-11-01 · 涵盖 **xivdyetools.app** 和 **beta.xivdyetools.app**。我们如何处理您的数据是另一份文档：[`PRIVACY.md`](PRIVACY.zh.md)。Discord 机器人有自己的条款：[`apps/discord-worker/TERMS_OF_SERVICE.md`](../discord-worker/TERMS_OF_SERVICE.zh.md)。
+**最后更新：** 2026-12-14 · 涵盖 **xivdyetools.app** 和 **beta.xivdyetools.app**。我们如何处理您的数据是另一份文档：[`PRIVACY.md`](PRIVACY.zh.md)。Discord 机器人有自己的条款：[`apps/discord-worker/TERMS_OF_SERVICE.md`](../discord-worker/TERMS_OF_SERVICE.zh.md)。
 
 XIV Dye Tools 是一款为《最终幻想 XIV》制作的免费同人染剂工具集。它与 Square Enix 没有从属关系，也未获得其认可或赞助。使用本网站即表示您同意以下内容。如果您不同意，请不要使用它——离开这里对您没有任何代价。
 
@@ -36,7 +36,7 @@ XIV Dye Tools 是一款为《最终幻想 XIV》制作的免费同人染剂工�
 
 ### 审核
 
-提交内容在出现之前会经过自动内容检查。通过检查的提交会立即发布，并被记录用于审计。被标记的提交，以及检查运行了但无法得出结论的提交——例如服务中断——会转交人工审核员处理。有疑问时，一律不予发布。
+新的社区预设以及对名称或描述的更改都须经审核员批准后才能发布。修改内容待审期间，预设会暂时从图库中隐藏。自动检查只用于确定审核顺序。即使检查服务不可用，预设仍须等待人工审核。
 
 审核员可以移除或编辑任何提交内容，重复违规可能会让您失去提交的资格。我们也可能因为与您无关的原因移除内容——例如法律要求，或本网站所承载内容范围的调整。
 

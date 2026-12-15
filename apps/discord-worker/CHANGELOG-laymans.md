@@ -35,6 +35,12 @@ Rules:
   path filter.
 -->
 
+## [5.10.1] - 2026-12-14
+
+### Community presets
+- A moderator now reviews every new community preset. If you edit the name or description of a published preset, it leaves the gallery until a moderator approves it or restores the earlier version.
+- We may send the name and description together to Google Cloud Natural Language to help order the review queue. Leave personal details out of both fields.
+
 ## [5.9.13] - 2026-11-22
 ### Editing your presets
 - Use `/preset edit` to update a pending preset or resubmit a rejected one. Only you can see the bot's reply.

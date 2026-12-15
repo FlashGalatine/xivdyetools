@@ -1,6 +1,6 @@
 /**
  * Moderation Service
- * Multi-language profanity filtering with local lists + Perspective API
+ * Multi-language profanity filtering with local lists and one external scorer
  *
  * ARCHITECTURE: Uses lazy initialization with dependency injection for testability.
  * Production code uses the default profanity lists, while tests can inject custom patterns.
@@ -8,6 +8,8 @@
 
 import type { Env, ModerationResult, PresetModerationResult } from '../types.js';
 import { profanityLists } from '../data/profanity/index.js';
+import { checkWithGoogle } from './google-moderation.js';
+import { metadataModerationEnabled, presetModerationInput } from './preset-moderation-input.js';
 
 /**
  * FINDING-011 (2026-08-29 security audit): minimal logger interface for this
@@ -18,6 +20,7 @@ import { profanityLists } from '../data/profanity/index.js';
  */
 export interface ModerationServiceLogger {
   error(message: string, ...args: unknown[]): void;
+  warn?(message: string): void;
 }
 
 // ============================================
@@ -209,8 +212,8 @@ interface PerspectiveResponse {
  * to the moderator queue. Correct for an outage, wrong for a permanent
  * shutdown — from 2027-01-01 it would queue everything, silently.
  *
- * The graceful path already exists: with no key configured this whole tier is
- * skipped and the local word list decides. So delete the `PERSPECTIVE_API_KEY`
+ * With no replacement selected, removing the key sends locally clean text
+ * to manual review. Delete the `PERSPECTIVE_API_KEY`
  * production secret on or before 2026-12-31.
  */
 const PERSPECTIVE_ENDPOINT = 'https://commentanalyzer.googleapis.com/v1alpha1/comments:analyze';
@@ -337,9 +340,10 @@ async function checkWithPerspective(
 // ============================================
 
 /**
- * Moderate content using local filter and optional Perspective API.
+ * Apply the local filter, then the selected scorer. Only legacy Perspective can
+ * return a publication pass. The Google path prioritizes a human decision.
  *
- * FINDING-005: with a key configured this now has three outcomes, not two —
+ * FINDING-005: Perspective has three outcomes with a key configured —
  * passed, flagged, and `method: 'perspective_unavailable'` (also `passed:
  * false`), which means "nobody has judged this yet". Callers must treat the
  * third exactly as they treat the second. Without a key nothing has judged the
@@ -350,17 +354,30 @@ export async function moderateContent(
   name: string,
   description: string,
   env: Env,
-  logger?: ModerationServiceLogger
+  logger?: ModerationServiceLogger,
+  metadata?: { tags: string[]; example_link?: string | null }
 ): Promise<PresetModerationResult> {
-  // 1. Local word filter (fast, always runs)
-  const localResult = checkLocalFilter(name, description);
+  // Preserve the existing opt-in metadata check locally and for Perspective.
+  // Google receives exactly the name and description validated in the study.
+  const localDescription = metadata && metadataModerationEnabled(env)
+    ? presetModerationInput({ name, description, tags: metadata.tags, example_link: metadata.example_link }).description
+    : description;
+  const localResult = checkLocalFilter(name, localDescription);
   if (localResult && !localResult.passed) {
-    return localResult;
+    return env.GOOGLE_MODERATION_ENABLED === 'true'
+      ? { ...localResult, reviewPriority: 'high' }
+      : localResult;
+  }
+
+  // The Google path owns its failure handling. Falling back here would send
+  // held text to a second provider and could approve it despite the limit.
+  if (env.GOOGLE_MODERATION_ENABLED === 'true') {
+    return checkWithGoogle(`${name} ${description}`, env, logger);
   }
 
   // 2. Perspective API (optional, catches evasion/context)
   const perspectiveResult = await checkWithPerspective(
-    `${name} ${description}`,
+    `${name} ${localDescription}`,
     env,
     logger
   );

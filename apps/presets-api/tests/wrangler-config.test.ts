@@ -36,6 +36,12 @@ const oauthToml = readFileSync(join(__dirname, '..', '..', 'oauth', 'wrangler.to
 );
 
 describe('wrangler.toml', () => {
+  it('selects Google review in both environments and keeps credentials out of config', () => {
+    expect(topLevel).toMatch(/^GOOGLE_MODERATION_ENABLED = "true"$/m);
+    expect(production).toMatch(/^vars\s*=\s*\{[^\n]*GOOGLE_MODERATION_ENABLED\s*=\s*"true"/m);
+    expect(toml).not.toMatch(/GOOGLE_MODERATION_(?:API_KEY|REVIEW_THRESHOLD)\s*=/);
+  });
+
   it.each([
     ['top level', topLevel, ''],
     ['production', production, 'env\\.production\\.'],

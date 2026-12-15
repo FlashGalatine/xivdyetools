@@ -2,7 +2,7 @@
 
 > Also available in: [日本語](PRIVACY_POLICY.ja.md) · [Deutsch](PRIVACY_POLICY.de.md) · [Français](PRIVACY_POLICY.fr.md) · [한국어](PRIVACY_POLICY.ko.md) · [中文](PRIVACY_POLICY.zh.md). This English version is the authoritative text.
 
-**Last Updated**: November 1, 2026
+**Last Updated**: December 14, 2026
 
 ## 1. Introduction
 
@@ -28,7 +28,7 @@ We are committed to protecting your privacy and being transparent about our data
 | Preferences | Language, blending mode, matching algorithm, result count, clan, gender, default world / data center, whether to show Market Board prices by default, color-display toggles, theme, and which dye categories to exclude from search results (metallic, pastel, dark, cosmic, Ishgardian, expensive, vendor-sold, crafted), plus the time you last changed them | Until you reset them or request deletion |
 | Preset favorites | Up to 50 community presets you mark with `/preset favorite add` — the preset's id and the name it had when you saved it | Until you remove them or request deletion |
 | First-run notice flag | A per-user marker that the Bot has made its one-time check for the 5.0 welcome notice. It is set the first time you run a command, whether or not the notice is sent (it is not sent if you already have stored preferences); carries no content | Expires automatically after 180 days |
-| Preset Submissions | Name, description, dyes, tags, category, example link — and, if our automatic check holds an edit of a published (approved) preset's name, description, tags or example link for review, the version from before the first such edit, kept until a moderator restores it or the preset is deleted | Until you delete it (in the web app's My Submissions, signed in with the same Discord account) or request deletion |
+| Preset Submissions | Name, description, dyes, tags, category and example link. For a published preset, we keep the version before the first edit held for review until a moderator restores it or the preset is deleted. | Until you delete it (in the web app's My Submissions, signed in with the same Discord account) or request deletion |
 | Votes | Your votes on community presets. Submitting a preset counts as your vote for it; if a published preset already has the same dyes, your submission becomes a vote for that preset instead | Until you remove vote or request deletion |
 
 ### Rate Limiting Data
@@ -121,11 +121,11 @@ To name the gear, `/glamour` sends the equipment model numbers from the file and
 | Service | Data Stored | Location |
 |---------|-------------|----------|
 | Cloudflare KV | Preferences, preset favorites, the first-run notice flag, usage counters and daily-activity keys (30-day TTL), and the rate-limit counters only on a deployment without the native rate-limiting bindings (120-second TTL) | Global edge network |
-| Cloudflare D1 | Community presets, Votes, Moderation records (see *Moderation Records*), moderation-notification failure records, daily submission / edit counters (see *Data Retention*) | Cloudflare's database infrastructure |
+| Cloudflare D1 | Review priority and moderation usage counters, Community presets, Votes, Moderation records (see *Moderation Records*), moderation-notification failure records, daily submission / edit counters (see *Data Retention*) | Cloudflare's database infrastructure |
 | Cloudflare Workers Analytics Engine | Command usage telemetry (see *Usage Analytics*) | Cloudflare's analytics infrastructure |
-| Discord | Posts in two private channels of our Discord server. The moderation channel gets each preset, edit or preview image that needs review: the post shows the preset (such as its name, description, category and dyes) and the author name, or, for a preview image, the preset's name and the image, and it is updated when a moderator decides. If a moderator bans you, the moderation channel also gets a post with your author name, the reason and how many of your presets were hidden. Moderators can also post the list of presets waiting for review, with their author names, in the moderation channel. The submission-log channel gets each preset published without review, with its author name, and a note naming the preset when a moderator approves, rejects or reverts one, with the reason for a rejection or a revert. Posts made after 2026-10-05 do not show your Discord User ID; posts made on or before that date may | Discord's infrastructure |
+| Discord | Posts in two private channels of our Discord server. The moderation channel gets each preset, edit or preview image that needs review: the post shows the preset (such as its name, description, category and dyes) and the author name, or, for a preview image, the preset's name and the image, and it is updated when a moderator decides. If a moderator bans you, the moderation channel also gets a post with your author name, the reason and how many of your presets were hidden. Moderators can also post the list of presets waiting for review, with their author names, in the moderation channel. The submission log records moderator decisions by preset name, including reasons for rejection or reversion. Older posts may show automatically published presets and their authors. Posts made after 2026-10-05 do not show your Discord User ID; posts made on or before that date may | Discord's infrastructure |
 
-Everything except those Discord posts and the ephemeral moderator responses is stored on Cloudflare's infrastructure. See [Cloudflare's Privacy Policy](https://www.cloudflare.com/privacypolicy/) for more information. The Discord posts stay in those channels, under [Discord's Privacy Policy](https://discord.com/privacy), until a moderator deletes them or until you request deletion (see *Your Rights*).
+We store our records on Cloudflare, except for those Discord posts and private moderator replies. See [Cloudflare's Privacy Policy](https://www.cloudflare.com/privacypolicy/) for more information. The Discord posts stay in those channels, under [Discord's Privacy Policy](https://discord.com/privacy), until a moderator deletes them or until you request deletion (see *Your Rights*).
 
 ### Data Security
 
@@ -150,7 +150,25 @@ The Bot integrates with these third-party services:
 | Cloudflare | Hosting, data storage (KV, D1), rate limiting, analytics | [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/) |
 | Universalis | FFXIV market board data | [Universalis](https://universalis.app/) |
 | XIVAPI | FFXIV item names for `/glamour` | [XIVAPI](https://xivapi.com/) |
-| Perspective API | Optional moderation of preset names, descriptions, tags and example-link path text. URL query strings, fragments, credentials and hostnames are excluded from the derived link text; no account identifiers are attached, and supplied links are never fetched. The request uses `doNotStore`. | [Google Privacy Policy](https://policies.google.com/privacy) |
+| Google Cloud Natural Language | Review priority for community presets using the name and description | [Google Privacy Policy](https://policies.google.com/privacy) |
+
+The Presets API checks the text locally first. A match goes straight to priority review. Otherwise,
+when available and within our usage limit, our server sends the current name and description
+together, separated by a space, to
+[Google Cloud Natural Language](https://cloud.google.com/natural-language/docs/data_usage) for
+moderation. We attach no account IDs, author names, tags, example links or preview images. We never
+open the example link. Please keep personal details out of both text fields.
+
+A moderator must approve each new community preset and any change to its name or description before
+publication. An edit that needs review takes the preset out of the gallery while it is pending.
+Automated checks only set the order of review. If a check is unavailable, the preset still waits
+for a moderator.
+
+Google says it processes the text in memory without storing it and temporarily logs request details
+such as time and size. In Cloudflare D1 we keep a review priority until a moderator decides. We
+discard the scores and Google’s response. A separate usage counter records only times and unit
+counts. Entries stop counting against the limit after just over 32 days. We delete them in batches
+on later check attempts.
 
 We do not sell, trade, or share your personal data with third parties for marketing purposes.
 
@@ -183,7 +201,7 @@ We will process deletion requests within 30 days. A deletion request also remove
 
 ## 8. Data Retention
 
-Daily limits count submission attempts that reach moderation, changes to a preset's name or description, and preview-image processing attempts. Changes to tags or the example link count as edits, and tags/link-path text may be sent for moderation, only while extended checks are enabled. Unchanged text fields do not use an edit slot. Failed image decoding and timeouts remain counted. For preview-image attempts only, cheap validation rejections and image-storage/database failures are refunded. If the result of a database write cannot be confirmed, the attempt remains counted. A submission attempt remains counted once moderation starts, even if no preset is created.
+Daily limits count submission attempts that reach moderation, changes to a preset's name or description, and preview-image processing attempts. Changes to tags or the example link count as edits only when extended checks are enabled. Those checks examine tags and link paths locally. Unchanged text fields do not use an edit slot. Failed image decoding and timeouts remain counted. For preview-image attempts only, cheap validation rejections and image-storage/database failures are refunded. If the result of a database write cannot be confirmed, the attempt remains counted. A submission attempt remains counted once moderation starts, even if no preset is created.
 
 | Data Type | Retention Period |
 |-----------|-----------------|
@@ -212,6 +230,8 @@ If you believe a child under the minimum age has provided us data, please contac
 ## 10. International Data Transfers
 
 Your data may be processed in any country where Cloudflare operates edge servers. By using the Bot, you consent to this transfer. Cloudflare maintains appropriate safeguards for international data transfers.
+
+Google may also process the preset name and description outside your country.
 
 ## 11. Changes to This Policy
 

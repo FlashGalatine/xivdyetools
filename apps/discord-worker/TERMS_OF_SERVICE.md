@@ -2,7 +2,7 @@
 
 > Also available in: [日本語](TERMS_OF_SERVICE.ja.md) · [Deutsch](TERMS_OF_SERVICE.de.md) · [Français](TERMS_OF_SERVICE.fr.md) · [한국어](TERMS_OF_SERVICE.ko.md) · [中文](TERMS_OF_SERVICE.zh.md). This English version is the authoritative text.
 
-**Last Updated**: October 12, 2026
+**Last Updated**: December 14, 2026
 
 > The web app at xivdyetools.app has its own terms: [`apps/web-app/TERMS_OF_SERVICE.md`](../web-app/TERMS_OF_SERVICE.md). Data handling is covered by the [Privacy Policy](PRIVACY_POLICY.md).
 
@@ -54,7 +54,10 @@ The Bot implements rate limiting to ensure fair usage for all users. Attempting 
 
 User-submitted presets are subject to moderation:
 
-- Submissions pass an automated content check. Those that clear it are published immediately and logged for audit; anything flagged, or that the check cannot resolve, is held for moderator review
+- A moderator must approve each new community preset and any change to its name or description before
+  publication. An edit that needs review takes the preset out of the gallery while it is pending.
+  Automated checks only set the order of review. If a check is unavailable, the preset still waits
+  for a moderator.
 - Content that is offensive, inappropriate, or violates intellectual property rights will be rejected
 - Moderators reserve the right to remove or modify any submitted content
 - Repeated violations may result in loss of submission privileges

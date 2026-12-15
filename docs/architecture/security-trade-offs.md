@@ -283,7 +283,12 @@ if (input[1] !== secret[1]) return false; // Slightly slower
 
 ### The Trade-Off
 
-`presets-api` moderates a preset's name and description with a local word list plus Google Perspective. Extended tag/decoded-link-path checks are implemented behind a default-off flag; activation requires both review consumers' verified production deployments and a later activation-only PR. URL hostnames, credentials, queries and fragments are excluded from derived link text and links are never fetched. When Perspective is *configured* but cannot produce a verdict — non-OK status (429 included), the 5 s timeout, a thrown fetch, an unparsable body — the content is **not published**. It is persisted with status `pending` and a moderator is notified, exactly as if the text had been flagged.
+Both release configurations require human approval for all new presets and moderated
+text changes. [Google Cloud Natural Language](../projects/presets-api/moderation.md)
+can change review order only. The local filter runs first. With no key, no budget or
+no usable verdict, locally clean submissions still wait for review.
+
+**Legacy behavior when the Google flag is off.** `presets-api` checks the name and description with a local word list plus Google Perspective. Extended tag/decoded-link-path checks are implemented behind a default-off flag; activation requires both review consumers' verified production deployments and a later activation-only PR. URL hostnames, credentials, queries and fragments are excluded from derived link text and links are never fetched. When Perspective is *configured* but cannot produce a verdict — non-OK status (429 included), the 5 s timeout, a thrown fetch, an unparsable body — the content is **not published**. It is persisted with status `pending` and a moderator is notified, exactly as if the text had been flagged.
 
 ```
 PERSPECTIVE_API_KEY set ─► verdict          ─► pass / flag as scored

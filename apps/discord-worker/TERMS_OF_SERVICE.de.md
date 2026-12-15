@@ -2,7 +2,7 @@
 
 > Dies ist eine zur Verständlichkeit bereitgestellte Übersetzung. Maßgeblich ist die englische Fassung; weichen beide voneinander ab, gilt die englische Fassung. [Englisch](TERMS_OF_SERVICE.md)
 
-**Zuletzt aktualisiert**: 2026-10-12
+**Zuletzt aktualisiert**: 2026-12-14
 
 > Die Web-App unter xivdyetools.app hat eigene Bedingungen:
 > [`apps/web-app/TERMS_OF_SERVICE.md`](../web-app/TERMS_OF_SERVICE.de.md). Der Umgang mit Daten ist in
@@ -70,9 +70,11 @@ führen.
 
 Von Nutzern eingereichte Vorlagen unterliegen der Moderation:
 
-- Einreichungen durchlaufen eine automatisierte Inhaltsprüfung. Solche, die sie bestehen, werden
-  sofort veröffentlicht und zur Prüfung protokolliert; alles, was markiert wird oder das die
-  Prüfung nicht klären kann, wird für die Moderatorenprüfung zurückgehalten
+- Ein Moderator muss jede neue Community-Vorlage und jede Änderung an ihrem Namen oder ihrer
+  Beschreibung vor der Veröffentlichung freigeben. Sobald eine Änderung zur Prüfung ansteht,
+  verschwindet die Vorlage aus der Galerie und bleibt dort während der gesamten Warte- und Prüfzeit
+  verborgen. Automatische Prüfungen bestimmen nur die Reihenfolge der Bearbeitung. Auch bei einem
+  Ausfall ist die Freigabe durch einen Moderator erforderlich.
 - Inhalte, die anstößig oder unangemessen sind oder Rechte am geistigen Eigentum verletzen, werden
   abgelehnt
 - Moderatoren behalten sich das Recht vor, jeden eingereichten Inhalt zu entfernen oder zu ändern

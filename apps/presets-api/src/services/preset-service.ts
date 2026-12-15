@@ -12,6 +12,7 @@ import type {
   PresetSubmission,
   PresetPreviousValues,
   PresetEditRequest,
+  PresetModerationResult,
 } from '../types.js';
 
 /**
@@ -424,7 +425,8 @@ export async function createPreset(
   authorDiscordId: string,
   authorName: string,
   status: 'approved' | 'pending' = 'approved',
-  id: string = crypto.randomUUID()
+  id: string = crypto.randomUUID(),
+  reviewPriority?: PresetModerationResult['reviewPriority']
 ): Promise<CommunityPreset> {
   const now = new Date().toISOString();
   const dyeSignature = generateDyeSignature(submission.dyes);
@@ -433,8 +435,8 @@ export async function createPreset(
     INSERT INTO presets (
       id, name, description, category_id, dyes, tags,
       author_discord_id, author_name, vote_count, status, is_curated,
-      created_at, updated_at, dye_signature, example_link, secondary_categories
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?, ?, ?, ?)
+      created_at, updated_at, dye_signature, example_link, secondary_categories, review_priority
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?, ?, ?, ?, ?)
   `;
 
   await db
@@ -453,7 +455,8 @@ export async function createPreset(
       now,
       dyeSignature,
       submission.example_link ?? null,
-      JSON.stringify(submission.secondary_categories ?? [])
+      JSON.stringify(submission.secondary_categories ?? []),
+      status === 'pending' && reviewPriority === 'high' ? 1 : 0
     )
     .run();
 
@@ -497,7 +500,7 @@ export function prepareStatusUpdate(
 ): D1PreparedStatement {
   const query = `
     UPDATE presets
-    SET status = ?, updated_at = ?
+    SET status = ?, updated_at = ?, review_priority = 0
     WHERE id = ? AND status = ? AND content_revision = ?
       AND (? <> 'approved' OR NOT EXISTS (
         SELECT 1 FROM banned_users b
@@ -528,7 +531,7 @@ export function prepareRevert(
   const query = `
     UPDATE presets
     SET name = ?, description = ?, dyes = ?, tags = ?, dye_signature = ?,
-        example_link = ?, status = 'approved', previous_values = NULL, updated_at = ?
+        example_link = ?, status = 'approved', previous_values = NULL, updated_at = ?, review_priority = 0
     WHERE id = ? AND content_revision = ? AND status = ? AND previous_values = ?
       AND NOT EXISTS (
         SELECT 1 FROM banned_users b
@@ -585,7 +588,8 @@ export async function getPendingPresets(
   const query = `
     SELECT * FROM presets
     WHERE status = 'pending' OR preview_image_status = 'pending'
-    ORDER BY created_at ASC
+    ORDER BY CASE WHEN status = 'pending' THEN review_priority ELSE 0 END DESC,
+             created_at ASC, id ASC
   `;
   const result = await db.prepare(query).all<PresetRow>();
   return (result.results || []).flatMap((row) => {
@@ -703,7 +707,8 @@ export async function updatePreset(
   expected: { authorId: string; contentRevision: number },
   updates: PresetEditRequest,
   previousValues?: PresetPreviousValues | null,
-  newStatus?: 'approved' | 'pending'
+  newStatus?: 'approved' | 'pending',
+  reviewPriority?: PresetModerationResult['reviewPriority']
 ): Promise<CommunityPreset | null> {
   const now = new Date().toISOString();
 
@@ -757,6 +762,13 @@ export async function updatePreset(
   if (newStatus !== undefined) {
     setClauses.push('status = ?');
     params.push(newStatus);
+  }
+
+  // Replacing a verdict and its text is one revision-checked operation.
+  // Non-text edits retain the current priority.
+  if (reviewPriority !== undefined) {
+    setClauses.push('review_priority = ?');
+    params.push(reviewPriority === 'high' ? 1 : 0);
   }
 
   // Add WHERE clause

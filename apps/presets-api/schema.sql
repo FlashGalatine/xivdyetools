@@ -55,6 +55,8 @@ CREATE TABLE IF NOT EXISTS presets (
   secondary_categories TEXT NOT NULL DEFAULT '[]',
   -- Internal optimistic concurrency token; the trigger below owns increments.
   content_revision INTEGER NOT NULL DEFAULT 0,
+  -- Internal queue ordering only. Scores and detected languages are never stored.
+  review_priority INTEGER NOT NULL DEFAULT 0 CHECK (review_priority IN (0, 1)),
 
   FOREIGN KEY (category_id) REFERENCES categories(id)
 );
@@ -240,6 +242,16 @@ CREATE INDEX IF NOT EXISTS idx_submission_events_user_kind_created
 -- composite index above cannot serve; it runs on every quota write.
 CREATE INDEX IF NOT EXISTS idx_submission_events_created
   ON submission_events(created_at);
+
+-- GOOGLE MODERATION USAGE (Migration 0018)
+-- One global bucket per D1 second. total is cumulative at the end of that
+-- second. The oldest active bucket's total - units is the window baseline.
+CREATE TABLE IF NOT EXISTS google_moderation_usage (
+  reserved_at INTEGER PRIMARY KEY CHECK (reserved_at > 0),
+  units INTEGER NOT NULL CHECK (typeof(units) = 'integer' AND units BETWEEN 1 AND 45000),
+  total INTEGER NOT NULL CHECK (typeof(total) = 'integer' AND total >= units)
+);
+
 -- Additive only. Apply once before deploying either consumer; never replay schema.sql.
 CREATE TABLE IF NOT EXISTS ban_identity_memberships (
   ban_id TEXT NOT NULL REFERENCES banned_users(id) ON DELETE CASCADE,

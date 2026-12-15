@@ -262,11 +262,12 @@ Submit a new preset. Requires auth + user context; banned users get 403 `USER_BA
 | `tags` | required array (may be `[]`), ≤ 10 strings of ≤ 30 chars — `Maximum 10 tags allowed` |
 | `example_link` | optional; `https`, ≤ 300 chars, host on the allowlist (`eorzeacollection.com`, `mirapri.com`, `reddit.com`, `redd.it`, `x.com`, `twitter.com`, `bsky.app`, `instagram.com`, `pixiv.net`, `finalfantasyxiv.com`, `misskey.io`, plus subdomains). Surrounding whitespace is trimmed before the URL is judged, and a whitespace-only value clears the link like `""` (BUG-069). A bare host is normalized to `https://…` before storage. `Example link host must be one of: …` |
 
-Flow: rate limit (10/UTC day) → validate → duplicate check on `dye_signature` → profanity/Perspective
+Flow: rate limit (10/UTC day) → validate → duplicate check on `dye_signature` → local filter and selected external
 moderation → insert → auto-vote → Discord notification (`type: "submission"`, see below).
 
-**Response (201 Created)** — `moderation_status` is `approved` when moderation passed, `pending`
-when it was flagged (the preset then waits in the moderation queue):
+**Response (201 Created)** — `moderation_status` is `approved` only after a publication pass.
+Google mode always returns `pending` on creation. The combined score controls review order
+only. An unavailable scorer or exhausted allowance also leaves the preset pending.
 ```json
 {
   "success": true,
@@ -324,7 +325,7 @@ Every field is optional; at least one must be present (`No updates provided`).
   | Stored status | New text | Any other edit |
   |---------------|----------|----------------|
   | `pending` | stays `pending`; moderators re-notified | applied; nothing else |
-  | `approved` | stays `approved`, unless the text tripped moderation → `pending` + notify | applied; nothing else |
+  | `approved` | moves to `pending` and notifies when review is required, including every Google verdict | applied; nothing else |
   | `rejected` | → `pending` + notify: **editing the text is the resubmission** | applied; stays `rejected` |
   | `flagged` | applied; stays `flagged`; nobody notified — the flag is the moderator's | applied; nothing else |
   | `hidden` | 403 `This preset cannot be edited` | 403 |
@@ -332,8 +333,9 @@ Every field is optional; at least one must be present (`No updates provided`).
   So an owner edit can only move a preset *into* the review queue, never out of one. The web app's
   **Resubmit** button on a rejected preset is exactly this PATCH (it reopens the edit form).
 - Every notification counts against `DAILY_FLAGGED_EDIT_LIMIT` (10 / UTC day — see the second 429
-  below) and carries `moderation_status: "flagged"` when this edit tripped moderation, `"clean"`
-  otherwise, plus `is_edit: true`, `edited_from_status` — the status the preset had before this
+  below) and carries a filter outcome. In Google mode this is `"flagged"` for local or
+  high-priority hits, `"clean"` below 0.10 and `"unscored"` for unavailable results.
+  Notifications include `is_edit: true`, `edited_from_status` — the status the preset had before this
   edit (BUG-003) — and `edited_from`, the `{ name, description, tags, dyes, example_link }` this edit replaced
   (the moderator's diff base; see [POST /webhooks/preset-submission](#post-webhookspreset-submission)).
 - Vote counts are preserved across edits.
@@ -484,8 +486,10 @@ only checks it on writes.
 
 ### GET /moderation/pending
 
-The queue: presets whose `status` is `pending` **or** whose `preview_image_status` is `pending`,
-oldest first. Each entry is a preset plus `pending_preview_image_url` (the unapproved image, which
+The queue includes every preset whose `status` or `preview_image_status` is `pending`.
+High-priority text reviews come first, followed by ordinary text and image reviews.
+Both groups sort by ascending creation time and then ID. Neither scores nor priority
+appear in the response. Each entry is a preset plus `pending_preview_image_url` (the unapproved image, which
 public responses withhold).
 
 ```json
@@ -565,6 +569,11 @@ image was replaced or already moderated.
 ```json
 { "stats": { "pending": 2, "approved": 150, "rejected": 4, "flagged": 1, "actions_last_week": 9 } }
 ```
+
+When Google moderation is enabled, this moderator-only response also includes a top-level
+`google_moderation` object. It reports `state` (`ok`, `warning` or `exhausted`), `used_units`,
+`remaining_units`, `warning_units`, `limit_units` and `window_days`. A failed usage read returns
+only `{ "state": "unavailable" }` in that field. See the [budget and activation checklist](../../apps/presets-api/README.md#google-moderation-budget).
 
 ### GET /moderation/failed-notifications · PATCH /moderation/failed-notifications/:id/resolve
 
@@ -749,10 +758,9 @@ Content-Type: application/json
 **Request Body** — a discriminated union on `type`.
 
 `submission` — a new preset (`POST /presets`, `is_edit: false`), or an owner edit
-(`PATCH /presets/:id`, `is_edit: true`) that brings a moderator new text to judge. That is **not only
-a flagged edit**: every PATCH that notifies sends one — an approved preset whose new text tripped
-moderation, a clean *or* flagged text edit of a preset still `pending`, and a `rejected` preset's
-resubmission (clean or flagged). An edit (here, the first flagged edit of an approved preset, so
+(`PATCH /presets/:id`, `is_edit: true`) that brings a moderator new text to judge. This includes
+an approved preset whose new text requires review, a text edit of a preset still `pending`,
+and a `rejected` preset's resubmission. An edit (here, the first flagged edit of an approved preset, so
 `edited_from` and `previous_values` hold the same text — after that they diverge, see the table):
 ```json
 {
@@ -805,7 +813,7 @@ resubmission (clean or flagged). An edit (here, the first flagged edit of an app
 | `edited_from` | `{ name, description, tags, dyes, example_link }` (the link may be absent in legacy notifications) exactly as the row held them immediately **before this edit's write** — **the diff base**: show the edit's changes as `edited_from` → `preset`. Present on every edit (including a pending edit and a rejected resubmission, which never create a snapshot and so usually have none), **absent** on a new preset; treat absent as "no diff available". Never stored and never restored by any endpoint — it is not the revert target. It coincides with `preset.previous_values` on the first flagged edit of an approved preset that had no snapshot yet, and diverges after that |
 | `preset.previous_values` | `{ name, description, tags, dyes }` with optional `example_link` — the write-once revert snapshot that `PATCH /moderation/:id/revert` restores (and approves), or `null`. Written by the first owner edit of an `approved` preset that trips moderation and cleared only by a revert, so it can be older than this edit; `null` after a rejected resubmission or a pending edit of a preset that was never snapshotted. **Not a diff base** — use `edited_from` |
 | `preset.status` | `pending` → moderation-channel embed; `approved` → submission-log embed ("new preset published"); other statuses post nothing |
-| `preset.moderation_status` | `clean` \| `flagged` \| `auto_approved` |
+| `preset.moderation_status` | `clean` \| `flagged` \| `unscored` \| `auto_approved`. Only `preset.status` determines the delivery channel. |
 | `preset.content_revision` | The preset's revision counter when the notification was sent (FINDING-017); the embed's buttons bind the moderator's decision to it as `expected_revision` |
 | `preset.source` | `bot` \| `web` \| `none` (the presets-api `authSource`) |
 | `preview_image_key` | R2 key; the embed's image URL is `https://shots.xivdyetools.app/<key>` |

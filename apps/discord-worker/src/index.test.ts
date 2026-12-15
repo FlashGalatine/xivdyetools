@@ -978,6 +978,14 @@ describe('index.ts', () => {
         `preset_reject_${EDIT_ID}:9:pending`,
       ];
 
+      it.each(['clean', 'unscored'])('routes a pending %s result only to moderators', async moderation_status => {
+        const sent = await post({
+          is_edit: false,
+          preset: editedPreset({ moderation_status, previous_values: null }),
+        });
+        expect(sent.ids).toEqual(approveReject);
+      });
+
       it('preserves current, edited_from and effective snapshot links in the outgoing review', async () => {
         const sent = await post({
           is_edit: true,

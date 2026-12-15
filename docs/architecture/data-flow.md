@@ -121,15 +121,15 @@ sequenceDiagram
     Note over Mod: 6a. Local profanity filter
     Mod->>Mod: Check against word lists (6 languages)
 
-    Note over Mod: 6b. Perspective API (optional)
-    Mod->>Mod: ML toxicity scoring
+    Note over Mod: 6b. Selected external scorer after a local pass
+    Mod->>Mod: Google review priority or legacy Perspective
 
-    alt Content flagged
-        Mod->>Presets: { flagged: true, reason: "..." }
+    alt Google mode, local hit, legacy flag or missing verdict
+        Mod->>Presets: Human review required
         Presets->>Presets: Set status = "pending"
         Presets->>Discord: Notify moderators
-    else Content clean
-        Mod->>Presets: { flagged: false }
+    else Legacy Perspective pass
+        Mod->>Presets: Publication allowed
         Presets->>Presets: Set status = "approved"
     end
 
@@ -153,11 +153,11 @@ Input: { name: "My Preset", description: "A cool outfit" }
             │
             ▼ (if passed)
 ┌─────────────────────────┐
-│   Perspective API       │ ◄── ML-based, optional
-│   (toxicity scoring)    │
+│   Selected scorer       │ ◄── Google priority or legacy Perspective
+│   (one provider only)   │
 └───────────┬─────────────┘
             │
-            ▼ (if flagged)
+            ▼ (every Google score, flags and unavailable results)
 ┌─────────────────────────┐
 │   Manual Review Queue   │ ◄── Moderator decision
 │   (approve/reject)      │
