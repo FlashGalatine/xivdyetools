@@ -20,7 +20,7 @@
  *   - `name_localizations` on choice lists whose values already have
  *     localized labels elsewhere in the suite (preferences reset keys,
  *     gender / theme values, harmony types, vision lenses, dye categories,
- *     manual topics).
+ *     manual topics), and on the beta-only /swatch color option.
  *
  * A locale is only attached when the key resolves (the Translator returns the
  * raw key on a miss, which must never be registered) and the value fits
@@ -66,6 +66,16 @@ export const LOCALE_CODES: readonly LocaleCode[] = ['ja', 'de', 'fr', 'ko', 'zh'
 /** Discord's limit for command/option descriptions and choice names. */
 const MAX_LEN = 100;
 
+/** Display labels for the beta /swatch option. Its wire name remains `color`. */
+const SWATCH_COLOR_OPTION_NAMES: Record<LocaleCode, string> = {
+  en: 'color',
+  ja: 'カラー',
+  de: 'farbe',
+  fr: 'couleur',
+  ko: '색상',
+  zh: '颜色',
+};
+
 type Localizations = Record<string, string>;
 
 interface Choice {
@@ -81,6 +91,7 @@ interface Option {
   choices?: ReadonlyArray<Choice>;
   options?: ReadonlyArray<Option>;
   description_localizations?: Localizations;
+  name_localizations?: Localizations;
   [key: string]: unknown;
 }
 
@@ -222,8 +233,8 @@ function choiceLocalizations(command: string, option: string, value: string, nam
 
 /**
  * Recursively attach `description_localizations` (from the key path mirroring
- * the schema's own option nesting) and choice `name_localizations` to an
- * option, its sub-options, and sub-command groups (I18N-001).
+ * the schema's own option nesting) and supported `name_localizations` to
+ * options and choices, including those under subcommands and groups.
  *
  * @param keyPrefix the locale key prefix for THIS option's own description —
  *   `commands.<cmd>.options` at the top level, `<parent>.options` one level
@@ -233,6 +244,9 @@ function localizeOption(command: string, keyPrefix: string, option: Option): Opt
   const out: Option = { ...option };
   const desc = keyed(`${keyPrefix}.${option.name}.description`);
   if (desc) out.description_localizations = desc;
+  if (keyPrefix === 'commands.swatch.options' && option.name === 'color') {
+    out.name_localizations = buildLocalizations((_t, locale) => SWATCH_COLOR_OPTION_NAMES[locale]);
+  }
   if (option.choices) {
     out.choices = option.choices.map((c) => {
       const loc = typeof c.value === 'string' ? choiceLocalizations(command, option.name, c.value, c.name) : undefined;
@@ -281,7 +295,7 @@ const fieldLen = (base?: string, loc?: Localizations): number =>
   Object.values(loc ?? {}).reduce((max, v) => Math.max(max, v.length), strLen(base));
 
 function optionCharCount(o: Option): number {
-  let total = strLen(o.name) + fieldLen(o.description, o.description_localizations);
+  let total = fieldLen(o.name, o.name_localizations) + fieldLen(o.description, o.description_localizations);
   for (const c of o.choices ?? []) {
     total += fieldLen(c.name, c.name_localizations) + String(c.value).length;
   }
