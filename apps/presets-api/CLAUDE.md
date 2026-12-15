@@ -92,7 +92,7 @@ Web/Bot ──HTTPS──► Hono app
 ```
 
 The notification binding selects Discord's private `PresetNotifications` entrypoint in both
-configurations, preserving the existing production service target and Fetch/bearer/payload/retry
+configurations, preserving the existing production service target and Fetch/bearer/payload
 protocol. Deploy and verify that provider with `PRESET_WEBHOOK_BINDING_ONLY=false` (public
 compatibility enabled) before this companion.
 Verify actual submission/edit/preview delivery before separately enabling binding-only mode.
@@ -197,7 +197,7 @@ Vars: `ENVIRONMENT`, `API_VERSION = v1`, `CORS_ORIGIN`, `ADDITIONAL_CORS_ORIGINS
 | `MODERATOR_IDS` | CSV/whitespace-separated list of moderator Discord IDs — required in **every** environment |
 | `BOT_SIGNING_SECRET` | HMAC-SHA256 key — required in production for bot auth |
 | `JWT_SECRET` | Shared with `xivdyetools-oauth` for verifying web JWTs — required in production, ≥ 32 chars |
-| `INTERNAL_WEBHOOK_SECRET` | Bearer for discord-worker's `/webhooks/preset-submission` — **required in production** (FINDING-013). Without it `notifyDiscordBot` logs and returns: no moderation embed, no throw, so nothing lands in `failed_notifications` either |
+| `INTERNAL_WEBHOOK_SECRET` | Bearer for discord-worker's `/webhooks/preset-submission` — **required in production** (FINDING-013). A missing secret is a delivery failure. Check the moderation queue and the failure list. |
 
 ### Optional Secrets
 
@@ -232,7 +232,7 @@ write. The token is intentionally omitted from public preset responses.
 | `ban_identity_memberships` | Confirmed or continuity-carried IDs for one particular ban, cascading on parent deletion; negative authorization only |
 | `ban_continuity_operations` | Immutable applied/refused handoff receipts, stable acknowledgements and retention deadlines |
 | `moderation_ban_confirmations` | Short-lived actor-bound selection/review nonces and immutable exact-ID proposals; no names, tokens or freeform reasons |
-| `failed_notifications` | Dead-letter queue (BUG-015) for Discord notifications that exhausted retries |
+| `failed_notifications` | Redacted in-flight records for submissions and edits, plus failed or unconfirmed Discord notifications |
 
 ### Moderation record retention (FINDING-005)
 
@@ -351,7 +351,9 @@ The UUID in the key is what makes the browser-side `immutable` safe: every key i
 env.DISCORD_WORKER?.fetch(new Request('https://internal/webhooks/preset-submission', { ... }))
 ```
 
-Service Binding is preferred over outbound HTTPS because Cloudflare Workers can't always make external HTTP calls reliably from request handlers. When the binding is unavailable, the failure goes to `failed_notifications` for retry.
+Apply migration `0020_notification_delivery_pending.sql` to each target D1 before the new Worker runs. The added flag defaults to zero, so older rows remain visible and older Workers can still write. For notifying submissions and edits, one batch guards the write, stores the redacted delivery record and reads the post-trigger preset. Only the in-memory snapshot contains the notification text. Successful delivery clears the record. A failure makes it visible immediately, and an unfinished record becomes visible after one minute.
+
+Delivery uses a single attempt with a ten-second deadline. Check the channel and the current preset revision before acting on an unknown outcome. Resolving a record does not resend anything.
 
 ### CORS
 

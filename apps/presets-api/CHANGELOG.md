@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.1] - 2026-12-15
+
+### Fixed
+
+- Capture the saved revision and a redacted notification record with each notifying write. A failed quota display read no longer turns an accepted submission into a failed response.
+- Bound notification delivery to one attempt within ten seconds and retain uncertain outcomes for manual review. Check the channel before sending a follow-up.
+
+### Migration
+
+- Apply `0020_notification_delivery_pending.sql` to each target D1 before deploying. Unfinished records become visible to moderators after one minute. Existing records remain visible.
+
 ## [2.9.0] - 2026-11-22
 
 ### Added

@@ -281,7 +281,7 @@ mechanism — so the roster is 18 registrations covering 17 distinct commands.
 - UTF-8 safe truncation for Discord embeds
 - Race condition handling for duplicate detection
 - Dynamic category validation (1-min cache)
-- Discord notification retries with exponential backoff
+- Bounded Discord notification delivery with manual review for unconfirmed outcomes
 
 **Technology**: Cloudflare Workers, Hono, D1 SQLite database, R2
 

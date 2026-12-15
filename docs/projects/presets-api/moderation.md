@@ -124,13 +124,15 @@ they can be told apart only by date.
 - Sent to the configured moderation channel.
 - **Service binding only** — `notifyDiscordBot` calls
   `env.DISCORD_WORKER.fetch('https://internal/webhooks/preset-submission')` with
-  `Authorization: Bearer <INTERNAL_WEBHOOK_SECRET>`. There is no outbound Discord webhook path; if
-  either the binding or the secret is missing the call logs and returns, which is why both are
-  production-required in `validateEnv` (a silent fan-out failure is exactly what that check exists
-  to stop).
-- Retry with exponential backoff: 3 retries, 1--10 s delays (`PRESETS-CRITICAL-003`).
-- Fire-and-forget: notification errors never fail the user's request (`PRESETS-REF-002`); a delivery
-  that exhausts its retries lands in `failed_notifications` (BUG-015).
+  `Authorization: Bearer <INTERNAL_WEBHOOK_SECRET>`. Both binding and secret are required in production.
+- The sender allows one attempt within ten seconds. A lost response can mean Discord already posted
+  the message. Check the channel before following up manually.
+- For submissions and notifying edits, a single database batch captures the committed revision
+  and a minimal delivery record. Delivery can start in the first 45 seconds if the owner and
+  status still match. A change to either retires an unclaimed record during that window.
+  Success removes the record. Failures are listed for review.
+  If processing stops before finalization, the record appears after one minute. Resolving it
+  does not send another message. Delivery failure leaves the saved preset intact.
 
 ---
 
