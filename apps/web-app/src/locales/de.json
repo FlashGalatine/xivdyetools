@@ -672,6 +672,7 @@
   "themes": {
     "standardLight": "Hell",
     "standardDark": "Dunkel",
+    "system": "Geräteeinstellung übernehmen",
     "eyebrow": "DARSTELLUNG",
     "bandsLabel": "HINTERGRUND · FLÄCHE · AKZENT"
   },

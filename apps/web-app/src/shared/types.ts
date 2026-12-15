@@ -25,6 +25,9 @@
  */
 export type ThemeName = 'standard-light' | 'standard-dark';
 
+/** The saved choice. Components always render a concrete ThemeName. */
+export type ThemePreference = ThemeName | 'system';
+
 /**
  * Color palette for a theme
  * V4: Extended with glassmorphism, gradients, and shadow properties
