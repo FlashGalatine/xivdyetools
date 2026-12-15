@@ -155,7 +155,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Build dependencies
-        run: pnpm turbo run build --filter=xivdyetools-web-app...
+        run: pnpm turbo run build --filter='xivdyetools-web-app^...'
 
       - name: Type-check
         run: pnpm turbo run type-check --filter=xivdyetools-web-app
