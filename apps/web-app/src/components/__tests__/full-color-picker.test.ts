@@ -126,6 +126,16 @@ describe('FullColorPicker', () => {
     expect(q('input[data-fc="hex"]').getAttribute('aria-invalid')).not.toBe('true');
   });
 
+  it.each(['abc', '123456'])('clears the warning for a valid %s hex value', (hex) => {
+    mount();
+    typeHex('12');
+    const error = q('[data-fc="hex-error"]');
+    expect(error.style.display).not.toBe('none');
+    typeHex(hex);
+    expect(error.style.display).toBe('none');
+    expect(onCommit).toHaveBeenCalledOnce();
+  });
+
   it('accepts 3-digit shorthand', () => {
     mount();
     typeHex('abc');

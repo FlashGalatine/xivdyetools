@@ -95,6 +95,7 @@ export class FullColorPicker {
   private tracks = {} as Record<Channel, HTMLElement>;
   private readouts = {} as Record<Channel, HTMLElement>;
   private drag: 'ring' | 'square' | null = null;
+  private pasteRequest = 0;
 
   constructor(container: HTMLElement, options: FullColorPickerOptions) {
     this.container = container;
@@ -116,6 +117,7 @@ export class FullColorPicker {
   setHex(hex: string): void {
     const parsed = parseHexInput(hex);
     if (!parsed) return;
+    this.cancelPendingPaste();
     this.adopt(parsed);
     this.refresh();
   }
@@ -137,7 +139,13 @@ export class FullColorPicker {
   }
 
   destroy(): void {
+    this.cancelPendingPaste();
     this.container.replaceChildren();
+  }
+
+  /** A newer selection or a different active picker supersedes the pending read. */
+  cancelPendingPaste(): void {
+    this.pasteRequest++;
   }
 
   // ---- state ----
@@ -150,6 +158,7 @@ export class FullColorPicker {
   }
 
   private apply(patch: Partial<Hsb>): void {
+    this.cancelPendingPaste();
     this.hsb = {
       h: clamp(Math.round(patch.h ?? this.hsb.h), 0, 359),
       s: clamp(Math.round(patch.s ?? this.hsb.s), 0, 100),
@@ -494,6 +503,7 @@ export class FullColorPicker {
       return;
     }
     this.setInvalid(false);
+    this.cancelPendingPaste();
     if (parsed === this.exactHex) return; // Enter then blur must not commit twice
     this.adopt(parsed);
     this.refresh();
@@ -501,12 +511,14 @@ export class FullColorPicker {
   }
 
   private async pasteFromClipboard(): Promise<void> {
+    const request = ++this.pasteRequest;
     let text: string;
     try {
       text = (await navigator.clipboard?.readText()) ?? '';
     } catch {
       return; // denied or unsupported: nothing pasted
     }
+    if (request !== this.pasteRequest) return;
     const parsed = parseHexInput(text);
     if (parsed === null) return;
     this.adopt(parsed);
