@@ -11,7 +11,7 @@
 
 import { CacheService } from './cache-service';
 import { RequestCoalescer } from './request-coalescer';
-import type { CacheConfig, CacheResult, CacheSource } from '../types';
+import type { CacheConfig, CacheResult } from '../types';
 
 /**
  * Options for cached fetch
@@ -68,6 +68,8 @@ export async function cachedFetch<T = unknown>(
   const cacheResult = await cacheService.get(cacheKey);
   if (cacheResult) {
     const data = (await cacheResult.response.json()) as T;
+    const remainingFreshMs = cacheResult.freshUntil - Date.now();
+    const isStale = cacheResult.isStale || remainingFreshMs <= 0;
 
     // api-worker-12: the two raw `console.log(JSON.stringify(...))` calls that
     // used to sit here and at the miss below were the only logging in this
@@ -78,7 +80,7 @@ export async function cachedFetch<T = unknown>(
     // lines per market call is exactly the volume the standing "never enable
     // Workers Logs without re-checking FINDING-010/011" constraint is about.
 
-    if (cacheResult.isStale) {
+    if (isStale) {
       // Trigger background revalidation, but return stale data immediately
       ctx.waitUntil(
         revalidateInBackground(cacheKey, upstreamUrl, cacheService, config, coalescer)
@@ -88,7 +90,9 @@ export async function cachedFetch<T = unknown>(
     return {
       data,
       source: 'cache-api',
-      isStale: cacheResult.isStale,
+      isStale,
+      remainingFreshSeconds: Math.max(0, Math.floor(remainingFreshMs / 1000)),
+      swrWindow: cacheResult.swrWindow,
     };
   }
 
@@ -121,6 +125,8 @@ export async function cachedFetch<T = unknown>(
     data,
     source: 'upstream',
     isStale: false,
+    remainingFreshSeconds: config.cacheTtl,
+    swrWindow: config.swrWindow,
   };
 }
 
@@ -257,22 +263,16 @@ export class ResponseTooLargeError extends Error {
  * Build response headers for cache debugging
  */
 export function buildCacheHeaders(
-  source: CacheSource,
-  isStale: boolean,
-  config: CacheConfig
+  { source, isStale, remainingFreshSeconds, swrWindow }: Omit<CacheResult, 'data'>
 ): Record<string, string> {
   return {
     'X-Cache': source === 'upstream' ? 'MISS' : isStale ? 'HIT-STALE' : 'HIT',
     'X-Cache-Source': source,
     'X-Cache-Stale': isStale ? 'true' : 'false',
-    // BUG-028: a stale SWR response is already up to cacheTtl+swrWindow old —
-    // re-serving it with a full max-age let downstream caches treat it as
-    // fresh for ANOTHER full TTL. Stale responses now demand revalidation
-    // (the edge refreshes in the background, so the next request is fresh);
-    // fresh responses advertise the SWR window so downstream caches can
-    // implement stale-while-revalidate natively.
+    // Fresh hits pass along the time left on the stored entry. Stale hits
+    // require revalidation while the worker refreshes the entry in the background.
     'Cache-Control': isStale
       ? 'public, max-age=0, must-revalidate'
-      : `public, max-age=${config.cacheTtl}, stale-while-revalidate=${config.swrWindow}`,
+      : `public, max-age=${remainingFreshSeconds}, stale-while-revalidate=${swrWindow}`,
   };
 }

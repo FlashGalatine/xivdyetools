@@ -151,7 +151,7 @@ export function isValidDatacenterOrWorld(name: string): boolean {
 }
 
 /**
- * Check a name against the live /data-centers and /worlds payloads.
+ * Check a name against one live Universalis directory.
  *
  * BUG-029 (2026-07-18 audit): the static whitelist above is only a fast path
  * and inevitably goes stale when Square Enix adds datacenters/worlds. When it
@@ -160,17 +160,21 @@ export function isValidDatacenterOrWorld(name: string): boolean {
  * without a code change. Names unknown to both layers are still rejected.
  *
  * @param name - Datacenter or world name (case-insensitive)
- * @param dataCenters - Parsed /data-centers payload (array of { name })
- * @param worlds - Parsed /worlds payload (array of { name })
+ * @param directory - Parsed /data-centers or /worlds payload (array of { name })
+ * @returns true for a match, false for a definite miss, undefined for invalid data
  */
-export function isNameInUpstreamLists(name: string, dataCenters: unknown, worlds: unknown): boolean {
+export function isNameInUpstreamList(name: string, directory: unknown): boolean | undefined {
+  if (!Array.isArray(directory)) return undefined;
+
   const lower = name.toLowerCase();
-  const matches = (entry: unknown): boolean => {
+  let malformed = false;
+  for (const entry of directory) {
     const entryName = (entry as { name?: unknown } | null)?.name;
-    return typeof entryName === 'string' && entryName.toLowerCase() === lower;
-  };
-  return (
-    (Array.isArray(dataCenters) && dataCenters.some(matches)) ||
-    (Array.isArray(worlds) && worlds.some(matches))
-  );
+    if (typeof entryName !== 'string' || entryName.length === 0) {
+      malformed = true;
+    } else if (entryName.toLowerCase() === lower) {
+      return true;
+    }
+  }
+  return malformed ? undefined : false;
 }

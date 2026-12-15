@@ -30,7 +30,7 @@ import { getClientIp } from '@xivdyetools/worker-kit/rate-limiter';
 import type { Env } from '../types.js';
 import { SERVICE_BINDING_BUDGET_MULTIPLIER } from './config/service-budget.js';
 import { CACHE_CONFIGS } from './config/cache';
-import { isValidDatacenterOrWorld, isNameInUpstreamLists } from './config/datacenters';
+import { isValidDatacenterOrWorld, isNameInUpstreamList } from './config/datacenters';
 import {
   cachedFetch,
   buildCacheHeaders,
@@ -190,29 +190,42 @@ universalisRouter.get('/aggregated/:datacenter/:itemIds', async (c) => {
   // SECURITY: datacenter whitelist, with BUG-029 live-list fallback so worlds
   // added after the static list was written are accepted without a code change.
   if (!isValidDatacenterOrWorld(datacenter)) {
-    let knownUpstream = false;
-    try {
-      const validationCtx = c.executionCtx as ExecutionContext;
-      const [dcResult, worldResult] = await Promise.all([
-        cachedFetch({
-          cacheKey: 'data-centers:all',
-          config: CACHE_CONFIGS.dataCenters,
-          upstreamUrl: `${c.env.UNIVERSALIS_API_BASE}/data-centers`,
-          ctx: validationCtx,
-        }),
-        cachedFetch({
-          cacheKey: 'worlds:all',
-          config: CACHE_CONFIGS.worlds,
-          upstreamUrl: `${c.env.UNIVERSALIS_API_BASE}/worlds`,
-          ctx: validationCtx,
-        }),
-      ]);
-      knownUpstream = isNameInUpstreamLists(datacenter, dcResult.data, worldResult.data);
-    } catch {
-      // Upstream lists unavailable — fall back to the static whitelist verdict
-    }
-    if (!knownUpstream) {
-      return c.json({ error: 'Invalid datacenter or world name' }, 400);
+    const validationCtx = c.executionCtx as ExecutionContext;
+    const lookups = [
+      cachedFetch({
+        cacheKey: 'data-centers:all',
+        config: CACHE_CONFIGS.dataCenters,
+        upstreamUrl: `${c.env.UNIVERSALIS_API_BASE}/data-centers`,
+        ctx: validationCtx,
+      }),
+      cachedFetch({
+        cacheKey: 'worlds:all',
+        config: CACHE_CONFIGS.worlds,
+        upstreamUrl: `${c.env.UNIVERSALIS_API_BASE}/worlds`,
+        ctx: validationCtx,
+      }),
+    ].map(async (lookup) => {
+      try {
+        const { data, isStale } = await lookup;
+        const match = isNameInUpstreamList(datacenter, data);
+        // A stale list can confirm a name, but it may omit newly added names.
+        return isStale && match === false ? undefined : match;
+      } catch {
+        return undefined;
+      }
+    });
+
+    const allMatches = Promise.all(lookups);
+    if ((await Promise.race(lookups)) === true) {
+      // Let the other lookup finish warming its cache after the response.
+      validationCtx.waitUntil(allMatches);
+    } else {
+      const matches = await allMatches;
+      if (!matches.includes(true)) {
+        return matches.includes(undefined)
+          ? c.json({ error: 'Failed to validate datacenter or world name' }, 502)
+          : c.json({ error: 'Invalid datacenter or world name' }, 400);
+      }
     }
   }
 
@@ -261,7 +274,7 @@ universalisRouter.get('/aggregated/:datacenter/:itemIds', async (c) => {
       onMiss: chargeLimiter,
     });
 
-    return c.json(result.data, 200, buildCacheHeaders(result.source, result.isStale, config));
+    return c.json(result.data, 200, buildCacheHeaders(result));
   } catch (error) {
     if (error instanceof ProxyRateLimitedError) {
       const headers = getRateLimitHeaders(error.result, error.config.maxRequests);
@@ -353,7 +366,7 @@ universalisRouter.get('/data-centers', async (c) => {
       ctx: c.executionCtx as ExecutionContext,
     });
 
-    return c.json(result.data, 200, buildCacheHeaders(result.source, result.isStale, config));
+    return c.json(result.data, 200, buildCacheHeaders(result));
   } catch (error) {
     if (error instanceof UpstreamError) {
       return c.json(
@@ -382,7 +395,7 @@ universalisRouter.get('/worlds', async (c) => {
       ctx: c.executionCtx as ExecutionContext,
     });
 
-    return c.json(result.data, 200, buildCacheHeaders(result.source, result.isStale, config));
+    return c.json(result.data, 200, buildCacheHeaders(result));
   } catch (error) {
     if (error instanceof UpstreamError) {
       return c.json(
