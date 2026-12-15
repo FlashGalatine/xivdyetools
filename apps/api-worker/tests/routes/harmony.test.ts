@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import app from '../../src/index.js';
 import { createMockEnv } from '../test-utils.js';
-import { COLOR_WHEEL_IDS, HARMONY_OFFSETS, LocalizationService } from '@xivdyetools/core';
+import { COLOR_WHEEL_IDS, ColorService, HARMONY_OFFSETS, LocalizationService } from '@xivdyetools/core';
 
 const env = createMockEnv();
 
@@ -93,10 +93,23 @@ describe('GET /v1/harmony', () => {
     expect(ryb.slots[0].targetHue).toBeLessThan(150);
   });
 
-  it('ranks by hue angle instead of ΔE when strict=false', async () => {
-    const { body } = await getJson('/v1/harmony?dye=1&strict=false');
-    expect(body.data.distanceUnit).toBe('degrees');
-    expect(body.data.slots[0].distance).toBeLessThanOrEqual(180);
+  describe.each(COLOR_WHEEL_IDS)('distance units on %s', (wheel) => {
+    it.each([false, true])('labels the effective metric for strict=%s', async (strict) => {
+      const { res, body } = await getJson(
+        `/v1/harmony?hex=FF0000&wheel=${wheel}&method=oklab&strict=${strict}`,
+      );
+      expect(res.status).toBe(200);
+      expect(body.data.strict).toBe(strict);
+      const useOklab = strict || wheel === 'oklch-lightness';
+      expect(body.data.distanceUnit).toBe(useOklab ? 'oklab' : 'degrees');
+
+      const { distance, dye, targetHex, targetHue } = body.data.slots[0];
+      const hueDifference = Math.abs(ColorService.hexToHsv(dye.hex).h - targetHue);
+      const expectedDistance = useOklab
+        ? ColorService.getDistanceForMethod(targetHex, dye.hex, 'oklab')
+        : Math.min(hueDifference, 360 - hueDifference);
+      expect(distance).toBeCloseTo(expectedDistance, 2);
+    });
   });
 
   it('returns runner-up companions when asked', async () => {
