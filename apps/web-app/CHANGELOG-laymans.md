@@ -2,6 +2,17 @@
 
 ---
 
+## Web-App Version 5.19.1 — December 14, 2026
+
+### Swatch Matcher and Palette Extractor
+
+- Switch languages and your reverse match updates with you. On beta, shared custom colors keep your latest matching settings, and pasting a color no longer overwrites a newer choice.
+- If you choose a second image or clear the first one while it loads, the first image stays out of your palette.
+
+### Privacy and Terms
+
+- The privacy guide explains how we count link previews even when browser analytics are off. We also clarified translations about saved edits, account recovery and when to report possible account access.
+
 ## Web-App Version 5.18.6 — December 7, 2026
 
 ### Swatch Matcher
