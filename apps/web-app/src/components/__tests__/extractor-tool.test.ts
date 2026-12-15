@@ -910,6 +910,77 @@ describe('ExtractorTool', () => {
       await waitForIdle();
     };
 
+    function holdDecodes() {
+      const images: HTMLImageElement[] = [];
+      globalThis.Image = class extends Image {
+        override set src(_value: string) {
+          images.push(this);
+        }
+      } as typeof Image;
+      return async (name: string) => {
+        const index = images.length;
+        rightPanel.dispatchEvent(dropEvent([new File(['x'], name, { type: 'image/png' })]));
+        await vi.waitFor(() => expect(images.length).toBe(index + 1));
+        return images[index];
+      };
+    }
+
+    it.each([true, false])(
+      'uses only the most recent selection (older decode first: %s)',
+      async (olderFirst) => {
+        const { ToastService } = await import('@services/index');
+        tool = mount();
+        const select = holdDecodes();
+        const older = await select('old.png');
+        const newer = await select('new.png');
+        if (olderFirst) older.onload?.(new Event('load'));
+        newer.onload?.(new Event('load'));
+        await waitForIdle();
+        if (!olderFirst) older.onload?.(new Event('load'));
+        expect(tool['currentImage']).toBe(newer);
+        expect(
+          vi.mocked(ToastService.success).mock.calls.filter(([v]) => v === 'matcher.imageLoaded')
+        ).toHaveLength(1);
+      }
+    );
+
+    it.each(['clear', 'destroy'])('ignores late image callbacks after %s', async (action) => {
+      const { ToastService } = await import('@services/index');
+      tool = mount();
+      await loadImage();
+      const delayed = await holdDecodes()('replacement.png');
+      if (action === 'clear') {
+        rightPanel
+          .querySelector<HTMLButtonElement>('button[aria-label="matcher.clearImage"]')!
+          .click();
+      } else {
+        tool.destroy();
+        tool = null;
+      }
+      vi.clearAllMocks();
+      delayed.onerror?.(new Event('error'));
+      delayed.onload?.(new Event('load'));
+      expect(ToastService.error).not.toHaveBeenCalled();
+      expect(ToastService.success).not.toHaveBeenCalled();
+    });
+
+    it('does not sample the previous canvas after Clear during the extraction frame', async () => {
+      tool = mount();
+      const image = await holdDecodes()('old.png');
+      const frames: FrameRequestCallback[] = [];
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb));
+      image.onload?.(new Event('load'));
+      expect(workspace().dataset.busy).toBeDefined();
+      rightPanel
+        .querySelector<HTMLButtonElement>('button[aria-label="matcher.clearImage"]')!
+        .click();
+      ctx.getImageData.mockClear();
+      for (const cb of frames.splice(0)) cb(0);
+      await flush();
+      expect(ctx.getImageData).not.toHaveBeenCalled();
+      expect(workspace().dataset.busy).toBeUndefined();
+    });
+
     /** The element ImageZoomController emits its events on. */
     const canvasWrapper = (): HTMLElement => {
       const canvas = rightPanel.querySelector('canvas');
