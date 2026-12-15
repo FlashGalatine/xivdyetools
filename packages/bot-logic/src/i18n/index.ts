@@ -3,7 +3,7 @@ export type {
   /** @public */ LocaleData,
   /** @public */ TranslatorLogger,
 } from './types.js';
-export { LOCALE_CODES } from './types.js';
+export { /** @public */ LOCALE_CODES } from './types.js';
 export { Translator, createTranslator } from './translator.js';
 
 /**
@@ -11,8 +11,8 @@ export { Translator, createTranslator } from './translator.js';
  * carry a private copy, and the copies drifted -- BUG-001 was exactly that.
  */
 export type {
-  LocaleInfo,
-  LocalePreferenceStore,
+  /** @public */ LocaleInfo,
+  /** @public */ LocalePreferenceStore,
   /** @public */ LocaleResolutionLogger,
 } from './locale-resolution.js';
 export {
