@@ -379,14 +379,44 @@ describe('moderation review binding (FINDING-017)', () => {
       expect(bodies[0].preset.content_revision).toBe(stored!.content_revision);
     });
 
-    it('sends no notification when the new row is gone by the time it is re-read', async () => {
+    it.each([
+      ['a moderator decision', "UPDATE presets SET status = 'approved'", 0, 0, null],
+      ['a change of owner', "UPDATE presets SET author_discord_id = 'next-owner'", 0, 0, null],
+      ['the claim window ending', '', 45, 0, { attempts: 0 }],
+      ['a superseded marker that has aged', "UPDATE presets SET status = 'approved'", 46, 0, { attempts: 0 }],
+      ['a superseded marker already claimed', "UPDATE presets SET status = 'approved'", 0, 1, { attempts: 1 }],
+    ] as const)('handles %s between capture and the delivery claim', async (_case, change, age, attempts, marker) => {
+      await seed('pending');
+      const { env: hookEnv, bodies } = envWithWebhook();
+      const { ctx: executionCtx, settle } = ctx();
+      d1.setBeforeStatement(({ sql, database }) => {
+        if (!sql.includes('UPDATE failed_notifications SET attempts = 1')) return;
+        if (change) database.exec(change);
+        database.prepare("UPDATE failed_notifications SET created_at = datetime('now', ?), attempts = ?")
+          .run(`-${age} seconds`, attempts);
+      });
+
+      const res = await app.request(
+        `/api/v1/presets/${presetId}`,
+        { method: 'PATCH', headers: headers(ownerId), body: JSON.stringify({ name: 'Edited for moderator review' }) },
+        hookEnv,
+        executionCtx,
+      );
+      await settle();
+
+      expect(res.status).toBe(200);
+      expect(bodies).toEqual([]);
+      expect(await d1.prepare('SELECT attempts FROM failed_notifications').first()).toEqual(marker);
+    });
+
+    it('sends no notification when the new row and its marker were deleted before delivery', async () => {
       const { env: hookEnv, bodies } = envWithWebhook();
       const { ctx: executionCtx, settle } = ctx();
       let deleted = false;
       d1.setBeforeStatement(({ sql, database }) => {
-        if (!deleted && sql.includes('SELECT * FROM presets WHERE id = ?')) {
+        if (!deleted && sql.includes('UPDATE failed_notifications SET attempts = 1')) {
           deleted = true;
-          database.exec('DELETE FROM votes; DELETE FROM presets;');
+          database.exec('DELETE FROM failed_notifications; DELETE FROM votes; DELETE FROM presets;');
         }
       });
 
@@ -413,16 +443,15 @@ describe('moderation review binding (FINDING-017)', () => {
       expect(bodies).toHaveLength(0);
     });
 
-    it('sends no notification when the edited row is gone by the time it is re-read', async () => {
+    it('sends no notification when the edited row and its marker were deleted before delivery', async () => {
       await seed('pending');
       const { env: hookEnv, bodies } = envWithWebhook();
       const { ctx: executionCtx, settle } = ctx();
-      let reads = 0;
       let deleted = false;
       d1.setBeforeStatement(({ sql, database }) => {
-        if (sql.includes('SELECT * FROM presets WHERE id = ?') && ++reads === 2) {
+        if (!deleted && sql.includes('UPDATE failed_notifications SET attempts = 1')) {
           deleted = true;
-          database.exec('DELETE FROM votes; DELETE FROM presets;');
+          database.exec('DELETE FROM failed_notifications; DELETE FROM votes; DELETE FROM presets;');
         }
       });
 

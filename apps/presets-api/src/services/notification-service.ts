@@ -1,26 +1,16 @@
 /**
  * Notification Service
- * Discord bot notification fan-out with retry/backoff, plus the
+ * Discord bot notification fan-out with an elapsed-time limit, plus the
  * failed_notifications dead-letter queue (write and read paths).
  *
  * REFACTOR-017 (2026-07-18 audit): extracted from handlers/presets.ts so the
- * retry and dead-letter logic is testable without the router, and so the
+ * delivery and dead-letter logic is testable without the router, and so the
  * dead-letter feature (previously split between presets.ts and moderation.ts)
  * has a single owner module.
  */
 
-import type { Env, PresetStatus, RetentionLogger } from '../types.js';
+import type { Env, PresetRow, PresetStatus, RetentionLogger } from '../types.js';
 import type { PresetSnapshot } from './preset-moderation-input.js';
-
-/**
- * FINDING-011 (2026-08-29 security audit): the slice of the logger
- * notifyDiscordBot needs for its own operational retry chatter — never the
- * payload it is retrying, which is what RetentionLogger below is declared
- * narrowly to keep out of these calls too.
- */
-interface NotificationLogger {
-  info(message: string, context?: Record<string, unknown>): void;
-}
 
 /** A new (or re-flagged) preset needing moderator eyes. */
 export interface PresetSubmissionNotification {
@@ -176,9 +166,7 @@ export interface DeadLetterRecord {
 /**
  * Reduce a notification to the row that outlives it.
  *
- * The single writer of `failed_notifications.payload`, deliberately: a new
- * call site cannot re-introduce the content by passing the payload straight
- * through, because the column is never bound to anything else.
+ * Deliberately project the same fields as the transactional submission marker.
  */
 export function toDeadLetterRecord(payload: PresetNotificationPayload): DeadLetterRecord {
   return payload.type === 'submission'
@@ -220,102 +208,137 @@ function toSqliteDateTime(epochMs: number): string {
   return new Date(epochMs).toISOString().replace('T', ' ').slice(0, 19);
 }
 
-/**
- * PRESETS-CRITICAL-003: Retry configuration for Discord notifications
- */
-const NOTIFICATION_RETRY_CONFIG = {
-  maxRetries: 3,
-  baseDelayMs: 1000, // 1 second
-  maxDelayMs: 10000, // 10 seconds
-};
+// waitUntil has a 30s window after the response. Leave time to finalize the
+// durable marker, even when the binding never honors its abort signal.
+const NOTIFICATION_DEADLINE_MS = 10_000;
+const NOTICE_READY_FOR_REVIEW = "(delivery_pending = 0 OR created_at <= datetime('now', '-1 minute'))";
 
-/**
- * Sleep for a specified duration
- */
-function sleep(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms));
+export type SubmissionModerationStatus = PresetSubmissionNotification['preset']['moderation_status'];
+
+/** Commit the guarded preset write and its loss record as one transaction. */
+export async function capturePresetNotification(
+  db: D1Database,
+  write: D1PreparedStatement,
+  presetId: string,
+  moderationStatus: SubmissionModerationStatus,
+): Promise<{ row: PresetRow; deliveryId: number } | null> {
+  // changes() belongs to the preceding statement on this batch's connection.
+  // The final SELECT sees the AFTER UPDATE trigger's revision and observes
+  // the write's guard. The only persisted copy of the text is in the preset.
+  const [, marker, snapshot] = await db.batch<PresetRow>([
+    write,
+    db.prepare(`INSERT INTO failed_notifications (payload, error, delivery_pending)
+      SELECT json_object('type', 'submission', 'preset_id', id, 'moderation_status', ?, 'content_revision', content_revision),
+        'Discord delivery outcome unknown. Check the moderation channel before reposting.', 1
+      FROM presets WHERE id = ? AND changes() > 0`).bind(moderationStatus, presetId),
+    db.prepare('SELECT * FROM presets WHERE id = ? AND changes() > 0').bind(presetId),
+  ]);
+  const row = snapshot.results[0];
+  return row ? { row, deliveryId: marker.meta.last_row_id } : null;
+}
+
+class NotificationDeliveryError extends Error {
+  constructor(message: string, readonly attempts = 1) {
+    super(message);
+  }
 }
 
 /**
- * Calculate exponential backoff delay with jitter
- */
-function getBackoffDelay(attempt: number): number {
-  const delay = Math.min(
-    NOTIFICATION_RETRY_CONFIG.baseDelayMs * Math.pow(2, attempt),
-    NOTIFICATION_RETRY_CONFIG.maxDelayMs
-  );
-  // Add jitter (±25%) to prevent thundering herd
-  return delay * (0.75 + Math.random() * 0.5);
-}
-
-/**
- * Notify the Discord worker about a new preset submission
- * Uses Cloudflare Service Binding for Worker-to-Worker communication (avoids error 1042)
- *
- * PRESETS-CRITICAL-003: Now includes retry with exponential backoff
- * Retries up to 3 times on transient failures
+ * The receiver cannot deduplicate. A rejection, timeout or 5xx may follow a
+ * successful Discord post, so every failure goes to manual review.
  */
 export async function notifyDiscordBot(
   env: Env,
   payload: PresetNotificationPayload,
-  logger?: NotificationLogger
-): Promise<void> {
-  // Check if service binding is configured
+  claim?: () => Promise<boolean>,
+): Promise<boolean> {
   if (!env.DISCORD_WORKER || !env.INTERNAL_WEBHOOK_SECRET) {
-    (logger ?? console).info('Discord worker binding not configured, skipping notification');
-    return;
+    throw new NotificationDeliveryError('Discord notification binding is unavailable', 0);
   }
 
-  let lastError: Error | null = null;
+  const abort = new AbortController();
+  let attempts = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new NotificationDeliveryError('Discord notification timed out. Check the channel before reposting.', attempts));
+      abort.abort();
+    }, NOTIFICATION_DEADLINE_MS);
+  });
+  try {
+    const binding = env.DISCORD_WORKER;
+    const delivery = async () => {
+      if (claim && (!(await claim()) || abort.signal.aborted)) return false;
+      attempts = 1;
+      const response = await binding.fetch(new Request('https://internal/webhooks/preset-submission', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${env.INTERNAL_WEBHOOK_SECRET}`,
+        },
+        body: JSON.stringify(payload),
+        signal: abort.signal,
+      }));
+      // Even stream cancellation can stall. Use only the status and never
+      // wait for, log, or store the response body.
+      void response.body?.cancel().catch(() => {});
+      if (!response.ok) throw new NotificationDeliveryError(`Discord worker returned ${response.status}`);
+      return true;
+    };
+    return await Promise.race([delivery(), deadline]);
+  } catch (error) {
+    if (error instanceof NotificationDeliveryError) throw error;
+    throw new NotificationDeliveryError('Discord delivery could not be confirmed. Check the channel before reposting.', attempts);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
-  for (let attempt = 0; attempt <= NOTIFICATION_RETRY_CONFIG.maxRetries; attempt++) {
+/** Finalize a committed marker. If D1 fails, the marker becomes reviewable on age. */
+export async function deliverCapturedPresetNotification(
+  env: Env,
+  deliveryId: number,
+  payload: PresetSubmissionNotification,
+  logger?: RetentionLogger,
+): Promise<void> {
+  try {
+    let failure: NotificationDeliveryError | undefined;
     try {
-      // Use service binding for direct Worker-to-Worker communication
-      // The hostname is ignored - only the path matters
-      const response = await env.DISCORD_WORKER.fetch(
-        new Request('https://internal/webhooks/preset-submission', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${env.INTERNAL_WEBHOOK_SECRET}`,
-          },
-          body: JSON.stringify(payload),
-        })
-      );
-
-      if (response.ok) {
-        if (attempt > 0) {
-          (logger ?? console).info(`Discord notification succeeded on retry ${attempt}`);
-        }
-        return; // Success!
-      }
-
-      // Non-retryable errors (4xx client errors)
-      if (response.status >= 400 && response.status < 500) {
-        throw new Error(`Discord worker returned ${response.status}: ${await response.text()}`);
-      }
-
-      // Server error - will retry
-      lastError = new Error(`Discord worker returned ${response.status}`);
+      const delivered = await notifyDiscordBot(env, payload, async () => {
+        // Reserve enough time for delivery before the record becomes visible
+        // for manual review. A later edit with the same status and owner does
+        // not supersede this embed. It carries its own guarded revision.
+        const unclaimed = `id = ? AND delivery_pending = 1 AND attempts = 0 AND resolved_at IS NULL
+          AND created_at > datetime('now', '-45 seconds')`;
+        const currentPreset = `EXISTS (SELECT 1 FROM presets
+          WHERE id = ? AND status = ? AND author_discord_id = ?)`;
+        const { id, status, author_discord_id } = payload.preset;
+        const values = [deliveryId, id, status, author_discord_id];
+        const [claim] = await env.DB.batch([
+          env.DB.prepare(`UPDATE failed_notifications SET attempts = 1
+            WHERE ${unclaimed} AND ${currentPreset}`).bind(...values),
+          env.DB.prepare(`DELETE FROM failed_notifications
+            WHERE ${unclaimed} AND NOT ${currentPreset}`).bind(...values),
+        ]);
+        return claim.meta.changes > 0;
+      });
+      if (!delivered) return;
     } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
-
-      // Don't retry on non-network errors
-      if (lastError.message.includes('returned 4')) {
-        throw lastError;
-      }
+      failure = error instanceof NotificationDeliveryError
+        ? error
+        : new NotificationDeliveryError('Discord delivery could not be confirmed.');
     }
-
-    // If we have more retries, wait before trying again
-    if (attempt < NOTIFICATION_RETRY_CONFIG.maxRetries) {
-      const delay = getBackoffDelay(attempt);
-      (logger ?? console).info(`Discord notification failed, retrying in ${Math.round(delay)}ms (attempt ${attempt + 1}/${NOTIFICATION_RETRY_CONFIG.maxRetries})`);
-      await sleep(delay);
+    if (failure) {
+      await env.DB.prepare(`UPDATE failed_notifications SET error = ?, attempts = ?, delivery_pending = 0
+        WHERE id = ? AND delivery_pending = 1 AND resolved_at IS NULL`)
+        .bind(failure.message, failure.attempts, deliveryId).run();
+    } else {
+      await env.DB.prepare('DELETE FROM failed_notifications WHERE id = ? AND delivery_pending = 1 AND resolved_at IS NULL')
+        .bind(deliveryId).run();
     }
+  } catch {
+    (logger ?? console).warn('[preset notification] could not finalize delivery', { presetId: payload.preset.id });
   }
-
-  // All retries exhausted
-  throw lastError || new Error('Discord notification failed after all retries');
 }
 
 /**
@@ -387,36 +410,39 @@ export async function pruneFailedNotifications(
 
 /**
  * BUG-015: Store failed notification in dead-letter table for later review.
- * Called from .catch() blocks when notifyDiscordBot() fails after all retries.
+ * Called when a preview-image notification cannot be confirmed.
  * Insert is best-effort — failures here are logged but do not propagate.
  *
  * FINDING-017: the row keeps only `toDeadLetterRecord(payload)` — the preset id
  * and the notification type — not the author id, the author name or the preset
- * text the notification carried; and ageing rows are pruned first.
+ * text the notification carried. Pruning follows the write so it cannot
+ * delay retaining a missed notification.
  */
 export async function storeFailedNotification(
   db: D1Database,
   payload: PresetNotificationPayload,
   error: unknown,
   logger?: RetentionLogger,
-  retries: number = NOTIFICATION_RETRY_CONFIG.maxRetries
 ): Promise<void> {
-  await pruneFailedNotifications(db, logger);
-
   try {
+    const record = toDeadLetterRecord(payload);
+    // Guard the INSERT itself so a failed in-flight delivery cannot recreate
+    // a dead letter after the preset-delete transaction removed it.
     await db
       .prepare(
-        'INSERT INTO failed_notifications (payload, error, attempts) VALUES (?, ?, ?)'
+        `INSERT INTO failed_notifications (payload, error, attempts)
+         SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM presets WHERE id = ?)`
       )
       .bind(
-        JSON.stringify(toDeadLetterRecord(payload)),
+        JSON.stringify(record),
         error instanceof Error ? error.message : String(error),
-        retries + 1
+        error instanceof NotificationDeliveryError ? error.attempts : 1,
+        record.preset_id,
       )
       .run();
   } catch (insertErr) {
-    // Best-effort — a failed insert must not fail the caller, whose retries
-    // have already been exhausted. FINDING-011 (review fix): log the
+    // Best-effort — a failed insert must not fail the caller. FINDING-011
+    // (review fix): log the
     // failure's error NAME only, never its message — a D1 error can quote
     // the failing SQL statement, and the statement text is exactly the
     // payload this table is no longer allowed to carry. `(logger ?? console)`
@@ -426,6 +452,7 @@ export async function storeFailedNotification(
       cause: insertErr instanceof Error ? insertErr.name : 'unknown',
     });
   }
+  await pruneFailedNotifications(db, logger);
 }
 
 /** One dead letter as a moderator sees it. */
@@ -516,8 +543,8 @@ export async function listFailedNotifications(
 
   const columns = 'id, payload, error, attempts, created_at, resolved_at';
   const query = includeResolved
-    ? `SELECT ${columns} FROM failed_notifications ORDER BY created_at DESC LIMIT 50`
-    : `SELECT ${columns} FROM failed_notifications WHERE resolved_at IS NULL ORDER BY created_at DESC LIMIT 50`;
+    ? `SELECT ${columns} FROM failed_notifications WHERE ${NOTICE_READY_FOR_REVIEW} ORDER BY created_at DESC LIMIT 50`
+    : `SELECT ${columns} FROM failed_notifications WHERE resolved_at IS NULL AND ${NOTICE_READY_FOR_REVIEW} ORDER BY created_at DESC LIMIT 50`;
 
   try {
     const result = await db.prepare(query).all<FailedNotificationRow>();
@@ -562,7 +589,7 @@ export async function resolveFailedNotification(
 
   const result = await db
     .prepare(
-      "UPDATE failed_notifications SET resolved_at = datetime('now') WHERE id = ? AND resolved_at IS NULL"
+      `UPDATE failed_notifications SET resolved_at = datetime('now') WHERE id = ? AND resolved_at IS NULL AND ${NOTICE_READY_FOR_REVIEW}`
     )
     .bind(id)
     .run();

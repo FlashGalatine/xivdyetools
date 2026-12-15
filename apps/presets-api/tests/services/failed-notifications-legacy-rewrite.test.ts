@@ -55,6 +55,23 @@ const currentSubmission = JSON.stringify({
   content_revision: 3,
 });
 
+it('migration 0020 leaves existing rows and their unresolved index usable', async () => {
+  const d1 = new SqliteD1(read('../../migrations/0005_failed_notifications.sql'));
+  try {
+    d1.database.prepare('INSERT INTO failed_notifications (payload, error, attempts) VALUES (?, ?, 4)')
+      .run(currentSubmission, 'original failure');
+    d1.database.exec(read('../../migrations/0020_notification_delivery_pending.sql'));
+    expect(d1.database.prepare('SELECT delivery_pending FROM failed_notifications').get()).toEqual({ delivery_pending: 0 });
+    expect(d1.database.prepare("SELECT name FROM sqlite_master WHERE name = 'idx_failed_notifications_unresolved'").get()).toBeDefined();
+    expect(await listFailedNotifications(d1 as unknown as D1Database, false)).toMatchObject([
+      { preset_id: 'preset-current', error: 'original failure', attempts: 4 },
+    ]);
+    expect(() => d1.database.prepare('UPDATE failed_notifications SET delivery_pending = 2').run()).toThrow(/CHECK constraint failed/);
+  } finally {
+    d1.close();
+  }
+});
+
 describe('legacy dead-letter rewrite (one-off rollout SQL)', () => {
   let d1: SqliteD1;
 

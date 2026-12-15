@@ -67,20 +67,19 @@ describe('notifyDiscordBot default Fetch binding protocol', () => {
     const bodies: unknown[] = [];
     const fetch = vi.fn(async (request: Request) => {
       requests.push(request);
-      // Consume the actual Request, so retries must construct a fresh body.
+      // Consume the actual Request to verify the wire payload.
       bodies.push(await request.json());
       return new Response(null, { status: 200 });
     });
     const env = {
       DISCORD_WORKER: { fetch }, INTERNAL_WEBHOOK_SECRET: secret,
     } as unknown as Env;
-    const logger = { info: vi.fn() };
-    return { env, fetch, requests, bodies, logger };
+    return { env, fetch, requests, bodies };
   }
 
   it.each(cases)('sends %s unchanged to the existing default webhook', async (_name, payload) => {
     const h = harness();
-    await notifyDiscordBot(h.env, payload, h.logger);
+    await notifyDiscordBot(h.env, payload);
     expect(h.fetch).toHaveBeenCalledTimes(1);
     expect(h.requests[0].url).toBe('https://internal/webhooks/preset-submission');
     expect(h.requests[0].method).toBe('POST');
@@ -90,63 +89,85 @@ describe('notifyDiscordBot default Fetch binding protocol', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it.each(cases)('retries a transient %s failure with its complete payload', async (_name, payload) => {
+  it.each(cases)('does not replay an ambiguous %s failure', async (_name, payload) => {
     const h = harness();
     const capture = h.fetch.getMockImplementation()!;
     h.fetch.mockImplementationOnce(async request => {
       await capture(request);
-      return new Response(null, { status: 503 });
+      return new Response(null, { status: 502 });
     });
-    const result = notifyDiscordBot(h.env, payload, h.logger).then(() => null, error => error);
+    const result = notifyDiscordBot(h.env, payload).then(() => null, error => error);
     await vi.runAllTimersAsync();
-    expect(await result).toBeNull();
-    expect(h.fetch).toHaveBeenCalledTimes(2);
-    expect(h.requests[0]).not.toBe(h.requests[1]);
-    expect(h.bodies).toEqual([payload, payload]);
-    for (const request of h.requests) {
-      expect(request.url).toBe('https://internal/webhooks/preset-submission');
-      expect(request.method).toBe('POST');
-      expect(request.headers.get('Authorization')).toBe(`Bearer ${secret}`);
-    }
-    expect(h.logger.info).toHaveBeenCalledWith('Discord notification succeeded on retry 1');
+    expect(await result).toMatchObject({ message: expect.stringContaining('502') });
+    expect(h.fetch).toHaveBeenCalledTimes(1);
+    expect(h.bodies).toEqual([payload]);
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('retries a network failure and preserves the submission body', async () => {
+  it('does not replay a rejected binding call that may already have posted', async () => {
     const h = harness();
     h.fetch.mockRejectedValueOnce(new Error('binding unavailable'));
-    const result = notifyDiscordBot(h.env, submission, h.logger).then(() => null, error => error);
+    const result = notifyDiscordBot(h.env, submission).then(() => null, error => error);
     await vi.runAllTimersAsync();
-    expect(await result).toBeNull();
-    expect(h.fetch).toHaveBeenCalledTimes(2);
-    expect(h.bodies).toEqual([submission]);
+    expect(await result).toBeInstanceOf(Error);
+    expect(h.fetch).toHaveBeenCalledTimes(1);
+    expect(h.bodies).toEqual([]);
   });
 
   it('rejects a permanent 4xx without scheduling a retry', async () => {
     const h = harness();
     h.fetch.mockResolvedValue(new Response('Unauthorized', { status: 401 }));
-    await expect(notifyDiscordBot(h.env, edit, h.logger)).rejects.toThrow(
-      'Discord worker returned 401: Unauthorized',
+    await expect(notifyDiscordBot(h.env, edit)).rejects.toThrow(
+      'Discord worker returned 401',
     );
     expect(h.fetch).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('rejects after the initial attempt plus three transient retries', async () => {
+  it('aborts a binding that never settles and clears its timer', async () => {
     const h = harness();
-    const capture = h.fetch.getMockImplementation()!;
-    h.fetch.mockImplementation(async request => {
-      await capture(request);
-      return new Response(null, { status: 503 });
+    h.fetch.mockImplementation(request => {
+      h.requests.push(request);
+      return new Promise(() => {});
     });
-    const failure = expect(notifyDiscordBot(h.env, preview, h.logger)).rejects.toThrow(
-      'Discord worker returned 503',
-    );
-    await vi.runAllTimersAsync();
-    await failure;
-    expect(h.fetch).toHaveBeenCalledTimes(4);
-    expect(h.bodies).toEqual([preview, preview, preview, preview]);
-    expect(new Set(h.requests).size).toBe(4);
+    const complete = vi.fn();
+    const result = notifyDiscordBot(h.env, preview).then(complete, complete);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(complete).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(/timed out/i) }));
+    await result;
+    expect(h.requests[0].signal.aborted).toBe(true);
+    expect(h.fetch).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('does not send if the delivery claim resolves after the deadline', async () => {
+    const h = harness();
+    let claim!: (allowed: boolean) => void;
+    const recorded = new Promise<boolean>(resolve => { claim = resolve; });
+    const failed = expect(notifyDiscordBot(h.env, submission, () => recorded)).rejects.toMatchObject({ attempts: 0 });
+    await vi.advanceTimersByTimeAsync(15_000);
+    await failed;
+    claim(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.fetch).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([200, 401, 503])('handles status %i without waiting for the response body', async status => {
+    const h = harness();
+    const cancel = vi.fn(() => new Promise<void>(() => {}));
+    const body = new ReadableStream({ pull: () => new Promise<void>(() => {}), cancel });
+    h.fetch.mockResolvedValue(new Response(body, { status }));
+    const complete = vi.fn();
+    await vi.advanceTimersByTimeAsync(0);
+    const result = notifyDiscordBot(h.env, preview).then(complete, complete);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(complete).toHaveBeenCalledWith(status === 200
+      ? true
+      : expect.objectContaining({ message: expect.stringContaining(String(status)) }));
+    await result;
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(h.fetch).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
   });
 });

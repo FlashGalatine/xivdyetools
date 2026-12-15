@@ -16,7 +16,7 @@ import {
     authHeaders,
     createTestJWT,
     useCleanPerspective,
-    withPresetRereadRow,
+    withPresetMutationSnapshot,
 } from '../test-utils';
 
 type Variables = {
@@ -41,7 +41,7 @@ describe('PresetsHandler', () => {
     beforeEach(() => {
         resetCategoryCache(); // Reset category cache to prevent cross-test pollution
         mockDb = createMockD1Database();
-        withPresetRereadRow(mockDb);
+        withPresetMutationSnapshot(mockDb);
         env = createMockEnv({ DB: mockDb as unknown as D1Database });
 
         app = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -1100,8 +1100,8 @@ describe('PresetsHandler', () => {
             expect(res.status).toBe(201);
             // Wait for notification + dead-letter storage
             await Promise.allSettled(waitUntilPromises);
-            // Discord worker should have been called (retries)
-            expect(mockDiscordWorker.fetch).toHaveBeenCalled();
+            expect(mockDiscordWorker.fetch).toHaveBeenCalledOnce();
+            expect(mockDb._queries.join(' ')).toContain('UPDATE failed_notifications SET error');
 
             // Clean up test patterns
             const { _resetPatternsForTesting } = await import('../../src/services/moderation-service');
@@ -3494,12 +3494,8 @@ describe('PresetsHandler', () => {
 
         it('still returns 201 when the notification call fails (non-blocking)', async () => {
             const { waitUntilPromises, mockExecutionCtx } = notificationHarness();
-            // 4xx, not 5xx: notifyDiscordBot treats server errors as transient
-            // and retries three times with real backoff sleeps, which blows the
-            // 5 s test timeout. A client error is non-retryable, so the failure
-            // surfaces immediately — and "non-blocking" is what we're asserting.
             const mockDiscordWorker = {
-                fetch: vi.fn().mockResolvedValue(new Response('Bad Request', { status: 400 })),
+                fetch: vi.fn().mockResolvedValue(new Response(null, { status: 502 })),
             };
             const envWithFailingDiscord = createMockEnv({
                 DB: mockDb as unknown as D1Database,
@@ -3512,14 +3508,8 @@ describe('PresetsHandler', () => {
             expect(res.status).toBe(201);
             // The failure has to happen for the assertion to mean anything.
             await Promise.allSettled(waitUntilPromises);
-            expect(mockDiscordWorker.fetch).toHaveBeenCalled();
-            // BUG-015: a failed notification is not just swallowed -- the .catch
-            // in the submit handler persists it for moderator review. Without
-            // this line the test cannot fail: deleting that whole catch block
-            // left both this file and the full app suite green (verified by
-            // mutation on 2026-09-02), so "non-blocking" was the only thing
-            // being asserted and the dead-letter path had no coverage at all.
-            expect(mockDb._queries.join(' ')).toContain('INSERT INTO failed_notifications');
+            expect(mockDiscordWorker.fetch).toHaveBeenCalledOnce();
+            expect(mockDb._queries.join(' ')).toContain('UPDATE failed_notifications SET error');
         });
     });
 

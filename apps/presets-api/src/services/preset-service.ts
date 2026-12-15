@@ -13,6 +13,7 @@ import type {
   PresetPreviousValues,
   PresetEditRequest,
 } from '../types.js';
+import { capturePresetNotification, type SubmissionModerationStatus } from './notification-service.js';
 
 /**
  * BUG-002 FIX: Minimal logger interface for structured corruption logging.
@@ -415,17 +416,20 @@ export async function findDuplicatePreset(
   return row ? rowToPreset(row) : null;
 }
 
-/**
- * Create a new preset
- */
+interface PresetNotificationCapture {
+  deliveryId: number;
+  contentRevision: number;
+}
+
+/** Create a new preset and its record for review if Discord delivery fails. */
 export async function createPreset(
   db: D1Database,
   submission: PresetSubmission,
   authorDiscordId: string,
   authorName: string,
-  status: 'approved' | 'pending' = 'approved',
-  id: string = crypto.randomUUID()
-): Promise<CommunityPreset> {
+  status: 'approved' | 'pending',
+  id: string,
+): Promise<{ preset: CommunityPreset; notification: PresetNotificationCapture }> {
   const now = new Date().toISOString();
   const dyeSignature = generateDyeSignature(submission.dyes);
 
@@ -437,7 +441,7 @@ export async function createPreset(
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?, ?, ?, ?)
   `;
 
-  await db
+  const insert = db
     .prepare(query)
     .bind(
       id,
@@ -454,27 +458,13 @@ export async function createPreset(
       dyeSignature,
       submission.example_link ?? null,
       JSON.stringify(submission.secondary_categories ?? [])
-    )
-    .run();
+    );
 
+  const captured = await capturePresetNotification(db, insert, id, status === 'pending' ? 'flagged' : 'clean');
+  if (!captured) throw new Error('Preset insert did not produce a notification capture');
   return {
-    id,
-    name: submission.name,
-    description: submission.description,
-    category_id: submission.category_id,
-    secondary_categories: submission.secondary_categories ?? [],
-    dyes: submission.dyes,
-    tags: submission.tags,
-    author_discord_id: authorDiscordId,
-    author_name: authorName,
-    vote_count: 0,
-    status,
-    is_curated: false,
-    created_at: now,
-    updated_at: now,
-    dye_signature: dyeSignature,
-    example_link: submission.example_link ?? null,
-    preview_image_status: 'none',
+    preset: rowToPreset(captured.row),
+    notification: { contentRevision: captured.row.content_revision, deliveryId: captured.deliveryId },
   };
 }
 
@@ -703,8 +693,9 @@ export async function updatePreset(
   expected: { authorId: string; contentRevision: number },
   updates: PresetEditRequest,
   previousValues?: PresetPreviousValues | null,
-  newStatus?: 'approved' | 'pending'
-): Promise<CommunityPreset | null> {
+  newStatus?: 'approved' | 'pending',
+  moderationStatus?: SubmissionModerationStatus,
+): Promise<{ preset: CommunityPreset; notification?: PresetNotificationCapture } | null> {
   const now = new Date().toISOString();
 
   // Build dynamic UPDATE query based on provided fields
@@ -762,16 +753,20 @@ export async function updatePreset(
   // Add WHERE clause
   params.push(id, expected.authorId, expected.contentRevision);
 
-  // OPT-013 (2026-07-18 audit): RETURNING * instead of a re-read — halves the
-  // D1 round trips and guarantees the returned entity reflects exactly this
-  // request's write rather than a concurrent writer's
   const query = `
     UPDATE presets
     SET ${setClauses.join(', ')}
     WHERE id = ? AND author_discord_id = ? AND content_revision = ?
-    RETURNING *
   `;
 
-  const row = await db.prepare(query).bind(...params).first<PresetRow>();
-  return row ? rowToPreset(row) : null;
+  if (moderationStatus) {
+    const write = db.prepare(query).bind(...params);
+    const captured = await capturePresetNotification(db, write, id, moderationStatus);
+    return captured ? {
+      preset: rowToPreset(captured.row),
+      notification: { contentRevision: captured.row.content_revision, deliveryId: captured.deliveryId },
+    } : null;
+  }
+  const row = await db.prepare(`${query} RETURNING *`).bind(...params).first<PresetRow>();
+  return row ? { preset: rowToPreset(row) } : null;
 }

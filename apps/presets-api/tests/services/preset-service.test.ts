@@ -544,51 +544,32 @@ describe('PresetService', () => {
     // ============================================
 
     describe('createPreset', () => {
-        it('should create preset with correct fields', async () => {
-            const db = createMockD1Database();
-            const submission = createMockSubmission();
+        let sqlite: SqliteD1;
+        let db: D1Database;
+        beforeEach(() => {
+            sqlite = new SqliteD1(readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8'));
+            db = sqlite as unknown as D1Database;
+        });
+        afterEach(() => sqlite.close());
 
-            const result = await createPreset(db, submission, 'user-123', 'TestUser', 'approved');
-
-            expect(result.name).toBe(submission.name);
-            expect(result.description).toBe(submission.description);
-            expect(result.category_id).toBe(submission.category_id);
-            expect(result.dyes).toEqual(submission.dyes);
-            expect(result.tags).toEqual(submission.tags);
-            expect(result.author_discord_id).toBe('user-123');
-            expect(result.author_name).toBe('TestUser');
-            expect(result.status).toBe('approved');
-            expect(result.vote_count).toBe(0);
-            expect(result.is_curated).toBe(false);
+        it('creates a preset with the submitted fields and a matching capture', async () => {
+            const submission = createMockSubmission({ category_id: 'jobs', dyes: [5, 3, 1] });
+            const id = crypto.randomUUID();
+            const { preset, notification } = await createPreset(db, submission, 'user-123', 'TestUser', 'approved', id);
+            expect(preset).toMatchObject({
+                id, name: submission.name, description: submission.description, category_id: submission.category_id,
+                dyes: submission.dyes, tags: submission.tags, author_discord_id: 'user-123', author_name: 'TestUser',
+                status: 'approved', vote_count: 0, is_curated: false, dye_signature: '[1,3,5]',
+            });
+            expect(notification.contentRevision).toBe(0);
+            const marker = await db.prepare('SELECT id, delivery_pending FROM failed_notifications').first();
+            expect(marker).toEqual({ id: notification.deliveryId, delivery_pending: 1 });
         });
 
-        it('should generate UUID for new preset', async () => {
-            const db = createMockD1Database();
-            const submission = createMockSubmission();
-
-            const result = await createPreset(db, submission, 'user-123', 'TestUser');
-
-            expect(result.id).toBeDefined();
-            expect(typeof result.id).toBe('string');
-            expect(result.id.length).toBeGreaterThan(0);
-        });
-
-        it('should generate dye signature', async () => {
-            const db = createMockD1Database();
-            const submission = createMockSubmission({ dyes: [5, 3, 1] });
-
-            const result = await createPreset(db, submission, 'user-123', 'TestUser');
-
-            expect(result.dye_signature).toBe('[1,3,5]');
-        });
-
-        it('should set pending status if specified', async () => {
-            const db = createMockD1Database();
-            const submission = createMockSubmission();
-
-            const result = await createPreset(db, submission, 'user-123', 'TestUser', 'pending');
-
-            expect(result.status).toBe('pending');
+        it('sets pending status if specified', async () => {
+            const submission = createMockSubmission({ category_id: 'jobs' });
+            const { preset } = await createPreset(db, submission, 'user-123', 'TestUser', 'pending', 'pending-id');
+            expect(preset.status).toBe('pending');
         });
     });
 

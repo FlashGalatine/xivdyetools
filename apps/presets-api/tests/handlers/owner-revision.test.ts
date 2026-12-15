@@ -138,14 +138,21 @@ describe('owner preset edit revision contract', () => {
   it('allows exactly one of two owner requests that both read the original revision', async () => {
     await seedPreset();
     let second: Promise<Response> | undefined;
-    interleaveFirstOwnerUpdate(async () => {
-      second = ownerPatch({ tags: ['second-owner-edit'] });
-      await second;
+    const executeBatch = d1.batch.bind(d1);
+    vi.spyOn(d1, 'batch').mockImplementation(async (statements) => {
+      // The owner read has completed, but the capture transaction has not
+      // started. The second request can read the original revision and win.
+      if (!second && statements.length === 3) {
+        second = ownerPatch({ tags: ['second-owner-edit'] });
+        await second;
+      }
+      return executeBatch(statements);
     });
 
     const first = await ownerPatch({ tags: ['first-owner-edit'] });
 
-    expect([first.status, (await second!).status].sort()).toEqual([200, 409]);
+    expect(first.status).toBe(409);
+    expect((await second!)?.status).toBe(200);
     expect(await presetState()).toMatchObject({ tags: '["second-owner-edit"]' });
   });
 
