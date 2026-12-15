@@ -271,6 +271,7 @@
     "voteFailed": "无法处理投票。",
     "edit": {
       "noFields": "请至少提供一个要更新的字段。",
+      "dyeGap": "请先为 `dye{position}` 指定染剂。",
       "notOwner": "您只能编辑自己的预设。",
       "invalidDye": "无效的染剂：{name}",
       "dyeCount": "预设必须包含 3-6 种染剂。",

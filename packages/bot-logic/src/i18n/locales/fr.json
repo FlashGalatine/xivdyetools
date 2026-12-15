@@ -271,6 +271,7 @@
     "voteFailed": "Impossible de traiter le vote.",
     "edit": {
       "noFields": "Veuillez indiquer au moins un champ à modifier.",
+      "dyeGap": "Renseignez d’abord `dye{position}` avant d’ajouter des teintures aux emplacements suivants.",
       "notOwner": "Vous ne pouvez modifier que vos propres préréglages.",
       "invalidDye": "Teinture invalide : {name}",
       "dyeCount": "Un préréglage doit contenir de 3 à 6 teintures.",
