@@ -824,32 +824,35 @@ async function processEditCommand(
       // Start with existing dyes
       const newDyeIds: number[] = [...existingPreset.dyes];
 
-      // Replace any specified positions (stored dyes are stainIDs — send the
-      // same key back, never the legacy `dye.id`)
+      // Replace existing slots or extend the stainID array one slot at a time.
       for (let i = 0; i < 6; i++) {
         const dyeName = updates.dyeNames[i];
-        if (dyeName) {
-          const dyes = searchDyesByName(dyeName, t.getLocale());
-          const stainId = dyes[0]?.stainID;
-          if (stainId != null) {
-            if (i < newDyeIds.length) {
-              newDyeIds[i] = stainId;
-            } else {
-              newDyeIds.push(stainId);
-            }
-          } else {
-            await safeEditOriginalResponse(env.DISCORD_CLIENT_ID, interaction.token, {
-              embeds: [
-                errorEmbed(
-                  t.t('common.error'),
-                  // FINDING-019: typed option value echoed into a public embed
-                  t.t('preset.edit.invalidDye', { name: sanitizeEmbedText(dyeName, 100) }),
-                ),
-              ],
-            });
-            return;
-          }
+        if (!dyeName) continue;
+
+        if (i > newDyeIds.length) {
+          await safeEditOriginalResponse(env.DISCORD_CLIENT_ID, interaction.token, {
+            embeds: [
+              errorEmbed(t.t('common.error'), t.t('preset.edit.dyeGap', { position: newDyeIds.length + 1 })),
+            ],
+          });
+          return;
         }
+
+        const dyes = searchDyesByName(dyeName, t.getLocale());
+        const stainId = dyes[0]?.stainID;
+        if (stainId == null) {
+          await safeEditOriginalResponse(env.DISCORD_CLIENT_ID, interaction.token, {
+            embeds: [
+              errorEmbed(
+                t.t('common.error'),
+                // FINDING-019: typed option value echoed into a public embed
+                t.t('preset.edit.invalidDye', { name: sanitizeEmbedText(dyeName, 100) }),
+              ),
+            ],
+          });
+          return;
+        }
+        newDyeIds[i] = stainId;
       }
 
       // Validate dye count (3-6, the API's own bounds)

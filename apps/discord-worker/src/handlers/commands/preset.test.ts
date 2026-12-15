@@ -207,6 +207,7 @@ const translator = {
       'preset.loadRandomFailed': 'Failed to load random preset.',
       'preset.edit.notOwner': 'You can only edit your own presets.',
       'preset.edit.invalidDye': 'Invalid dye: {name}',
+      'preset.edit.dyeGap': 'Fill in `dye{position}` before adding dyes to later slots.',
       'preset.edit.dyeCount': 'Preset must have 3-6 dyes.',
       'preset.edit.updatedPending': 'Preset Updated - Pending Review',
       'preset.edit.updated': 'Preset Updated',
@@ -1166,6 +1167,50 @@ describe('/preset command', () => {
         expect.anything(),
         expect.anything(),
       );
+    });
+
+    it('applies a replacement and contiguous appends in dye slot order', async () => {
+      mockGetMyPreset.mockResolvedValueOnce({ ...mockPreset, dyes: [11, 12, 13] });
+      const interaction = editInteraction(PRESET_ID);
+      interaction.data!.options![0].options!.push(
+        { name: 'dye6', type: 3, value: 'Rolanberry Red' },
+        { name: 'dye1', type: 3, value: 'Snow White' },
+        { name: 'dye5', type: 3, value: 'Soot Black' },
+        { name: 'dye4', type: 3, value: 'Canary Yellow' },
+      );
+
+      await handlePresetCommand(interaction, env, ctx);
+      await settleBackgroundWork();
+
+      expect(mockEditPreset).toHaveBeenCalledWith(
+        env, PRESET_ID, { name: 'Updated Name', dyes: [14, 12, 13, 16, 15, 11] }, 'user-1', 'Tester',
+      );
+    });
+
+    it.each([
+      { fillFourth: false, firstMissing: 'dye4' },
+      { fillFourth: true, firstMissing: 'dye5' },
+    ])('refuses a sparse update and asks for $firstMissing', async ({ fillFourth, firstMissing }) => {
+      mockGetMyPreset.mockResolvedValueOnce({ ...mockPreset, dyes: [11, 12, 13] });
+      const interaction = editInteraction(PRESET_ID);
+      const options = interaction.data!.options![0].options!;
+      options.push({ name: 'dye6', type: 3, value: 'Canary Yellow' });
+      if (fillFourth) options.push({ name: 'dye4', type: 3, value: 'Snow White' });
+
+      const res = await handlePresetCommand(interaction, env, ctx);
+      await settleBackgroundWork();
+
+      expect(await res.json()).toEqual({ type: 5, data: { flags: 64 } });
+      expect(mockEditOriginalResponse).toHaveBeenCalledWith(
+        env.DISCORD_CLIENT_ID,
+        interaction.token,
+        expect.objectContaining({
+          embeds: [expect.objectContaining({
+            description: `Fill in \`${firstMissing}\` before adding dyes to later slots.`,
+          })],
+        }),
+      );
+      expect(mockEditPreset).not.toHaveBeenCalled();
     });
 
     it('returns error for invalid dye name in edit', async () => {

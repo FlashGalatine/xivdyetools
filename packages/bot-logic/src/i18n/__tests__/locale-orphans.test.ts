@@ -97,8 +97,6 @@ const META_KEYS = ['meta.locale', 'meta.name'];
 
 /** Preparatory metadata, deliberately separate from natural/dynamic reachability. */
 const PREPARATION_EXCEPTIONS: Readonly<Record<string, string>> = {
-  'preset.edit.dyeGap':
-    'BUG-012: remove with the Discord preset edit handler that rejects skipped dye slots.',
   'commands.swatch.choices.order.slots':
     'A-DISCORD: prepare the slot-order choice label; remove when literal consumer references land.',
   'commands.swatch.choices.order.hardest':
@@ -349,7 +347,7 @@ describe('bot-logic i18n orphan gate', () => {
     const localeKeys = Object.fromEntries(
       LOCALE_CODES.map((code) => [code, new Set(flattenKeys(loadLocale(code)))]),
     );
-    expect(Object.keys(PREPARATION_EXCEPTIONS)).toHaveLength(6);
+    expect(Object.keys(PREPARATION_EXCEPTIONS)).toHaveLength(5);
     expect(
       preparationExceptionProblems(
         PREPARATION_EXCEPTIONS,
