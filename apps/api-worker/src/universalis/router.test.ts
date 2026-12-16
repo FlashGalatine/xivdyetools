@@ -10,7 +10,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Hono } from 'hono';
 import { universalisRouter } from './router';
+import { CACHE_CONFIGS } from './config/cache';
 import { SERVICE_BINDING_BUDGET_MULTIPLIER } from './config/service-budget';
+import { CacheService } from './services/cache-service';
 import { resetAllMocks, createMockExecutionContext } from './test-setup';
 import { createMockKV } from '@xivdyetools/test-utils';
 import type { Env } from '../types';
@@ -200,12 +202,85 @@ describe('universalis router', () => {
     }
   );
 
-  it('treats an invalid directory payload as an inconclusive lookup', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => okJson(url.endsWith('/worlds') ? {} : [])));
+  it('retries a directory immediately after a malformed cold response', async () => {
+    const worlds = vi.fn<() => unknown>().mockReturnValueOnce({}).mockReturnValue([{ name: 'NewRealm' }]);
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/worlds')) return okJson(worlds());
+      return okJson(url.endsWith('/data-centers') ? [] : { results: [] });
+    }));
 
-    const res = await request('/universalis/aggregated/NotARealPlace/5729');
+    const path = '/universalis/aggregated/NewRealm/5729';
+    expect((await request(path)).status).toBe(502);
 
-    expect(res.status).toBe(502);
+    const recovered = await request(path);
+    expect(recovered.status).toBe(200);
+    expect(await recovered.json()).toEqual({ results: [] });
+    expect(worlds).toHaveBeenCalledTimes(2);
+
+    const cached = await request('/api/v2/worlds');
+    expect(cached.headers.get('X-Cache')).toBe('HIT');
+    expect(await cached.json()).toEqual([{ name: 'NewRealm' }]);
+  });
+
+  it('can use a known name from a partial live directory without keeping the malformed list', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith('/data-centers')) return okJson([{ id: 1 }, { name: 'NewRealm' }]);
+      return okJson(url.endsWith('/worlds') ? [] : { results: [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect((await request('/universalis/aggregated/NewRealm/5729')).status).toBe(200);
+    const directory = await request('/api/v2/data-centers');
+    expect(directory.status).toBe(502);
+    expect(directory.headers.has('X-Cache')).toBe(false);
+    expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('/data-centers'))).toHaveLength(2);
+  });
+
+  it('replaces a malformed entry already in the cache before its TTL expires', async () => {
+    await new CacheService(ctxFor()).store('worlds:all', { error: 'Unavailable' }, CACHE_CONFIGS.worlds);
+    const fetchMock = vi.fn(async () => okJson([{ id: 91, name: 'Balmung' }]));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const recovered = await request('/universalis/worlds');
+    expect(recovered.headers.get('X-Cache')).toBe('MISS');
+    expect(await recovered.json()).toEqual([{ id: 91, name: 'Balmung' }]);
+    expect(fetchMock).toHaveBeenCalledOnce();
+
+    const cached = await request('/api/v2/worlds');
+    expect(cached.headers.get('X-Cache')).toBe('HIT');
+    expect(await cached.json()).toEqual([{ id: 91, name: 'Balmung' }]);
+  });
+
+  it.each([
+    ['/universalis/data-centers', {}],
+    ['/api/v2/worlds', [{ name: 'NewRealm' }, null]],
+  ])('preserves the stale directory at %s through a malformed refresh', async (path, malformed) => {
+    const now = 1_800_000_000_000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    const oldDirectory = [{ name: 'OldRealm' }];
+    const newDirectory = [{ name: 'NewRealm' }];
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(async () => okJson(oldDirectory))
+      .mockImplementationOnce(async () => okJson(malformed))
+      .mockImplementation(async () => okJson(newDirectory));
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect((await request(path)).headers.get('X-Cache')).toBe('MISS');
+
+    clock.mockReturnValue(now + 86_400_000);
+    const stale = await request(path);
+    expect(stale.headers.get('X-Cache')).toBe('HIT-STALE');
+    expect(await stale.json()).toEqual(oldDirectory);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    const retained = await request(path);
+    expect(retained.headers.get('X-Cache')).toBe('HIT-STALE');
+    expect(await retained.json()).toEqual(oldDirectory);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    const refreshed = await request(path);
+    expect(refreshed.headers.get('X-Cache')).toBe('HIT');
+    expect(await refreshed.json()).toEqual(newDirectory);
   });
 
   it('rejects malformed itemIds', async () => {
@@ -292,7 +367,8 @@ describe('universalis router', () => {
     const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
     const ctx = ctxFor();
     const read = () => app.request(path, {}, env, ctx);
-    const fetchMock = vi.fn(async () => okJson({ results: [] }));
+    const payload = path.includes('/aggregated/') ? { results: [] } : [{ name: 'Crystal' }];
+    const fetchMock = vi.fn(async () => okJson(payload));
     vi.stubGlobal('fetch', fetchMock);
 
     const cold = await read();

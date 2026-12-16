@@ -150,6 +150,16 @@ export function isValidDatacenterOrWorld(name: string): boolean {
   return VALID_DATACENTERS.has(lower) || VALID_WORLDS.has(lower);
 }
 
+function directoryEntryName(entry: unknown): string | undefined {
+  const name = (entry as { name?: unknown } | null)?.name;
+  return typeof name === 'string' && name.trim().length > 0 ? name : undefined;
+}
+
+/** Both Universalis directories are arrays of named entries with extra metadata. */
+export function isUpstreamDirectory(directory: unknown): boolean {
+  return Array.isArray(directory) && directory.every((entry) => directoryEntryName(entry) !== undefined);
+}
+
 /**
  * Check a name against one live Universalis directory.
  *
@@ -169,8 +179,8 @@ export function isNameInUpstreamList(name: string, directory: unknown): boolean 
   const lower = name.toLowerCase();
   let malformed = false;
   for (const entry of directory) {
-    const entryName = (entry as { name?: unknown } | null)?.name;
-    if (typeof entryName !== 'string' || entryName.length === 0) {
+    const entryName = directoryEntryName(entry);
+    if (entryName === undefined) {
       malformed = true;
     } else if (entryName.toLowerCase() === lower) {
       return true;

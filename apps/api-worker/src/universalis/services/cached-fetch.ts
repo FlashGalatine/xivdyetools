@@ -25,6 +25,8 @@ export interface CachedFetchOptions {
   upstreamUrl: string;
   /** Worker execution context */
   ctx: ExecutionContext;
+  /** Only accept payloads with the expected shape, including existing cached entries. */
+  isValidData?: (data: unknown) => boolean;
   /**
    * FINDING-025 / API-7: runs only when the Cache API missed, before the
    * upstream fetch — the place to charge a per-client budget so fully cached
@@ -59,15 +61,16 @@ const UPSTREAM_TIMEOUT_MS = 10_000;
 export async function cachedFetch<T = unknown>(
   options: CachedFetchOptions
 ): Promise<CacheResult<T>> {
-  const { cacheKey, config, upstreamUrl, ctx, onMiss } = options;
+  const { cacheKey, config, upstreamUrl, ctx, onMiss, isValidData } = options;
 
   const cacheService = new CacheService(ctx);
   const coalescer = new RequestCoalescer(ctx);
 
   // Check Cache API
   const cacheResult = await cacheService.get(cacheKey);
-  if (cacheResult) {
-    const data = (await cacheResult.response.json()) as T;
+  const cachedData: unknown = cacheResult && (await cacheResult.response.json());
+  // Let the next successful fetch replace unusable entries written by older code.
+  if (cacheResult && (!isValidData || isValidData(cachedData))) {
     const remainingFreshMs = cacheResult.freshUntil - Date.now();
     const isStale = cacheResult.isStale || remainingFreshMs <= 0;
 
@@ -83,12 +86,12 @@ export async function cachedFetch<T = unknown>(
     if (isStale) {
       // Trigger background revalidation, but return stale data immediately
       ctx.waitUntil(
-        revalidateInBackground(cacheKey, upstreamUrl, cacheService, config, coalescer)
+        revalidateInBackground(options, cacheService, coalescer)
       );
     }
 
     return {
-      data,
+      data: cachedData as T,
       source: 'cache-api',
       isStale,
       remainingFreshSeconds: Math.max(0, Math.floor(remainingFreshMs / 1000)),
@@ -107,13 +110,7 @@ export async function cachedFetch<T = unknown>(
 
   // Fetch from upstream with request coalescing
   const data = await coalescer.coalesce<T>(cacheKey, async () => {
-    const response = await fetchFromUpstream(upstreamUrl);
-
-    if (!response.ok) {
-      throw new UpstreamError(response.status, response.statusText);
-    }
-
-    const parsed = JSON.parse(await readBounded(response)) as T;
+    const parsed = (await fetchUpstreamData(upstreamUrl, isValidData)) as T;
     // OPT-021: store INSIDE the coalesced function so only the winning fetch
     // writes — previously every waiter in a burst re-serialized and re-put
     // the identical entry (N puts + N waitUntil slots per burst).
@@ -128,6 +125,22 @@ export async function cachedFetch<T = unknown>(
     remainingFreshSeconds: config.cacheTtl,
     swrWindow: config.swrWindow,
   };
+}
+
+async function fetchUpstreamData(
+  url: string,
+  isValidData: CachedFetchOptions['isValidData']
+): Promise<unknown> {
+  const response = await fetchFromUpstream(url);
+  if (!response.ok) {
+    throw new UpstreamError(response.status, response.statusText);
+  }
+
+  const data: unknown = JSON.parse(await readBounded(response));
+  if (isValidData && !isValidData(data)) {
+    throw new InvalidUpstreamDataError(data);
+  }
+  return data;
 }
 
 /**
@@ -201,10 +214,8 @@ async function readBounded(response: Response): Promise<string> {
  * This is called when serving stale data to refresh the cache
  */
 async function revalidateInBackground(
-  cacheKey: string,
-  upstreamUrl: string,
+  { cacheKey, upstreamUrl, config, isValidData }: CachedFetchOptions,
   cacheService: CacheService,
-  config: CacheConfig,
   coalescer: RequestCoalescer
 ): Promise<void> {
   const revalidateKey = `revalidate:${cacheKey}`;
@@ -212,13 +223,7 @@ async function revalidateInBackground(
   try {
     // Use coalescing to prevent multiple simultaneous revalidations
     await coalescer.coalesce(revalidateKey, async () => {
-      const response = await fetchFromUpstream(upstreamUrl);
-
-      if (!response.ok) {
-        throw new Error(`Revalidation failed: ${response.status}`);
-      }
-
-      const parsed: unknown = JSON.parse(await readBounded(response));
+      const parsed = await fetchUpstreamData(upstreamUrl, isValidData);
       // OPT-021: store once per fetch, not once per coalesced waiter
       cacheService.storeAsync(cacheKey, parsed, config);
       return parsed;
@@ -226,6 +231,14 @@ async function revalidateInBackground(
   } catch {
     // Revalidation failed silently - stale data will continue to be served
     // until it expires beyond the SWR window
+  }
+}
+
+/** Parsed upstream data failed validation and cannot be cached. */
+export class InvalidUpstreamDataError extends Error {
+  constructor(readonly data: unknown) {
+    super('Invalid upstream data');
+    this.name = 'InvalidUpstreamDataError';
   }
 }
 

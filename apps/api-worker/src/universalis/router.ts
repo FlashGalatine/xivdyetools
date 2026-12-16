@@ -30,10 +30,16 @@ import { getClientIp } from '@xivdyetools/worker-kit/rate-limiter';
 import type { Env } from '../types.js';
 import { SERVICE_BINDING_BUDGET_MULTIPLIER } from './config/service-budget.js';
 import { CACHE_CONFIGS } from './config/cache';
-import { isValidDatacenterOrWorld, isNameInUpstreamList } from './config/datacenters';
+import type { CacheResult } from './types';
+import {
+  isValidDatacenterOrWorld,
+  isNameInUpstreamList,
+  isUpstreamDirectory,
+} from './config/datacenters';
 import {
   cachedFetch,
   buildCacheHeaders,
+  InvalidUpstreamDataError,
   UpstreamError,
   ResponseTooLargeError,
 } from './services/cached-fetch';
@@ -103,6 +109,20 @@ function clampUpstreamStatus(status: number): 400 | 404 | 429 | 500 | 502 | 503 
   return PASSTHROUGH_UPSTREAM_STATUSES.has(status)
     ? (status as 400 | 404 | 429 | 500 | 503)
     : 502;
+}
+
+function fetchDirectory(
+  directory: 'data-centers' | 'worlds',
+  upstreamBase: string,
+  ctx: ExecutionContext
+): Promise<CacheResult> {
+  return cachedFetch({
+    cacheKey: `${directory}:all`,
+    config: directory === 'data-centers' ? CACHE_CONFIGS.dataCenters : CACHE_CONFIGS.worlds,
+    upstreamUrl: `${upstreamBase}/${directory}`,
+    ctx,
+    isValidData: isUpstreamDirectory,
+  });
 }
 
 /**
@@ -192,25 +212,22 @@ universalisRouter.get('/aggregated/:datacenter/:itemIds', async (c) => {
   if (!isValidDatacenterOrWorld(datacenter)) {
     const validationCtx = c.executionCtx as ExecutionContext;
     const lookups = [
-      cachedFetch({
-        cacheKey: 'data-centers:all',
-        config: CACHE_CONFIGS.dataCenters,
-        upstreamUrl: `${c.env.UNIVERSALIS_API_BASE}/data-centers`,
-        ctx: validationCtx,
-      }),
-      cachedFetch({
-        cacheKey: 'worlds:all',
-        config: CACHE_CONFIGS.worlds,
-        upstreamUrl: `${c.env.UNIVERSALIS_API_BASE}/worlds`,
-        ctx: validationCtx,
-      }),
+      fetchDirectory('data-centers', c.env.UNIVERSALIS_API_BASE, validationCtx),
+      fetchDirectory('worlds', c.env.UNIVERSALIS_API_BASE, validationCtx),
     ].map(async (lookup) => {
       try {
         const { data, isStale } = await lookup;
         const match = isNameInUpstreamList(datacenter, data);
         // A stale list can confirm a name, but it may omit newly added names.
         return isStale && match === false ? undefined : match;
-      } catch {
+      } catch (error) {
+        // A name in a well-formed entry still confirms a match for this lookup.
+        if (
+          error instanceof InvalidUpstreamDataError &&
+          isNameInUpstreamList(datacenter, error.data) === true
+        ) {
+          return true;
+        }
         return undefined;
       }
     });
@@ -355,16 +372,12 @@ universalisRouter.get('/aggregated/:datacenter/:itemIds', async (c) => {
 
 /** GET <mount>/data-centers — 24h cache + 6h SWR. */
 universalisRouter.get('/data-centers', async (c) => {
-  const cacheKey = 'data-centers:all';
-  const config = CACHE_CONFIGS.dataCenters;
-
   try {
-    const result = await cachedFetch({
-      cacheKey,
-      config,
-      upstreamUrl: `${c.env.UNIVERSALIS_API_BASE}/data-centers`,
-      ctx: c.executionCtx as ExecutionContext,
-    });
+    const result = await fetchDirectory(
+      'data-centers',
+      c.env.UNIVERSALIS_API_BASE,
+      c.executionCtx as ExecutionContext
+    );
 
     return c.json(result.data, 200, buildCacheHeaders(result));
   } catch (error) {
@@ -384,16 +397,12 @@ universalisRouter.get('/data-centers', async (c) => {
 
 /** GET <mount>/worlds — 24h cache + 6h SWR. */
 universalisRouter.get('/worlds', async (c) => {
-  const cacheKey = 'worlds:all';
-  const config = CACHE_CONFIGS.worlds;
-
   try {
-    const result = await cachedFetch({
-      cacheKey,
-      config,
-      upstreamUrl: `${c.env.UNIVERSALIS_API_BASE}/worlds`,
-      ctx: c.executionCtx as ExecutionContext,
-    });
+    const result = await fetchDirectory(
+      'worlds',
+      c.env.UNIVERSALIS_API_BASE,
+      c.executionCtx as ExecutionContext
+    );
 
     return c.json(result.data, 200, buildCacheHeaders(result));
   } catch (error) {

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.20.0] - 2026-12-14
+
+### Added
+
+- **Device theme preference.** The theme picker can save `system` and follow `prefers-color-scheme` at startup and while the app is open. Components and telemetry still receive concrete Light or Dark palettes. Fixed choices and Shift+T stop following the device.
+
+---
+
 ## [5.19.0] - 2026-12-07
 
 ### Added
