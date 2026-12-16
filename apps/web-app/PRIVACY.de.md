@@ -2,7 +2,7 @@
 
 > Dies ist eine zur Verständlichkeit bereitgestellte Übersetzung. Maßgeblich ist die englische Fassung; weichen beide voneinander ab, gilt die englische Fassung. [Englisch](PRIVACY.md)
 
-**Zuletzt aktualisiert:** 2026-11-22 · Gilt für **xivdyetools.app** und **beta.xivdyetools.app**. Der
+**Zuletzt aktualisiert:** 2026-12-14 · Gilt für **xivdyetools.app** und **beta.xivdyetools.app**. Der
 Discord-Bot hat eine eigene Richtlinie: [`apps/discord-worker/PRIVACY_POLICY.md`](../discord-worker/PRIVACY_POLICY.de.md).
 
 XIV Dye Tools läuft in deinem Browser. Die Farbwerkzeuge — Paletten-Extraktor, Harmonie-Explorer,
@@ -59,7 +59,7 @@ vollständige Liste.
 `localStorage` enthält leichtgewichtige Einstellungen und deine eigene gespeicherte Arbeit: Design,
 Sprache, Einstellungen pro Werkzeug (einschließlich des Analyse-Schalters unten), favorisierte
 Farbstoffe, gespeicherte Paletten und Sammlungen, bearbeitete Bezugsquellen in der „Ausrüstungsliste“
-des Projektionslesers und die separat gespeicherten „Obtained“-Zeilen der Kurzfassung, sowie — wenn du dich anmeldest — dein
+des Projektionslesers und die bearbeiteten, separat gespeicherten „Obtained“-Zeilen der Kurzfassung, sowie — wenn du dich anmeldest — dein
 Sitzungs-Token für die Community-Vorlagen. Nichts davon ist ein Tracking-Identifikator. Die
 Website-Daten-Steuerung deines Browsers löscht alles davon. In der App löscht jeder dieser Punkte
 einen Teil:
@@ -135,9 +135,14 @@ erlaubt nichts anderes) sowie den unten genannten Drittanbietern:
    lange, steht unten unter *Community-Vorlagen: was wir aufbewahren*; wie du es löschst,
    unter *Deine Daten löschen*. Vorschaubilder von Vorlagen werden von `shots.xivdyetools.app`
    ausgeliefert; Avatare laden vom CDN von Discord.
-4. **Share-Links**: Ein Share-Link kodiert die von dir gewählten Farbstoffe oder Farben in seiner
-   URL. Das Öffnen eines solchen Links lädt diese URL wie jede andere Seite; Link-Vorschauen bei
-   Discord und anderswo werden von unserem eigenen `og-worker` gerendert, der nur die URL sieht.
+4. **Share-Links** enthalten die gewählten Farbstoffe oder Farben in der URL. Beim Öffnen lädt
+   die Seite wie gewohnt. Unser `og-worker` erstellt Linkvorschauen für Discord und andere Dienste.
+   Auch bei deaktivierter Nutzungsanalyse im Browser zählt er auf dem Server Anfragen von Crawlern
+   nach Vorschaumetadaten sowie Anfragen nach Vorschaubildern. Den Crawler ordnet er anhand des
+   Headers `User-Agent` einer Kategorie zu. Er erfasst Art der Anfrage, Tool, Crawler-Kategorie
+   (`none` bei Bildern) und genauen Zeitpunkt. Der ursprüngliche Header, die geteilte URL, Farben,
+   IP-Adresse und Konto-IDs sind darin nicht enthalten. Normale Besuche einer Tool-Seite zählen
+   nicht als Vorschau.
 5. **Nutzungsanalyse** (Opt-in — siehe nächster Abschnitt): `data.xivdyetools.app`.
 
 Schriftarten sind selbst gehostet. Es gibt keine Analyse-Skripte, Werbe- oder Social-Tracker von
@@ -227,7 +232,7 @@ Wenn die Moderation verknüpfter Identitäten aktiviert ist, prüft ein autorisi
 
 Die ID-Prüfung erfolgt über nur für Moderatoren sichtbare, ephemere Discord-Antworten, getrennt von den in dieser Richtlinie beschriebenen gewöhnlichen Kanalbeiträgen. Wir versprechen keinen Zeitpunkt, zu dem Discord diese Antworten löscht. Unsere Preset-Datenbank speichert kurzzeitig die ID des handelnden Moderators, geprüfte IDs und Revisionen, die ausgewählte Sperre und Aktion, den Vorschlags-Hash, eine Nonce, das Ergebnis und Fristen. Bestätigungsdatensätze enthalten keine Namen, Anbieter-Tokens oder frei formulierten Gründe. Sie laufen innerhalb von 15 Minuten ab und werden dann für begrenzte, anfragegesteuerte und tägliche Bereinigungen freigegeben; die Löschung kann bis zu einem erfolgreichen Bereinigungslauf warten.
 
-Wenn die Wiederherstellung unterbrochener Kontoverknüpfungen aktiviert ist, speichert unser Anmeldedienst betroffene Anbieter-/Konto-IDs, erwartete Zuordnungen und Revisionen, die beabsichtigte Änderung, den Status und Fristen; der Preset-Dienst speichert eine passende Vorgangsquittung. Keiner dieser Wiederherstellungsdatensätze enthält Namen, Anbieter-Tokens, Charakterlisten oder frei formulierte Gründe. Die Vorgangsfrist beträgt höchstens 15 Minuten. Abgeschlossene oder abgelehnte Datensätze werden 24 Stunden nach dem späteren Zeitpunkt aus Frist und Bestätigung zur Bereinigung freigegeben; ein Abbruch, für den das Fehlen einer entfernten Quittung bestätigt wurde, verwendet statt der Bestätigung seinen Abschlusszeitpunkt. Die Bereinigung erfolgt nach bestem Bemühen. Angewendete oder unbekannte, noch ungeklärte Änderungen bleiben nach Ablauf der Frist zur Prüfung durch den Betreiber ausstehend, auch bevor ihre Wiederherstellungsdatensätze aufgrund eines Löschantrags entfernt werden.
+Wenn die Wiederherstellung unterbrochener Kontoverknüpfungen aktiviert ist, speichert unser Anmeldedienst betroffene Anbieter-/Konto-IDs, erwartete Zuordnungen und Revisionen, die beabsichtigte Änderung, den Status und Fristen; der Preset-Dienst speichert eine passende Vorgangsquittung. Keiner dieser Wiederherstellungsdatensätze enthält Namen, Anbieter-Tokens, Charakterlisten oder frei formulierte Gründe. Die Vorgangsfrist beträgt höchstens 15 Minuten. Abgeschlossene oder abgelehnte Datensätze werden 24 Stunden nach dem späteren Zeitpunkt aus Frist und Bestätigung zur Bereinigung freigegeben; ein Abbruch, für den das Fehlen einer entfernten Quittung bestätigt wurde, verwendet statt der Bestätigung seinen Abschlusszeitpunkt. Die Bereinigung erfolgt nach bestem Bemühen. Hat der entfernte Preset-Dienst die Änderung angewendet oder ist das Ergebnis auf seiner Seite unbekannt, bleibt der ungeklärte Vorgang auch nach Fristablauf zur Prüfung durch den Betreiber offen. Diese Prüfung ist auch erforderlich, bevor die zugehörigen Wiederherstellungsdatensätze auf einen Löschantrag hin entfernt werden.
 
 ## Nutzungsanalyse (Opt-in)
 

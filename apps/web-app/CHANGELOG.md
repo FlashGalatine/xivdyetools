@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.23.2] - 2026-12-14
+
+### Fixed
+
+- Refresh reverse-match labels when the language changes. Keep the latest match method and result count in beta full-color links, restore numeric hex values, and ignore stale paste results. Release listeners when replacing Swatch controls.
+- Discard superseded image reads, decodes and extraction frames on replacement, Clear or teardown. Remove the Mixer's unused legacy panels and duplicate empty-state markup.
+- Describe both hex input lengths in six languages and align the Korean and Chinese character creation headings with the game.
+
+### Documentation
+
+- Explain server-side preview counts separately from opt-in browser analytics. Align translated storage, account recovery, access warnings and liability wording with the English guides.
+
+---
+
 ## [5.23.1] - 2026-12-14
 
 ### Fixed

@@ -72,6 +72,7 @@ export function mountFullColorPanel(
     cat === 'skinColors' ? skinLimitsFor(subrace, gender) : null;
 
   const setActive = (cat: FullColorCategory): void => {
+    if (active !== cat) pickers.get(active)?.cancelPendingPaste();
     active = cat;
     for (const [c, p] of pickers) p.setActive(shown.length > 1 && c === cat);
   };
@@ -96,6 +97,7 @@ export function mountFullColorPanel(
   };
 
   const build = (): void => {
+    for (const picker of pickers.values()) picker.destroy();
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;';
     row.setAttribute('data-full-color-panel', '');
@@ -110,12 +112,13 @@ export function mountFullColorPanel(
         initialHex: currents[cat] ?? FALLBACK_HEX,
         limits: limitsFor(cat),
         onCommit: (hex) => {
+          if (active !== cat || pickers.get(cat) !== picker) return;
           currents[cat] = hex;
           renderNote();
           options.onSelect(cat, hex);
         },
         onFocus: () => {
-          if (active === cat) return;
+          if (active === cat || pickers.get(cat) !== picker) return;
           setActive(cat);
           options.onSelect(cat, picker.getHex());
         },

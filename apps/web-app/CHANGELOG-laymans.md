@@ -2,6 +2,19 @@
 
 ---
 
+## Web-App Version 5.23.2 — December 14, 2026
+
+### Swatch Matcher and Palette Extractor
+
+- Shared Swatch links keep your latest matching method and result count. Older links with all-numeric hex colors reopen correctly.
+- Switch languages and the name above your reverse match updates too. Korean and Chinese hair and skin headings now match character creation.
+- On beta, the color picker explains that you can enter three or six hex digits. A slow paste won’t overwrite a newer color choice.
+- If you choose a second image or clear the first one while it loads, the first image stays out of your palette.
+
+### Privacy and Terms
+
+- The privacy guide explains how we count link previews even when browser analytics are off. We clarified translations about market prices, saved edits, analytics and account recovery. The Terms also clarify when to report possible account access and which damages the liability limits cover.
+
 ## Web-App Version 5.23.1 — December 14, 2026
 
 ### Community Presets on phones

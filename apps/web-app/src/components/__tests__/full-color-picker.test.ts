@@ -126,6 +126,16 @@ describe('FullColorPicker', () => {
     expect(q('input[data-fc="hex"]').getAttribute('aria-invalid')).not.toBe('true');
   });
 
+  it.each(['abc', '123456'])('clears the warning for a valid %s hex value', (hex) => {
+    mount();
+    typeHex('12');
+    const error = q('[data-fc="hex-error"]');
+    expect(error.style.display).not.toBe('none');
+    typeHex(hex);
+    expect(error.style.display).toBe('none');
+    expect(onCommit).toHaveBeenCalledOnce();
+  });
+
   it('accepts 3-digit shorthand', () => {
     mount();
     typeHex('abc');
@@ -315,6 +325,31 @@ describe('FullColorPicker', () => {
     mount();
     expect(() => q('button[data-fc="paste"]').click()).not.toThrow();
     expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('keeps an unfinished hex edit when an earlier clipboard read resolves', async () => {
+    let resolveClipboard!: (text: string) => void;
+    const clipboardText = new Promise<string>((resolve) => {
+      resolveClipboard = resolve;
+    });
+    const readText = vi.fn(() => clipboardText);
+    vi.stubGlobal('navigator', { clipboard: { readText } });
+    mount();
+    q('button[data-fc="paste"]').click();
+    expect(readText).toHaveBeenCalledOnce();
+
+    const field = q<HTMLInputElement>('input[data-fc="hex"]');
+    field.value = '12';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    resolveClipboard('7B7DBD');
+    await clipboardText;
+
+    expect(field.value).toBe('12');
+    expect(picker.getHex()).toBe(PREVIOUS);
+    expect(onCommit).not.toHaveBeenCalled();
+
+    typeHex('123456');
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith('#123456');
   });
 
   it('reports interaction through onFocus and rings the active picker', () => {

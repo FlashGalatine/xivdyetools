@@ -877,11 +877,7 @@ async function loadToolContent(toolId: ToolId): Promise<void> {
       case 'mixer': {
         const { MixerTool } = await import('@components/mixer-tool');
         if (superseded()) return; // BUG-040: a newer navigation took over
-        activeTool = new MixerTool(toolContainer, {
-          leftPanel: mainPanel,
-          rightPanel: mainPanel,
-          drawerContent: null,
-        });
+        activeTool = new MixerTool(toolContainer, mainPanel);
         activeTool.init();
         logger.info('[V4 Layout] Dye Mixer loaded');
         break;

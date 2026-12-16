@@ -106,37 +106,11 @@ export const ICON_BEAKER = `<svg viewBox="0 0 24 24" fill="none" stroke="current
 export const ICON_SETTINGS = themedAccent(panelGlyph('gear', { fluid: true }));
 
 /**
- * Palette icon - Artist color palette
- */
-export const ICON_PALETTE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <circle cx="13.5" cy="6.5" r="1.5"/>
-  <circle cx="17.5" cy="10.5" r="1.5"/>
-  <circle cx="8.5" cy="7.5" r="1.5"/>
-  <circle cx="6.5" cy="12.5" r="1.5"/>
-  <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 011.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.555C21.965 6.012 17.461 2 12 2z"/>
-</svg>`;
-
-/**
  * Eye icon - Vision/view
  */
 export const ICON_EYE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
   <circle cx="12" cy="12" r="3"/>
-</svg>`;
-
-/**
- * Sliders icon - Adjustment controls
- */
-export const ICON_SLIDERS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <line x1="4" y1="21" x2="4" y2="14"/>
-  <line x1="4" y1="10" x2="4" y2="3"/>
-  <line x1="12" y1="21" x2="12" y2="12"/>
-  <line x1="12" y1="8" x2="12" y2="3"/>
-  <line x1="20" y1="21" x2="20" y2="16"/>
-  <line x1="20" y1="12" x2="20" y2="3"/>
-  <circle cx="4" cy="12" r="2"/>
-  <circle cx="12" cy="10" r="2"/>
-  <circle cx="20" cy="14" r="2"/>
 </svg>`;
 
 /**

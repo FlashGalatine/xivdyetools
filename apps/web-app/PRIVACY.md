@@ -2,7 +2,7 @@
 
 > Also available in: [日本語](PRIVACY.ja.md) · [Deutsch](PRIVACY.de.md) · [Français](PRIVACY.fr.md) · [한국어](PRIVACY.ko.md) · [中文](PRIVACY.zh.md). This English version is the authoritative text.
 
-**Last updated:** 2026-11-22 · Covers **xivdyetools.app** and **beta.xivdyetools.app**. The Discord
+**Last updated:** 2026-12-14 · Covers **xivdyetools.app** and **beta.xivdyetools.app**. The Discord
 bot has its own policy: [`apps/discord-worker/PRIVACY_POLICY.md`](../discord-worker/PRIVACY_POLICY.md).
 
 XIV Dye Tools runs in your browser. The color tools — the Palette Extractor, Harmony Explorer,
@@ -126,9 +126,13 @@ else) plus the third parties named below:
    for how long, is under *Community presets: what we keep* below; how to delete it is under
    *Deleting your data*. Preset preview images are served from `shots.xivdyetools.app`; avatars
    load from Discord's CDN.
-4. **Share links**: a share link encodes the dyes or colors you chose in its URL. Opening one loads
-   that URL like any page; link previews on Discord and elsewhere are rendered by our own
-   `og-worker`, which sees only the URL.
+4. **Share links** encode the dyes or colors you chose in the URL. Opening a link loads it like
+   any other page. Our `og-worker` generates link previews for Discord and other services.
+   It counts requests for preview metadata from crawlers and requests for preview images on the
+   server, even when browser analytics are off. It uses the `User-Agent` header to classify crawlers.
+   Each count records the request type, tool, crawler category (`none` for images) and exact time.
+   These records exclude the raw header, share URL, colors, IP address and account IDs.
+   Ordinary visits to a tool page do not count as previews.
 5. **Usage analytics** (opt-in — see the next section): `data.xivdyetools.app`.
 
 Fonts are self-hosted. There are no third-party analytics scripts, ad or social trackers, and no

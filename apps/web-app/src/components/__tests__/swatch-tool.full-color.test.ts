@@ -14,7 +14,7 @@ import type { Dye } from '@xivdyetools/types';
 import { makeImportedCharacter, makeImportedSlot } from '../../__tests__/mocks/imported-chara';
 import { SwatchTool } from '../swatch-tool';
 import { CharaSessionService } from '@services/chara-session-service';
-import { ColorService, ConfigController } from '@services/index';
+import { ColorService, ConfigController, LanguageService } from '@services/index';
 import type { SwatchConfig } from '@shared/tool-config-types';
 import { createTestContainer, cleanupTestContainer } from '../../__tests__/component-utils';
 import { mockDyes } from '../../__tests__/mocks/services';
@@ -142,8 +142,8 @@ vi.mock('@xivdyetools/core', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   CharacterColorService: class MockCharacterColorService {
     private mockColors = Array.from({ length: 24 }, (_, i) => {
-      const hex = `#${((i + 1) * 10).toString(16).padStart(2, '0').repeat(3)}`.toUpperCase();
-      const v = (i + 1) * 10;
+      const v = i === 23 ? 5 : (i + 1) * 10;
+      const hex = `#${v.toString(16).padStart(2, '0').repeat(3)}`.toUpperCase();
       return { index: i, hex, rgb: { r: v, g: v, b: v } };
     });
     getEyeColors() {
@@ -208,6 +208,7 @@ const FIRST_HEX = '#0A0A0A';
 
 /** Where jsdom starts; the share-link tests move it and put it back. */
 const INITIAL_URL = window.location.href;
+const INITIAL_CLIPBOARD = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
 
 interface ToolInternals {
   selectionContext: { source: string; hex?: string; category?: string } | null;
@@ -254,6 +255,8 @@ describe('SwatchTool full color mode', () => {
   afterEach(() => {
     tool?.destroy();
     window.history.replaceState(null, '', INITIAL_URL);
+    if (INITIAL_CLIPBOARD) Object.defineProperty(navigator, 'clipboard', INITIAL_CLIPBOARD);
+    else Reflect.deleteProperty(navigator, 'clipboard');
     CharaSessionService.setSession(null);
     cleanupTestContainer(container);
     vi.restoreAllMocks();
@@ -326,6 +329,44 @@ describe('SwatchTool full color mode', () => {
   const shareButton = () => rightPanel.querySelector('v4-share-button') as ShareButtonEl;
   const openLink = (query: string) =>
     window.history.replaceState(null, '', `/swatch/?${query}&v=1`);
+
+  describe.each([false, true])('legacy sheet links (full color gate: %s)', (gate) => {
+    let previousGate: boolean;
+    beforeEach(() => {
+      previousGate = fc.gate;
+      fc.gate = gate;
+    });
+    afterEach(() => {
+      fc.gate = previousGate;
+    });
+
+    it.each([
+      ['color=141414', 1],
+      ['color=050505', 23],
+      ['color=0A0A0A', 0],
+      ['i=5&color=141414', 5],
+    ])('reopens %s on palette cell %i', async (query, index) => {
+      openLink(`sheet=eyeColors&${query}`);
+      tool = mount();
+      await flush();
+
+      expect(outlined().map((cell) => cell.dataset.index)).toEqual([String(index)]);
+      expect(shareButton().shareParams).toMatchObject({ slot: 'eyeColors', i: index });
+      expect(shareButton().disabled).toBe(false);
+      expect(panelShown()).toBeNull();
+    });
+
+    it('reports an invalid legacy hex once and leaves the selection empty', async () => {
+      const toastError = vi.spyOn(ToastService, 'error');
+      openLink('sheet=eyeColors&color=1111');
+      tool = mount();
+      await flush();
+
+      expect(toastError).toHaveBeenCalledTimes(1);
+      expect(outlined()).toHaveLength(0);
+      expect(shareButton().disabled).toBe(true);
+    });
+  });
 
   describe('gate off (production)', () => {
     it('renders no mode switch on any chip', async () => {
@@ -496,6 +537,90 @@ describe('SwatchTool full color mode', () => {
       expect(panelShown()).toBeNull();
       expect(grid().style.display).not.toBe('none');
       expect(modeButton('palette').getAttribute('aria-checked')).toBe('true');
+    });
+
+    describe('a pending clipboard read', () => {
+      const startPaste = (category: string): (() => void) => {
+        let resolve: (text: string) => void;
+        const promise = new Promise<string>((done) => {
+          resolve = done;
+        });
+        const readText = vi.fn(() => promise);
+        Object.defineProperty(navigator, 'clipboard', { value: { readText }, configurable: true });
+        host()!
+          .querySelector<HTMLButtonElement>(`[data-fc-picker="${category}"] [data-fc="paste"]`)!
+          .click();
+        expect(readText).toHaveBeenCalledOnce();
+        return () => resolve('A0C0E0');
+      };
+
+      it('keeps the latest hex typed in the same picker', async () => {
+        tool = mount();
+        await flush();
+        await switchToFull();
+        const finishPaste = startPaste('eyeColors');
+        commitHex('eyeColors', '#336699');
+        finishPaste();
+        await flush();
+
+        expect(shareButton().shareParams).toMatchObject({ slot: 'eyeColors', hex: '336699' });
+        expect(lastMatch().color.hex).toBe('#336699');
+      });
+
+      it('keeps the newer cell after switching back to Palette', async () => {
+        tool = mount();
+        await flush();
+        await switchToFull();
+        const finishPaste = startPaste('eyeColors');
+        modeButton('palette').click();
+        cells()[3].click();
+        finishPaste();
+        await flush();
+
+        expect(shareButton().shareParams).toMatchObject({ slot: 'eyeColors', i: 3 });
+        expect(outlined()).toEqual([cells()[3]]);
+        expect(panelShown()).toBeNull();
+      });
+
+      it('keeps the new picker active after switching from Hair to Highlights', async () => {
+        seedController({ colorSheet: 'hairColors' });
+        tool = mount();
+        await flush();
+        await switchToFull();
+        const finishPaste = startPaste('hairColors');
+        host()!
+          .querySelector('[data-fc-picker="highlightColors"] [data-fc="hex"]')!
+          .dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        commitHex('highlightColors', '#336699');
+        expect(lastMatch().color.hex).toBe('#336699');
+        finishPaste();
+        await flush();
+
+        expect(shareButton().shareParams).toMatchObject({ slot: 'highlightColors', hex: '336699' });
+        expect(lastMatch().color.hex).toBe('#336699');
+        const hairField = host()!.querySelector<HTMLInputElement>(
+          '[data-fc-picker="hairColors"] [data-fc="hex"]'
+        )!;
+        expect(hairField.value).toBe(FIRST_HEX.slice(1));
+      });
+
+      it('keeps the color when a language change replaces the picker', async () => {
+        tool = mount();
+        await flush();
+        await switchToFull();
+        commitHex('eyeColors', '#336699');
+        const previousPicker = panelShown();
+        const finishPaste = startPaste('eyeColors');
+        for (const [listener] of [...vi.mocked(LanguageService.subscribe).mock.calls]) {
+          listener('fr');
+        }
+        expect(panelShown()).not.toBe(previousPicker);
+        finishPaste();
+        await flush();
+
+        expect(shareButton().shareParams).toMatchObject({ slot: 'eyeColors', hex: '336699' });
+        expect(lastMatch().color.hex).toBe('#336699');
+      });
     });
 
     it('a chip change clears the picker selection and remembers each chip mode', async () => {
@@ -898,6 +1023,41 @@ describe('SwatchTool full color mode', () => {
     });
 
     describe('sharing and reopening a picked color (Task 6)', () => {
+      it.each(['palette', 'full'] as const)(
+        'copies and reopens the updated algorithm and limit in %s mode',
+        async (mode) => {
+          const writeText = vi.fn<(url: string) => Promise<void>>().mockResolvedValue(undefined);
+          Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText },
+            configurable: true,
+          });
+          seedController({ maxResults: 4, matchingMethod: 'oklab' });
+          tool = mount();
+          await flush();
+          cells()[2].click();
+          if (mode === 'full') await switchToFull();
+          expect(lastMatch().options).toEqual({ count: 4, matchingMethod: 'oklab' });
+
+          tool.setConfig({ matchingMethod: 'ciede2000' });
+          tool.setConfig({ maxResults: 2 });
+          expect(cards()).toHaveLength(2);
+          shareButton().share();
+          await vi.waitFor(() => expect(writeText).toHaveBeenCalledOnce());
+          const copied = new URL(writeText.mock.calls[0][0]);
+          expect(copied.searchParams.get('algo')).toBe('ciede2000');
+          expect(copied.searchParams.get('limit')).toBe('2');
+          const copiedHex = lastMatch().color.hex;
+
+          tool.destroy();
+          window.history.replaceState(null, '', `${copied.pathname}${copied.search}`);
+          tool = mount();
+          await vi.waitFor(() => expect(cards()).toHaveLength(2));
+          expect(lastMatch().options).toEqual({ count: 2, matchingMethod: 'ciede2000' });
+          expect(lastMatch().color.hex).toBe(copiedHex);
+          expect(modeButton(mode).getAttribute('aria-checked')).toBe('true');
+        }
+      );
+
       it('shares slot + hex (+ race and gender for skin only), never i', async () => {
         tool = mount();
         await flush();
