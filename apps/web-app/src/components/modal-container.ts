@@ -27,7 +27,7 @@
 import { BaseComponent } from './base-component';
 import { LanguageService } from '@services/language-service';
 import { ModalService, Modal, ModalId } from '@services/modal-service';
-import { clearContainer } from '@shared/utils';
+import { clearContainer, deepActiveElement } from '@shared/utils';
 
 // ============================================================================
 // 16A shell styles (theme tokens only — no hardcoded chrome colors)
@@ -185,7 +185,7 @@ export class ModalContainer extends BaseComponent {
       const hasModals = modals.length > 0;
 
       if (!hadModals && hasModals) {
-        this.previousActiveElement = document.activeElement as HTMLElement;
+        this.previousActiveElement = deepActiveElement();
         this.priorBodyOverflow = document.body.style.overflow;
       }
 

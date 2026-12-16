@@ -97,6 +97,9 @@ test('More actions replaces an open drawer and launches the theme picker', async
   await expect(page.locator('.v4-header-nav-btn:visible')).toHaveCount(5);
   await theme.tap();
   await expect(page.locator('.m16-backdrop')).toBeVisible();
+  // Closing before the dialog takes focus would leave the trigger focused
+  // and pass even if the modal could not restore it.
+  await expect(page.locator('.modal-dialog :focus')).toHaveCount(1);
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   await page.keyboard.press('Escape');
   await expect(page.locator('.m16-backdrop')).toBeHidden();
