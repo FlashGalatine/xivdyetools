@@ -81,7 +81,7 @@ The ten harmony types and the hue offsets each one measures from the base, in de
 
 ## GET /v1/harmony
 
-Choose a dye for every slot of a harmony. The base is a **dye** (`dye=` — itemID or stainID, auto-detected like `/v1/dyes/:id`) or **any colour** (`hex=`). For each offset of the harmony type the selector finds the ideal colour on the chosen wheel, then ranks every candidate dye against it: by the chosen ΔE `method` when `strict` (the default), or by plain hue distance in degrees when `strict=false`. The base dye is never chosen for a slot; the dye filters and `excludeIds` narrow the pool exactly as on `/v1/dyes`.
+Choose a dye for every slot of a harmony. The base is a **dye** (`dye=` — itemID or stainID, auto-detected like `/v1/dyes/:id`) or **any colour** (`hex=`). For each offset of the harmony type the selector finds the ideal colour on the chosen wheel, then ranks every candidate dye against it using the chosen `method`. With `strict=false`, RGB, RYB, Munsell and OKLCH Hue rank by hue angle instead. OKLCH Lightness always uses the chosen method. The base dye is excluded. The dye filters and `excludeIds` narrow the pool exactly as on `/v1/dyes`.
 
 <EndpointCard
   endpoint="/v1/harmony"
@@ -93,8 +93,8 @@ Choose a dye for every slot of a harmony. The base is a **dye** (`dye=` — item
     { name: 'hex', in: 'query', description: 'Base colour — #RRGGBB or RRGGBB — when the base is not a dye' },
     { name: 'type', in: 'query', default: 'complementary', description: 'Harmony type', options: ['complementary', 'analogous', 'triadic', 'split-complementary', 'tetradic', 'inverted-tetradic', 'square', 'monochromatic', 'compound', 'shades'] },
     { name: 'wheel', in: 'query', default: 'rgb', description: 'Colour wheel the offsets are measured on', options: ['rgb', 'ryb', 'munsell', 'oklch-hue', 'oklch-lightness'] },
-    { name: 'method', in: 'query', default: 'ciede2000', description: 'ΔE method the strict ranking uses', options: ['ciede2000', 'oklab', 'cie76', 'redmean', 'rgb', 'distinguish'] },
-    { name: 'strict', in: 'query', default: 'true', description: 'Rank by ΔE against the ideal colour (true) or by hue angle alone (false)', options: ['true', 'false'] },
+    { name: 'method', in: 'query', default: 'ciede2000', description: 'Colour distance metric for strict ranking and OKLCH Lightness', options: ['ciede2000', 'oklab', 'cie76', 'redmean', 'rgb', 'distinguish'] },
+    { name: 'strict', in: 'query', default: 'true', description: 'Use the chosen metric (true) or hue angle (false). OKLCH Lightness always uses the metric.', options: ['true', 'false'] },
     { name: 'companions', in: 'query', default: '0', description: 'Runner-up dyes to return per slot (0–5)' },
     { name: 'preventDuplicates', in: 'query', default: 'false', description: 'Never choose one dye for two slots', options: ['true', 'false'] },
     { name: 'excludeIds', in: 'query', description: 'Comma-separated IDs to keep out of every slot (max 50; itemID or stainID)' },
@@ -131,6 +131,6 @@ Choose a dye for every slot of a harmony. The base is a **dye** (`dye=` — item
 }
 ```
 
-Read a slot as: *the ideal is `targetHex`, sitting at `wheelHue` on the wheel; the nearest allowed dye is `dye`, `distance` away.* `distanceUnit` names the unit — the `method` when `strict`, `degrees` otherwise — so a client never compares a ΔE to an angle. A slot with no surviving candidate (filters that exclude every dye) comes back with `dye: null` and `distance: null` rather than an error.
+Each slot gives the ideal `targetHex` at `wheelHue`, the nearest allowed `dye` and its `distance`. The response echoes the requested `strict` setting. Read `distanceUnit` for the actual metric. It is `degrees` for hue ranking and the selected `method` otherwise. If all candidates are filtered out, the slot contains `dye: null` and `distance: null`.
 
 Everything here is deterministic and edge-cached like the dye routes: one wheel × harmony × base is one cache entry for a day.

@@ -28,6 +28,7 @@ vi.mock('@services/theme-service', () => ({
 }));
 
 vi.mock('@shared/ui-icons', () => ({
+  ICON_CONTEXT_MENU: '<svg></svg>',
   ICON_GLOBE: '<svg></svg>',
   ICON_ABOUT: '<svg></svg>',
   ICON_THEME_SUN: '<svg></svg>',
@@ -190,7 +191,7 @@ describe('V4AppHeader', () => {
     });
   });
 
-  describe('mobile title-menu (2B, unchanged)', () => {
+  describe('mobile title-menu', () => {
     it('still renders the title-menu button naming the active tool', async () => {
       const el = await mountHeader('presets');
       const btn = el.shadowRoot!.querySelector('button.tool-menu-btn');

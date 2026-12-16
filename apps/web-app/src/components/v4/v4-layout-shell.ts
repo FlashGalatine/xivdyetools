@@ -13,6 +13,7 @@
 import { html, css, CSSResultGroup, TemplateResult, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { BaseLitComponent } from './base-lit-component';
+import { mobileLayout, paletteSheet } from './mobile-layout';
 import type { ToolId } from '@services/router-service';
 import { LanguageService, StorageService } from '@services/index';
 import { STORAGE_KEYS } from '@shared/constants';
@@ -98,6 +99,10 @@ export class V4LayoutShell extends BaseLitComponent {
   @state()
   private optionsCollapsed = false;
 
+  /** Recent palette picks stay in memory for this page, across tool changes. */
+  @property({ attribute: false })
+  recentDyes: Dye[] = [];
+
   /** The active tool's dye slots, handed on to the palette's slot strip. */
   @property({ attribute: false })
   paletteSlots: PaletteSlot[] = [];
@@ -169,6 +174,7 @@ export class V4LayoutShell extends BaseLitComponent {
     return (
       this.isMobile &&
       this.shouldShowPalette &&
+      this.optionsCollapsed &&
       !this.paletteDrawerOpen &&
       !this.paletteHintDismissed
     );
@@ -186,6 +192,7 @@ export class V4LayoutShell extends BaseLitComponent {
         display: flex;
         flex-direction: column;
         height: 100vh;
+        height: 100dvh;
         width: 100%;
         overflow: hidden;
         background: radial-gradient(
@@ -331,7 +338,6 @@ export class V4LayoutShell extends BaseLitComponent {
         height: 24px;
       }
 
-      /* Hide toggle when drawer is open on desktop */
       .v4-palette-toggle.drawer-open {
         display: none;
       }
@@ -367,7 +373,7 @@ export class V4LayoutShell extends BaseLitComponent {
       /* First-run mobile hint: a small callout above the palette FAB */
       .v4-palette-hint {
         position: fixed;
-        bottom: 84px;
+        bottom: calc(84px + env(safe-area-inset-bottom));
         right: 16px;
         max-width: min(260px, calc(100vw - 32px));
         display: none;
@@ -450,13 +456,20 @@ export class V4LayoutShell extends BaseLitComponent {
       }
 
       /* Mobile Styles */
-      @media (max-width: 768px) {
+      @media ${mobileLayout} {
         dye-palette-drawer {
           position: fixed;
           top: var(--v4-header-height, 54px);
+          height: auto;
+          max-width: 100vw;
           right: 0;
           bottom: 0;
           z-index: 100;
+        }
+
+        .v4-options-toggle,
+        .v4-palette-toggle {
+          bottom: calc(24px + env(safe-area-inset-bottom));
         }
 
         .v4-palette-toggle {
@@ -469,6 +482,14 @@ export class V4LayoutShell extends BaseLitComponent {
           display: flex;
         }
       }
+      @media ${paletteSheet} {
+        dye-palette-drawer {
+          top: auto;
+          width: 100%;
+          height: min(calc(100dvh - var(--v4-header-height, 54px)), clamp(464px, 66dvh, 640px));
+        }
+      }
+
       /* ==========================================================================
          Global Helper Classes
          ========================================================================== */
@@ -533,7 +554,7 @@ export class V4LayoutShell extends BaseLitComponent {
     this.languageUnsubscribe = LanguageService.subscribe(() => this.requestUpdate());
 
     // Set up mobile detection
-    this.mobileQuery = window.matchMedia('(max-width: 768px)');
+    this.mobileQuery = window.matchMedia(mobileLayout.cssText);
     this.isMobile = this.mobileQuery.matches;
 
     // On mobile both side panels are full-height overlays, so start with
@@ -564,13 +585,9 @@ export class V4LayoutShell extends BaseLitComponent {
    */
   private handleMediaQueryChange = (e: MediaQueryListEvent): void => {
     this.isMobile = e.matches;
-    this.resetPaletteTarget();
     // Crossing into the mobile layout turns both docked panels into
     // overlays — close them so they don't land on top of the tool.
-    if (this.isMobile) {
-      this.paletteDrawerOpen = false;
-      this.optionsCollapsed = true;
-    }
+    this.clearMobilePanels();
   };
 
   /**
@@ -580,8 +597,49 @@ export class V4LayoutShell extends BaseLitComponent {
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     if (changed.has('activeTool') && changed.get('activeTool') !== undefined) {
-      this.resetPaletteTarget();
+      if (this.isMobile) this.clearMobilePanels();
+      else this.resetPaletteTarget();
     }
+  }
+
+  // Leave focus on the header when opening its menu or switching tools.
+  private clearMobilePanels(): void {
+    if (!this.isMobile) return;
+    this.resetPaletteTarget();
+    this.paletteDrawerOpen = false;
+    this.optionsCollapsed = true;
+  }
+
+  /** Only overlays participate in Back and Escape. Desktop panels stay docked. */
+  private get mobilePanel(): 'palette' | 'options' | null {
+    if (!this.isMobile) return null;
+    if (this.paletteDrawerOpen && this.shouldShowPalette) return 'palette';
+    return !this.optionsCollapsed && this.shouldShowOptions ? 'options' : null;
+  }
+
+  private lastPanel: 'palette' | 'options' | null = null;
+
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    const panel = this.mobilePanel;
+    if (panel === this.lastPanel) return;
+    this.lastPanel = panel;
+    this.emit('mobile-panel-change', { panel });
+  }
+
+  restoreMobilePanel(panel: string): boolean {
+    if (!this.isMobile || this.mobilePanel) return false;
+    if (panel === 'palette' && this.shouldShowPalette) this.togglePaletteDrawer();
+    else if (panel === 'options' && this.shouldShowOptions) void this.toggleOptionsPanel();
+    else return false;
+    return true;
+  }
+
+  dismissMobilePanel(): boolean {
+    const panel = this.mobilePanel;
+    if (panel === 'palette') this.closePaletteDrawer();
+    if (panel === 'options') this.closeOptions();
+    return panel !== null;
   }
 
   /** Set the target and announce it, only when it actually changes. */
@@ -612,12 +670,6 @@ export class V4LayoutShell extends BaseLitComponent {
     if (toolId !== this.activeTool) {
       this.activeTool = toolId;
       this.emit('tool-change', { toolId });
-
-      // Close both overlays on mobile after tool selection
-      if (this.isMobile) {
-        this.paletteDrawerOpen = false;
-        this.optionsCollapsed = true;
-      }
     }
   }
 
@@ -640,7 +692,9 @@ export class V4LayoutShell extends BaseLitComponent {
       this.closePaletteDrawer();
       return;
     }
+    if (this.isMobile) this.optionsCollapsed = true;
     this.paletteDrawerOpen = true;
+    if (this.isMobile) void this.focusPaletteClose();
     // The user found the palette — the hint has done its job.
     this.dismissPaletteHint();
     // Opened for browsing: keep a target set on desktop, but a pick no
@@ -656,6 +710,7 @@ export class V4LayoutShell extends BaseLitComponent {
     this.paletteDrawerOpen = false;
     this.resetPaletteTarget();
     if (restoreFocus) void this.returnFocusAfterClose(slot);
+    else if (this.isMobile) void this.focusToggle('palette');
   }
 
   /**
@@ -664,6 +719,7 @@ export class V4LayoutShell extends BaseLitComponent {
    * reveal it; a slot index also makes that slot the target.
    */
   private handleOpenPaletteDrawer(e: CustomEvent<OpenPaletteDrawerDetail | undefined>): void {
+    if (this.isMobile) this.optionsCollapsed = true;
     this.paletteDrawerOpen = true;
     this.dismissPaletteHint();
     this.openedBySlotTap = true;
@@ -804,7 +860,17 @@ export class V4LayoutShell extends BaseLitComponent {
    */
   private handleOptionsCollapse(e: Event): void {
     e.stopPropagation();
+    this.closeOptions();
+  }
+
+  private closeOptions(): void {
     this.optionsCollapsed = true;
+    if (this.isMobile) void this.focusToggle('options');
+  }
+
+  private async focusToggle(panel: 'options' | 'palette'): Promise<void> {
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>(`.v4-${panel}-toggle`)?.focus();
   }
 
   /**
@@ -812,15 +878,23 @@ export class V4LayoutShell extends BaseLitComponent {
    * panel is an inline column, on mobile a left overlay; the FAB is the one
    * affordance that opens either.
    */
-  private toggleOptionsPanel(): void {
-    this.optionsCollapsed = !this.optionsCollapsed;
-  }
-
-  /**
-   * Close the Options overlay when the mobile scrim behind it is tapped.
-   */
-  private handleOptionsOverlayClick(): void {
-    this.optionsCollapsed = true;
+  private async toggleOptionsPanel(): Promise<void> {
+    if (!this.optionsCollapsed) {
+      this.closeOptions();
+      return;
+    }
+    if (this.isMobile) {
+      this.paletteDrawerOpen = false;
+      this.resetPaletteTarget();
+    }
+    this.optionsCollapsed = false;
+    if (this.isMobile) {
+      await this.updateComplete;
+      this.renderRoot
+        .querySelector('v4-config-sidebar')
+        ?.shadowRoot?.querySelector<HTMLElement>('.v4-sidebar-collapse')
+        ?.focus({ preventScroll: true });
+    }
   }
 
   /**
@@ -841,6 +915,8 @@ export class V4LayoutShell extends BaseLitComponent {
         .activeTool=${this.activeTool}
         @tool-select=${this.handleToolSelect}
         @changelog-click=${this.handleChangelogClick}
+        .mobile=${this.isMobile}
+        @header-menu-open=${this.clearMobilePanels}
         @theme-click=${this.handleThemeClick}
         @about-click=${this.handleAboutClick}
         @language-click=${this.handleLanguageClick}
@@ -865,15 +941,12 @@ export class V4LayoutShell extends BaseLitComponent {
             : nothing
         }
 
-        <!-- Mobile Options Overlay (tap outside to close the Options panel).
-             Gated on the tool having a panel, like the palette's below: a
-             route change that is not the app bar's tool-select (Back, a
-             cross-link) leaves optionsCollapsed as it was. -->
+        <!-- Tap outside the Options panel to close it. -->
         <div
           class="v4-drawer-overlay ${
             !this.optionsCollapsed && this.isMobile && this.shouldShowOptions ? 'visible' : ''
           }"
-          @click=${this.handleOptionsOverlayClick}
+          @click=${this.closeOptions}
           role="button"
           tabindex="-1"
           aria-label="${LanguageService.t('aria.closeSidebar')}"
@@ -902,13 +975,15 @@ export class V4LayoutShell extends BaseLitComponent {
           </div>
         </main>
 
-        <!-- Right Palette Drawer (hidden for extractor, swatch, presets) -->
+        <!-- Right Palette Drawer -->
         ${
           this.shouldShowPalette
             ? html`
                 <dye-palette-drawer
                   ?is-open=${this.paletteDrawerOpen}
                   active-tool=${this.activeTool}
+                  .mobile=${this.isMobile}
+                  .recentDyes=${this.recentDyes}
                   .slots=${this.paletteSlots}
                   .slotMode=${this.paletteSlotMode}
                   .slotTarget=${this.target}
@@ -948,7 +1023,7 @@ export class V4LayoutShell extends BaseLitComponent {
       ${
         this.shouldShowOptions
           ? html`<button
-              class="v4-options-toggle ${this.optionsCollapsed ? '' : 'panel-open'}"
+              class="v4-options-toggle ${this.optionsCollapsed && !this.mobilePanel ? '' : 'panel-open'}"
               type="button"
               title="${LanguageService.t('common.options')}"
               aria-label="${LanguageService.t('common.options')}"
@@ -966,7 +1041,7 @@ export class V4LayoutShell extends BaseLitComponent {
 
       <!-- Palette Drawer Toggle FAB (hidden when drawer is open or tool doesn't use palette) -->
       <button
-        class="v4-palette-toggle ${this.paletteDrawerOpen ? 'drawer-open' : ''} ${
+        class="v4-palette-toggle ${this.paletteDrawerOpen || this.mobilePanel ? 'drawer-open' : ''} ${
           !this.shouldShowPalette ? 'no-palette' : ''
         } ${this.shouldShowPaletteHint ? 'hinting' : ''}"
         type="button"

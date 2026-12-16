@@ -285,9 +285,12 @@ for (const entry of ['presets', 'glamour'] as const) {
     await expect(detail).toContainText(duplicate.name);
     if (pending) await expect(detail.locator('.share-btn')).toHaveCount(0);
     await expect(page.locator('#submit-preset-btn')).toHaveCount(0);
+    // The duplicate must be usable immediately, with no Options drawer over it.
+    await expect(page.locator('.v4-drawer-overlay.visible')).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`/${entry}$`));
     await expect(detail).toHaveCount(0);
+    if (entry === 'presets') await expect(cards(page).first()).toBeVisible();
     await page.goForward();
     await expect(detail).toContainText(duplicate.name);
   });

@@ -271,6 +271,8 @@ export class ExtractorTool extends BaseComponent {
   private isExtracting: boolean = false;
   /** A colour-count change arrived while K-means was running: run again after. */
   private pendingReextract: boolean = false;
+  private imageGeneration = 0;
+  private extractionGeneration = 0;
 
   // ---- Child components ----
   private imageZoom: ImageZoomController | null = null;
@@ -452,6 +454,7 @@ export class ExtractorTool extends BaseComponent {
   }
 
   destroy(): void {
+    this.invalidateImageWork();
     this.imageZoom?.destroy();
     this.imageZoom = null;
     super.destroy();
@@ -1271,6 +1274,7 @@ export class ExtractorTool extends BaseComponent {
    * memory only.
    */
   private onImageLoaded(image: HTMLImageElement): void {
+    this.invalidateExtraction();
     // A real extraction replaces a shared palette outright — the link's
     // colours were read from someone else's picture, not from this one. But
     // the `?colors=&algo=` query is still sitting in the address bar at this
@@ -1307,23 +1311,41 @@ export class ExtractorTool extends BaseComponent {
     void this.extractPalette(true);
   }
 
+  private invalidateImageWork(): void {
+    this.imageGeneration++;
+    this.invalidateExtraction();
+  }
+
+  // The displayed image can still be sampled while its replacement decodes.
+  // Cancel its frames only when replacing or removing the actual canvas.
+  private invalidateExtraction(): void {
+    this.extractionGeneration++;
+    this.pendingReextract = false;
+    if (this.isExtracting) {
+      this.isExtracting = false;
+      this.setBusy(false);
+    }
+  }
+
   /**
    * Handle a dropped image file (also the clipboard path). Refuses a file
    * over the shared cap before the reader runs — decoding a huge image hangs
    * the tab (WEB-13). A file that cannot be read or decoded says so: this is
    * the one entry point for drop, dialog, camera and both paste paths.
    */
-  private handleDroppedFile(file: File): void {
+  private handleDroppedFile(file: File, generation = ++this.imageGeneration): void {
     if (file.size > MAX_USER_FILE_BYTES) {
       ToastService.error(LanguageService.t('errors.imageTooLarge'));
       return;
     }
     const reader = new FileReader();
     reader.onerror = () => {
+      if (generation !== this.imageGeneration) return;
       logger.warn('[ExtractorTool] FileReader failed:', reader.error);
       ToastService.error(LanguageService.t('errors.failedToReadFile'));
     };
     reader.onload = (e) => {
+      if (generation !== this.imageGeneration) return;
       const dataUrl = e.target?.result;
       if (typeof dataUrl !== 'string') {
         ToastService.error(LanguageService.t('errors.failedToReadFile'));
@@ -1331,12 +1353,14 @@ export class ExtractorTool extends BaseComponent {
       }
       const img = new Image();
       img.onerror = () => {
+        if (generation !== this.imageGeneration) return;
         // A truncated PNG or an HEIC the browser cannot decode: `image/*`
         // passed, `load` never fires
         logger.warn('[ExtractorTool] Image decode failed:', file.name);
         ToastService.error(LanguageService.t('errors.failedToReadImage'));
       };
       img.onload = () => {
+        if (generation !== this.imageGeneration) return;
         this.onImageLoaded(img);
         this.emit('image-loaded', { image: img, dataUrl });
       };
@@ -1351,19 +1375,23 @@ export class ExtractorTool extends BaseComponent {
    * paste listener in bindEvents.
    */
   private async pasteFromClipboardAPI(): Promise<void> {
+    const generation = ++this.imageGeneration;
     try {
       const clipboardItems = await navigator.clipboard.read();
+      if (generation !== this.imageGeneration) return;
       for (const item of clipboardItems) {
         const imageType = item.types.find((type) => type.startsWith('image/'));
         if (imageType) {
           const blob = await item.getType(imageType);
+          if (generation !== this.imageGeneration) return;
           const file = new File([blob], 'clipboard-image.png', { type: imageType });
-          this.handleDroppedFile(file);
+          this.handleDroppedFile(file, generation);
           return;
         }
       }
       ToastService.error(LanguageService.t('matcher.pasteNoImage'));
     } catch (error) {
+      if (generation !== this.imageGeneration) return;
       logger.warn('[ExtractorTool] Clipboard read failed:', error);
       ToastService.error(LanguageService.t('matcher.pasteNoImage'));
     }
@@ -1376,6 +1404,7 @@ export class ExtractorTool extends BaseComponent {
    * full-resolution canvas in the listener map.
    */
   private clearImage(): void {
+    this.invalidateImageWork();
     this.currentImage = null;
     this.sharedPalette = false;
     this.extracted = [];
@@ -2157,12 +2186,14 @@ export class ExtractorTool extends BaseComponent {
       return;
     }
 
+    const generation = this.extractionGeneration;
     this.isExtracting = true;
     this.setBusy(true);
 
     // OPT-011: yield a frame so the busy state actually paints — the work
     // below is synchronous
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    if (generation !== this.extractionGeneration) return;
 
     try {
       const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);

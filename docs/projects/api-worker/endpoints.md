@@ -396,13 +396,13 @@ The ten harmony types — rows of core's `HARMONY_OFFSETS`, kebab-case wire ids 
 | `hex` | string | — | Base color, `#RRGGBB` or `RRGGBB` |
 | `type` | enum | `complementary` | Harmony type; unknown → `400 INVALID_HARMONY_TYPE` |
 | `wheel` | enum | `rgb` | Color wheel; unknown → `400 INVALID_COLOR_WHEEL` (refused, never silently `rgb`) |
-| `method` | enum | `ciede2000` | ΔE method for the strict ranking (retired names normalized as on `/v1/match/*`) |
-| `strict` | boolean | `true` | Rank by ΔE against the ideal color; `false` ranks by hue angle |
+| `method` | enum | `ciede2000` | Distance metric for strict ranking and OKLCH Lightness (retired names normalized as on `/v1/match/*`) |
+| `strict` | boolean | `true` | Use the selected metric. `false` uses hue angle except on `oklch-lightness` |
 | `companions` | 0–5 | `0` | Runner-up dyes per slot |
 | `preventDuplicates` | boolean | `false` | Never choose one dye for two slots |
 | `excludeIds`, dye filters, `locale` | | | As on `/v1/dyes` |
 
-Response `data`: `{ base: { hex, dye | null }, harmonyType, harmonyTypeName, wheel: { id, tag, name, isDefault }, method, strict, distanceUnit, baseWheelHue, slots: [{ index, offset, wheelHue, targetHue, targetHex, dye | null, distance | null, companions[] }] }`. `distanceUnit` is the method when `strict`, `degrees` otherwise; the base dye is always excluded from its own slots; a slot whose candidate pool is empty carries `dye: null` / `distance: null` rather than an error.
+Response `data`: `{ base: { hex, dye | null }, harmonyType, harmonyTypeName, wheel: { id, tag, name, isDefault }, method, strict, distanceUnit, baseWheelHue, slots: [{ index, offset, wheelHue, targetHue, targetHex, dye | null, distance | null, companions[] }] }`. `strict` echoes the request. `distanceUnit` reports the metric used, either `degrees` for hue ranking or the chosen `method`. The base dye is excluded. Empty slots carry `dye: null` and `distance: null`.
 
 ## Universalis Market-Board Proxy
 
@@ -414,7 +414,9 @@ Absorbed from the retired `apps/universalis-proxy` (Monorepo 2.0 Tier 2). Mounte
 | `GET` | `/universalis/data-centers` | Universalis data-center list, cached 24 h + 6 h SWR, not rate-limited |
 | `GET` | `/universalis/worlds` | Universalis world list, cached 24 h + 6 h SWR, not rate-limited |
 
-Cache headers: `Cache-Control: public, max-age=<ttl>, stale-while-revalidate=<swr>` on fresh hits, `public, max-age=0, must-revalidate` on stale (SWR) hits, plus `X-Cache` (`HIT`/`HIT-STALE`/`MISS`), `X-Cache-Source`, `X-Cache-Stale`. Upstream failures: `502 { "error": "Failed to fetch from upstream API" }`, `502 { "error": "Upstream response too large" }` (> 5 MB), upstream `429` → `429 { "error": "Rate limited by upstream API", "retryAfter": 60 }`, other upstream statuses answered as `{ "error": "Upstream API error: <status>" }` with the status clamped by the pass-through rule above.
+For a location outside the static list, a match in either directory lets the price request proceed immediately. Two valid, fresh lists without a match give HTTP 400. If either directory is unavailable, unusable or stale and neither confirms the location, the proxy returns HTTP 502.
+
+A cold response advertises the full lifetime. A fresh hit uses the remaining whole seconds for `<ttl>`. Cache headers: `Cache-Control: public, max-age=<ttl>, stale-while-revalidate=<swr>` on fresh hits, `public, max-age=0, must-revalidate` on stale (SWR) hits, plus `X-Cache` (`HIT`/`HIT-STALE`/`MISS`), `X-Cache-Source`, `X-Cache-Stale`. Upstream failures: `502 { "error": "Failed to fetch from upstream API" }`, `502 { "error": "Upstream response too large" }` (> 5 MB), upstream `429` → `429 { "error": "Rate limited by upstream API", "retryAfter": 60 }`, other upstream statuses answered as `{ "error": "Upstream API error: <status>" }` with the status clamped by the pass-through rule above.
 
 ---
 

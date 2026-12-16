@@ -213,161 +213,17 @@ vi.mock('@shared/logger', () => ({
   },
 }));
 
-vi.mock('@services/pricing-mixin', () => ({
-  setupMarketBoardListeners: vi.fn().mockReturnValue(() => {}),
-}));
-
-vi.mock('../collapsible-panel', () => ({
-  /**
-   * Mirrors the real CollapsiblePanel's public API. `setContent` as a no-op
-   * silently swallowed every control the tools place in a panel, and a
-   * missing `getContentContainer` throws into BaseComponent.safeRender()'s
-   * catch — which converts it to an error state, so the panel renders
-   * nothing and the tests see an empty DOM instead of a failure.
-   */
-  CollapsiblePanel: class MockCollapsiblePanel {
-    container: HTMLElement;
-    options: Record<string, unknown>;
-    private body: HTMLElement | null = null;
-    constructor(container: HTMLElement, options: Record<string, unknown>) {
-      this.container = container;
-      this.options = options;
-    }
-    init() {
-      const div = document.createElement('div');
-      div.className = 'collapsible-panel';
-      div.id = (this.options.id as string) || 'panel';
-      this.container.appendChild(div);
-      this.body = div;
-    }
-    getContentContainer(): HTMLElement {
-      if (!this.body) this.init();
-      return this.body!;
-    }
-    setContent(content: HTMLElement | string) {
-      if (!this.body) this.init();
-      if (typeof content === 'string') this.body!.innerHTML = content;
-      else if (content) this.body!.appendChild(content);
-    }
-    destroy() {
-      this.container.innerHTML = '';
-      this.body = null;
-    }
-    open() {}
-    close() {}
-    expand() {}
-    collapse() {}
-    toggle() {}
-  },
-}));
-
 vi.mock('@components/export-sheet', () => ({ openExportSheet: vi.fn() }));
-
-vi.mock('../market-board', () => ({
-  /**
-   * Mirrors the real MarketBoard component's public surface. Every board a
-   * tool builds is constructed from here.
-   */
-  MarketBoard: class MockMarketBoard {
-    container: HTMLElement;
-    private selectedServer: string | null = null;
-    constructor(container: HTMLElement) {
-      this.container = container;
-    }
-    init() {
-      const div = document.createElement('div');
-      div.className = 'market-board';
-      div.id = 'market-board';
-      this.container.appendChild(div);
-    }
-    destroy() {
-      this.container.innerHTML = '';
-    }
-    getSelectedServer() {
-      return this.selectedServer;
-    }
-    async loadServerData() {}
-    async refreshPrices() {}
-  },
-}));
-
-vi.mock('../dye-selector', () => ({
-  DyeSelector: class MockDyeSelector {
-    container: HTMLElement;
-    options: Record<string, unknown>;
-    selectedDyes: unknown[] = [];
-    constructor(container: HTMLElement, options: Record<string, unknown> = {}) {
-      this.container = container;
-      this.options = options;
-    }
-    element: HTMLElement | null = null;
-    init() {
-      const div = document.createElement('div');
-      div.className = 'dye-selector';
-      div.id = 'dye-selector';
-      this.container.appendChild(div);
-      this.element = div;
-    }
-    // Inherited from BaseComponent on the real DyeSelector; the tools
-    // reach through it to bind selection-changed on its parent.
-    getElement() {
-      return this.element;
-    }
-    destroy() {
-      this.container.innerHTML = '';
-    }
-    getSelectedDyes() {
-      return this.selectedDyes;
-    }
-    setSelectedDyes(dyes: unknown[]) {
-      this.selectedDyes = dyes;
-    }
-    clearSelection() {
-      this.selectedDyes = [];
-    }
-  },
-}));
-
-vi.mock('../dye-filters', () => ({
-  DyeFilters: class MockDyeFilters {
-    container: HTMLElement;
-    constructor(container: HTMLElement) {
-      this.container = container;
-    }
-    init() {
-      const div = document.createElement('div');
-      div.className = 'dye-filters';
-      div.id = 'dye-filters';
-      this.container.appendChild(div);
-    }
-    destroy() {
-      this.container.innerHTML = '';
-    }
-    getExcludedCategories() {
-      return [];
-    }
-    setEnabled() {}
-  },
-}));
 
 describe('MixerTool', () => {
   let container: HTMLElement;
-  let leftPanel: HTMLElement;
-  let rightPanel: HTMLElement;
-  let drawerContent: HTMLElement;
+  let panel: HTMLElement;
   let tool: MixerTool | null;
 
   beforeEach(() => {
     container = createTestContainer();
-    leftPanel = document.createElement('div');
-    leftPanel.id = 'left-panel';
-    rightPanel = document.createElement('div');
-    rightPanel.id = 'right-panel';
-    drawerContent = document.createElement('div');
-    drawerContent.id = 'drawer-content';
-    container.appendChild(leftPanel);
-    container.appendChild(rightPanel);
-    container.appendChild(drawerContent);
+    panel = document.createElement('div');
+    container.appendChild(panel);
     tool = null;
     vi.clearAllMocks();
     mockGetAllDyes.mockReturnValue(mockDyes);
@@ -389,161 +245,8 @@ describe('MixerTool', () => {
     vi.restoreAllMocks();
   });
 
-  // ============================================================================
-  // Basic Rendering Tests
-  // ============================================================================
-
-  describe('Basic Rendering', () => {
-    it('should render mixer tool', () => {
-      tool = new MixerTool(container, { leftPanel, rightPanel, drawerContent });
-      tool.init();
-
-      expect(leftPanel.children.length).toBeGreaterThan(0);
-    });
-
-    it('should render left panel content', () => {
-      tool = new MixerTool(container, { leftPanel, rightPanel, drawerContent });
-      tool.init();
-
-      expect(leftPanel.innerHTML.length).toBeGreaterThan(0);
-    });
-
-    it('should render right panel content', () => {
-      tool = new MixerTool(container, { leftPanel, rightPanel, drawerContent });
-      tool.init();
-
-      expect(rightPanel).not.toBeNull();
-    });
-
-    it('should render drawer content when provided', () => {
-      tool = new MixerTool(container, { leftPanel, rightPanel, drawerContent });
-      tool.init();
-
-      expect(drawerContent).not.toBeNull();
-    });
-
-    it('should work without drawer content', () => {
-      tool = new MixerTool(container, { leftPanel, rightPanel });
-      tool.init();
-
-      expect(leftPanel.children.length).toBeGreaterThan(0);
-    });
-  });
-
-  // ============================================================================
-  // Configuration Tests
-  // ============================================================================
-
-  describe('Configuration', () => {
-    it('should have setConfig method', () => {
-      tool = new MixerTool(container, { leftPanel, rightPanel });
-      tool.init();
-
-      expect(typeof tool.setConfig).toBe('function');
-    });
-
-    it('should accept config via setConfig', () => {
-      tool = new MixerTool(container, { leftPanel, rightPanel });
-      tool.init();
-
-      // Should not throw
-      tool.setConfig({ mixingMode: 'rgb' });
-
-      expect(leftPanel.children.length).toBeGreaterThan(0);
-    });
-  });
-
-  // ============================================================================
-  // Dye Selection Tests
-  // ============================================================================
-
-  describe('Dye Selection', () => {
-    it('should have selectDye method', () => {
-      tool = new MixerTool(container, { leftPanel, rightPanel });
-      tool.init();
-
-      expect(typeof tool.selectDye).toBe('function');
-    });
-
-    it('should have clearDyes method', () => {
-      tool = new MixerTool(container, { leftPanel, rightPanel });
-      tool.init();
-
-      expect(typeof tool.clearDyes).toBe('function');
-    });
-
-    it('should accept dye selection', () => {
-      tool = new MixerTool(container, { leftPanel, rightPanel });
-      tool.init();
-
-      // Should not throw
-      expect(() => tool!.selectDye(mockDyes[0])).not.toThrow();
-    });
-
-    it('should clear dyes', () => {
-      tool = new MixerTool(container, { leftPanel, rightPanel });
-      tool.init();
-
-      tool.selectDye(mockDyes[0]);
-
-      // Should not throw
-      expect(() => tool!.clearDyes()).not.toThrow();
-    });
-  });
-
-  // ============================================================================
-  // Blend Mode Tests
-  // ============================================================================
-
-  describe('Blend Modes', () => {
-    it('should render blend mode controls', () => {
-      tool = new MixerTool(container, { leftPanel, rightPanel });
-      tool.init();
-
-      // Tool should render blend-related content
-      expect(leftPanel.innerHTML.length).toBeGreaterThan(0);
-    });
-  });
-
-  // ============================================================================
-  // Lifecycle Tests
-  // ============================================================================
-
-  describe('Lifecycle', () => {
-    it('should clean up on destroy', () => {
-      tool = new MixerTool(container, { leftPanel, rightPanel, drawerContent });
-      tool.init();
-
-      // Should not throw
-      expect(() => tool!.destroy()).not.toThrow();
-    });
-
-    it('should handle double destroy gracefully', () => {
-      tool = new MixerTool(container, { leftPanel, rightPanel });
-      tool.init();
-
-      tool.destroy();
-
-      // Second destroy should not throw
-      expect(() => tool!.destroy()).not.toThrow();
-    });
-  });
-
-  // ==========================================================================
-  // Interaction depth
-  //
-  // Mixer's slot model looks like gradient's but behaves differently in the
-  // one place that matters: it ALLOWS a dye to occupy both input slots (mixing
-  // a colour with itself is a legitimate no-op blend) and only refuses a
-  // third. Gradient refuses the second. Both are driven by the same palette
-  // drawer calling the same method name, so the difference is worth pinning.
-  // ==========================================================================
-
-  const mount = (opts: { drawer?: boolean } = {}): MixerTool => {
-    const t = new MixerTool(
-      container,
-      opts.drawer === false ? { leftPanel, rightPanel } : { leftPanel, rightPanel, drawerContent }
-    );
+  const mount = (): MixerTool => {
+    const t = new MixerTool(container, panel);
     t.init();
     return t;
   };
@@ -567,13 +270,24 @@ describe('MixerTool', () => {
   const dye = (id: number, name = `Dye ${id}`) =>
     ({ ...mockDyes[0], id, itemID: 5000 + id, name, hex: '#336699' }) as never;
 
+  it('renders a single empty-state prompt alongside the two slot buttons', () => {
+    tool = mount();
+
+    expect(panel.querySelectorAll('button[data-palette-slot]')).toHaveLength(2);
+    const prompts = [...panel.querySelectorAll('p')].filter(
+      (paragraph) => paragraph.textContent === 'mixer.selectTwoDyesToMix'
+    );
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0].style.display).toBe('block');
+  });
+
   it('exports the selected OKLAB method from the actual export action (BUG-013)', async () => {
     const { openExportSheet } = await import('@components/export-sheet');
     tool = mount();
     tool.setConfig({ matchingMethod: 'oklab' });
     tool.selectDye(dye(1));
     tool.selectDye(dye(2));
-    const button = rightPanel.querySelector<HTMLButtonElement>('[data-testid="mixer-export"]')!;
+    const button = panel.querySelector<HTMLButtonElement>('[data-testid="mixer-export"]')!;
     expect(button.disabled).toBe(false);
     button.click();
     expect(vi.mocked(openExportSheet).mock.calls.at(-1)?.[0]).toMatchObject({
@@ -1352,12 +1066,11 @@ describe('MixerTool', () => {
       expect(() => tool!.setConfig({ mixingMode: 'rgb' } as never)).not.toThrow();
     });
 
-    it('works with no drawer panel supplied', async () => {
-      tool = mount({ drawer: false });
+    it('handles double destroy gracefully', () => {
+      tool = mount();
+      tool.destroy();
 
-      tool.selectDye(dye(1));
-
-      expect(await slots()).toEqual([1, null, null]);
+      expect(() => tool!.destroy()).not.toThrow();
     });
   });
 
@@ -1557,13 +1270,9 @@ describe('MixerTool', () => {
   // ==========================================================================
 
   describe('a language switch keeps the mix on screen', () => {
-    let panel: HTMLElement;
-
     beforeEach(() => {
       localStorage.clear();
       ConfigController.resetInstance();
-      panel = document.createElement('div');
-      container.appendChild(panel);
     });
 
     afterEach(() => {
@@ -1572,16 +1281,6 @@ describe('MixerTool', () => {
       ConfigController.resetInstance();
       localStorage.clear();
     });
-
-    const mountV4 = (): MixerTool => {
-      const t = new MixerTool(container, {
-        leftPanel: panel,
-        rightPanel: panel,
-        drawerContent: null,
-      });
-      t.init();
-      return t;
-    };
 
     /** Every captured subscriber, as the extractor test does: not only `calls[0]`. */
     const switchLanguage = async () => {
@@ -1606,7 +1305,7 @@ describe('MixerTool', () => {
       panel.querySelector('v4-share-button') as unknown as HTMLElement & { disabled: boolean };
 
     it('still shows the matching dyes, Export and Share for a mixed pair', async () => {
-      tool = mountV4();
+      tool = mount();
       tool.selectDye(dye(1));
       tool.selectDye(dye(2));
       const shown = getDefaultConfig('mixer').maxResults;
@@ -1623,7 +1322,7 @@ describe('MixerTool', () => {
     });
 
     it('leaves a single-dye mixer without a results section', async () => {
-      tool = mountV4();
+      tool = mount();
       tool.selectDye(dye(1));
 
       await switchLanguage();
