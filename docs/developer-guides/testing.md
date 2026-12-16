@@ -110,11 +110,16 @@ expect(res.status).toBe(201);
 ```
 
 ## E2E Testing (Web App)
-- **Playwright** with chromium, mobile-chrome projects
-- Tests in `apps/web-app/e2e/`
-- V8 coverage collection via CDP
+CI runs the complete `chromium` and `mobile-chrome` projects in parallel, each with
+one worker. The required **E2E (Playwright, chromium)** check keeps its existing
+name and passes only when both succeed. Look in the failing project's job for
+its `playwright-report-<project>` artifact, including screenshots and retry traces.
+The scheduled audit skips both projects and the combined check.
+
+Run the same projects locally from the repository root.
+
 ```bash
-pnpm --filter xivdyetools-web-app run test:e2e
+pnpm --filter xivdyetools-web-app exec playwright test --project=chromium --project=mobile-chrome
 pnpm --filter xivdyetools-web-app run test:e2e:headed   # Visible browser
 pnpm --filter xivdyetools-web-app run test:e2e:coverage  # With coverage
 ```
@@ -127,7 +132,7 @@ pnpm --filter xivdyetools-web-app run test:e2e:coverage  # With coverage
 5. **Error coverage** — Always test `.rejects.toThrow()` paths.
 
 ## CI
-- Tests run on affected packages only (Turborepo filtering)
+- Turborepo filters unit tests to affected packages. The Playwright projects cover the full web app.
 - Node.js 22
 - Coverage thresholds enforced per-package
 

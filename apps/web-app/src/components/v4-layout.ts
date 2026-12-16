@@ -518,6 +518,13 @@ export async function initializeV4Layout(container: HTMLElement): Promise<void> 
   RouterService.subscribe((state) => {
     logger.info(`[V4 Layout] Route changed to: ${state.toolId}`);
     if (layoutElement) {
+      // Navigation can replace the panel entry with a detail in the same tool
+      // (e.g. a duplicate preset). No tool change will close Options there,
+      // and the next Back must reach the list, not just dismiss the panel.
+      if (panelEntry && !history.state?.mobilePanel) {
+        panelEntry = undefined;
+        if (layoutElement.activeTool === state.toolId) layoutElement.dismissMobilePanel();
+      }
       layoutElement.setAttribute('active-tool', state.toolId);
     }
     // BUG-005: a same-tool popstate (Back from a preset detail to the

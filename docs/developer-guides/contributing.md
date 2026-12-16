@@ -111,9 +111,9 @@ that never went red is not a guard. See [Testing](testing.md) for the fuller str
 the repo-wide gates below) runs on **every pull request, whatever its base branch**, and on pushes to `main` and the long-lived
 integration branches (`*-prep`, e.g. `monorepo-2.0-prep` for the 5.0 wave — that branch no longer
 exists). Feature branches get CI through their PR, not through pushes. `main` is protected with
-three required checks ("Lint, Type-check, Test, Build", "Security audit (production
-dependencies)", "E2E (Playwright, chromium)"), so a red PR cannot be merged without an explicit
-admin bypass — see [Open Items](../operations/OPEN_ITEMS.md) for the dated, live-checked state.
+four required checks ("Lint, Type-check, Test, Build", "Security audit (production
+dependencies)", "Secret scan (gitleaks)" and "E2E (Playwright, chromium)"). The last check
+requires both [Playwright projects](testing.md#e2e-testing-web-app) to pass.
 Besides the per-project steps, the "Lint, Type-check, Test, Build" job runs gates that ignore the
 affected filter: Wrangler config invariants, `pnpm type-check:scripts`, `pnpm test:scripts`,
 `pnpm dead-code:check`, `pnpm docs:check-versions`, `pnpm docs:check-links`, and

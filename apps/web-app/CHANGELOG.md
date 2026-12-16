@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.23.1] - 2026-12-14
+
+### Fixed
+
+- Close mobile Options when a duplicate submission opens the existing preset. Back now restores the gallery and Forward reopens the detail. Previously the drawer consumed the navigation even after the URL changed.
+
+### Tests
+
+- Calculate Mixer cell widths from the space available after scrollbar allocation. Verify five equal columns, the next row, the grid width cap and pane overflow across both projects.
+
+---
+
 ## [5.23.0] - 2026-12-14
 
 ### Added

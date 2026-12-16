@@ -222,3 +222,22 @@ test('BUG-152: ci.yml cancels only superseded pull_request runs', () => {
   assert.match(cancel, /github\.event_name == 'pull_request'/);
   assert.match(group, /github\.run_id/, 'non-PR runs need a group of their own');
 });
+
+test('Issue 422: both Playwright projects feed the required E2E check', () => {
+  const yaml = read('ci.yml');
+  const projects = jobBlock(yaml, 'playwright');
+  const gate = jobBlock(yaml, 'e2e');
+
+  assert.match(projects, /^ +project: \[chromium, mobile-chrome\]$/m);
+  assert.match(projects, /^ +fail-fast: false$/m);
+  assert.match(projects, /^ +run: .*playwright test --project=\$\{\{ matrix\.project \}\}$/m);
+  assert.match(projects, /^ +name: playwright-report-\$\{\{ matrix\.project \}\}$/m);
+  assert.doesNotMatch(projects, /^ +continue-on-error:/m);
+
+  // Protect the check name main requires. A failed dependency normally skips
+  // the downstream job, so the gate must also run when a project fails.
+  assert.match(gate, /^ +name: E2E \(Playwright, chromium\)$/m);
+  assert.match(gate, /^ +needs: playwright$/m);
+  assert.match(gate, /^ +if: always\(\) && github\.event_name != 'schedule'$/m);
+  assert.match(gate, /^ +run: test "\$\{\{ needs\.playwright\.result \}\}" = success$/m);
+});
