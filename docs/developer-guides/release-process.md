@@ -10,7 +10,7 @@
 |---|---|---|
 | Artifact | An npm tarball under `@xivdyetools` | A deployed Worker or Pages site |
 | Triggered by | Manual `workflow_dispatch` | Merge to `main` (path-filtered) |
-| Gate | Version differs from what's on npm | Path filter matched |
+| Gate | An unused package version | Path filter matched |
 | Rollback | Publish a new patch (npm publishes are immutable) | Re-deploy the previous commit |
 
 `@xivdyetools/test-utils` is workspace-private and never published.
@@ -37,16 +37,26 @@ look at recent entries in `packages/core/CHANGELOG.md` for the house style.
 (the current-version rows, plus a history row). `pnpm docs:check-versions` runs in CI and fails
 the PR until both agree with every `package.json`.
 
-**A version bump is mandatory.** The publish workflow's `detect` job only publishes a package
-whose local version differs from the published one. At version parity it does nothing and
-reports success, which is easy to misread as a successful publish.
+**A version bump is mandatory.** npm package versions are immutable. Choose a new version
+even if the old one has been removed from the registry.
 
 ### 3. Merge to `main`
 
 ### 4. Run the publish workflow
 
-**Actions → "Publish Packages to npm"** → choose the package, or `all-modified` to publish
-everything whose local version differs from npm.
+Open **Actions → Publish Packages to npm** on `main` and choose a release mode.
+
+- **Single package** selects the named package directly. Verify that its version is unused
+  and that the default npm tag is appropriate before dispatching.
+- **`all-modified`** checks npm's version list for all seven packages. It skips exact versions
+  already published under any tag and selects missing stable versions newer than `latest`
+  in dependency order. If none qualify and every version is already published, detection
+  succeeds with `count=0`. The build and publish jobs then skip.
+
+A registry timeout, missing package, invalid response or inconsistent version history stops
+the batch before it emits a package list. Resolve the lookup problem and rerun the workflow.
+For a missing backport, prerelease or version with build metadata, review the intended release
+line and tag first. The workflow has no alternate tag input.
 
 The workflow authenticates to npm via **trusted publishing (OIDC)**. There is no `NPM_TOKEN`
 anywhere in CI — the `id-token: write` permission mints a short-lived credential from the
@@ -69,11 +79,11 @@ checks the package's shipped `@xivdyetools/*` dependencies (`dependencies`, `pee
 - If one of them failed or was skipped earlier in the same run, the package is **skipped** (logged
   as an error), and so is everything that depends on it transitively. An unrelated package still
   publishes: `worker-kit` goes out even when `core` fails.
-- If one is not in this run (single-package mode), it must already be on npm at its local
-  version (`npm view <dep>@<version>`), or the package is skipped.
+- If a dependency is outside the selected set, the publisher verifies its exact packed version
+  on npm. The dependent package is skipped if verification fails.
 
-A skip makes the job exit 1. Fix the cause and rerun: packages already on npm are filtered out by
-`detect`.
+A dependency skip fails the publish job. Fix the cause and rerun the entire workflow so the
+artifacts belong to the new attempt. In batch mode, detection skips versions already published.
 
 ---
 

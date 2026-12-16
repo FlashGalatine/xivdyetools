@@ -667,6 +667,7 @@
   "themes": {
     "standardLight": "浅色",
     "standardDark": "深色",
+    "system": "跟随系统设置",
     "eyebrow": "外观",
     "bandsLabel": "背景 · 表面 · 强调色"
   },

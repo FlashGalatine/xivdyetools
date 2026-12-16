@@ -2,7 +2,7 @@
 
 ---
 
-## Web-App Version 5.19.1 — December 14, 2026
+## Web-App Version 5.23.2 — December 14, 2026
 
 ### Swatch Matcher and Palette Extractor
 
@@ -14,6 +14,13 @@
 ### Privacy and Terms
 
 - The privacy guide explains how we count link previews even when browser analytics are off. We clarified translations about market prices, saved edits, analytics and account recovery. The Terms also clarify when to report possible account access and which damages the liability limits cover.
+
+## Web-App Version 5.20.0 — December 14, 2026
+
+### Match your device's theme
+
+- **Open Theme and choose Use device setting.** The web app switches between Light and Dark when your device does, even while you're using it.
+- **Prefer one theme all the time?** Choose Light or Dark. Your existing choice stays in place until you change it.
 
 ## Web-App Version 5.18.6 — December 7, 2026
 

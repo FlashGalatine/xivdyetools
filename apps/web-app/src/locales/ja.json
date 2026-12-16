@@ -667,6 +667,7 @@
   "themes": {
     "standardLight": "ライト",
     "standardDark": "ダーク",
+    "system": "端末の設定に合わせる",
     "eyebrow": "外観",
     "bandsLabel": "背景 · サーフェス · アクセント"
   },

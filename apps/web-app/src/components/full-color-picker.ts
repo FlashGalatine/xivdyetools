@@ -143,7 +143,7 @@ export class FullColorPicker {
     this.container.replaceChildren();
   }
 
-  /** A newer selection or a different active picker supersedes the pending read. */
+  /** A newer edit, selection, or different active picker supersedes the pending read. */
   cancelPendingPaste(): void {
     this.pasteRequest++;
   }
@@ -350,6 +350,7 @@ export class FullColorPicker {
     this.hexError.textContent = t('fullColor.hexInvalid');
 
     this.hexField.addEventListener('input', () => {
+      this.cancelPendingPaste();
       if (parseHexInput(this.hexField.value) !== null) this.setInvalid(false);
     });
     this.hexField.addEventListener('keydown', (e) => {

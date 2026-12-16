@@ -327,6 +327,31 @@ describe('FullColorPicker', () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
+  it('keeps an unfinished hex edit when an earlier clipboard read resolves', async () => {
+    let resolveClipboard!: (text: string) => void;
+    const clipboardText = new Promise<string>((resolve) => {
+      resolveClipboard = resolve;
+    });
+    const readText = vi.fn(() => clipboardText);
+    vi.stubGlobal('navigator', { clipboard: { readText } });
+    mount();
+    q('button[data-fc="paste"]').click();
+    expect(readText).toHaveBeenCalledOnce();
+
+    const field = q<HTMLInputElement>('input[data-fc="hex"]');
+    field.value = '12';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    resolveClipboard('7B7DBD');
+    await clipboardText;
+
+    expect(field.value).toBe('12');
+    expect(picker.getHex()).toBe(PREVIOUS);
+    expect(onCommit).not.toHaveBeenCalled();
+
+    typeHex('123456');
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith('#123456');
+  });
+
   it('reports interaction through onFocus and rings the active picker', () => {
     mount();
     const root = q('[data-full-color-picker]');

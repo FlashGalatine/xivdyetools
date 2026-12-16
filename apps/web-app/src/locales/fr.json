@@ -667,6 +667,7 @@
   "themes": {
     "standardLight": "Clair",
     "standardDark": "Sombre",
+    "system": "Suivre le thème de l’appareil",
     "eyebrow": "APPARENCE",
     "bandsLabel": "FOND · SURFACE · ACCENT"
   },

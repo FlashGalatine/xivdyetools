@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [5.19.1] - 2026-12-14
+## [5.23.2] - 2026-12-14
 
 ### Fixed
 
@@ -18,6 +18,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Documentation
 
 - Explain server-side preview counts separately from opt-in browser analytics. Align translated storage, account recovery, access warnings and liability wording with the English guides.
+
+---
+
+## [5.20.0] - 2026-12-14
+
+### Added
+
+- **Device theme preference.** The theme picker can save `system` and follow `prefers-color-scheme` at startup and while the app is open. Components and telemetry still receive concrete Light or Dark palettes. Fixed choices and Shift+T stop following the device.
+
+---
 
 ## [5.19.0] - 2026-12-07
 
