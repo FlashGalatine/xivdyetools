@@ -98,6 +98,38 @@ test.describe('Mobile drawers (#422)', () => {
     );
   });
 
+  test('reload and traversal keep a consumed Harmony share out of the URL', async ({ page }) => {
+    await page.goto('/harmony?hex=224466');
+    await page.locator('.v4-palette-toggle').click();
+    await palette(page).locator('.category-section .swatch-pick').first().click();
+    await expect(page).toHaveURL(/\/harmony$/);
+    await page.reload();
+    await expect(palette(page)).toHaveAttribute('is-open');
+    await page.goBack();
+    await expect(palette(page)).not.toHaveAttribute('is-open');
+    await expect(page).toHaveURL(/\/harmony$/);
+    await page.goForward();
+    await expect(palette(page)).toHaveAttribute('is-open');
+    await page.goBack();
+    await expect(palette(page)).not.toHaveAttribute('is-open');
+    await expect(page).toHaveURL(/\/harmony$/);
+  });
+
+  test('reload discards a mismatched panel marker but preserves route state', async ({ page }) => {
+    await gotoTool(page, 'mixer');
+    await page.evaluate(() => {
+      history.replaceState(
+        { toolId: 'comparison', mobilePanel: 'palette', mobilePanelBase: location.href, extra: 7 },
+        ''
+      );
+    });
+    await page.reload();
+    await expect(mixerSlot(page, 1)).toBeVisible();
+    await expect(page).toHaveURL(/\/mixer$/);
+    await expect(palette(page)).not.toHaveAttribute('is-open');
+    expect(await page.evaluate(() => history.state)).toEqual({ toolId: 'comparison', extra: 7 });
+  });
+
   test('opening the tool menu dismisses the picker without leaving a Back step', async ({
     page,
   }) => {
@@ -114,6 +146,32 @@ test.describe('Mobile drawers (#422)', () => {
   });
 
   for (const panel of panels) {
+    test(`reload restores the ${panel.name} without adding a Back step`, async ({ page }) => {
+      await gotoTool(page, 'comparison');
+      await switchToolViaMenu(page, 'mixer');
+      const drawer = page.locator(panel.drawer);
+      if (panel.name === 'palette') await mixerSlot(page, 1).click();
+      else await page.locator(panel.toggle).click();
+      await expect(drawer).toBeVisible();
+
+      await page.reload();
+      await expect(mixerSlot(page, 1)).toBeVisible();
+      await expect(drawer).toBeVisible();
+      await expect(palette(page).locator('.slot-chip.is-target')).toHaveCount(0);
+
+      await page.goBack();
+      await expect(drawer).toBeHidden();
+      await expect(page).toHaveURL(/\/mixer$/);
+      await page.goForward();
+      await expect(drawer).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(drawer).toBeHidden();
+      await expect(page.locator(panel.toggle)).toBeFocused();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/comparison$/);
+      await expect(activeToolControl(page)).toHaveText(/comparison/i);
+    });
+
     test(`Back dismisses the ${panel.name} before leaving the Mixer`, async ({ page }) => {
       await gotoTool(page, 'comparison');
       await switchToolViaMenu(page, 'mixer');
