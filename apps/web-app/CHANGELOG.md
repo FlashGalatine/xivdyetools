@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.20.1] - 2026-12-14
+
+### Fixed
+
+- Keep the selected dye slot when a phone rotates into the docked layout. Entering the phone layout still closes both panels.
+- Options and Color Palette now share the phone screen one at a time. Browser Back or Escape dismisses the open panel and restores focus. Switching tools clears the panel.
+- Reloading with a phone drawer open restores it in browsing mode. Back closes it without replaying a consumed Harmony share color or leaving an invisible history step.
+- Keep the tool menu inside the viewport and let it scroll on short screens. Both drawers now fit below the header with room for the bottom safe area.
+
+---
+
 ## [5.20.0] - 2026-12-14
 
 ### Added
