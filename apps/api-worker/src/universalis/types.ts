@@ -24,6 +24,10 @@ export interface CacheResult<T = unknown> {
   source: CacheSource;
   /** Whether the data is stale (within SWR window) */
   isStale: boolean;
+  /** Seconds of freshness left when the response is prepared */
+  remainingFreshSeconds: number;
+  /** Stale-while-revalidate window in seconds */
+  swrWindow: number;
 }
 
 /**

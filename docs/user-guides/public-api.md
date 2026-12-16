@@ -208,7 +208,7 @@ curl "https://data.xivdyetools.app/v1/harmony?dye=13&type=triadic&wheel=ryb"
 curl "https://data.xivdyetools.app/v1/harmony?hex=EA4133&type=square&companions=2"
 ```
 
-`wheel` is one of `rgb` (default), `ryb`, `munsell`, `oklch-hue`, `oklch-lightness`; `type` is one of the ten ids `GET /v1/harmony/types` lists. Each slot carries the ideal color (`targetHex`), the dye chosen for it and `distance` — in the chosen method's unit, or degrees of hue when `strict=false` (`distanceUnit` says which). Full reference: [developers.xivdyetools.app/reference/harmony](https://developers.xivdyetools.app/reference/harmony).
+`wheel` is one of `rgb` (default), `ryb`, `munsell`, `oklch-hue`, `oklch-lightness`; `type` is one of the ten ids `GET /v1/harmony/types` lists. Each slot carries the ideal color (`targetHex`), the dye chosen for it and `distance`. Check `distanceUnit` before comparing slots. With `strict=false`, the unit is `degrees` on every wheel except `oklch-lightness`, which always uses the chosen method. See [developers.xivdyetools.app/reference/harmony](https://developers.xivdyetools.app/reference/harmony).
 
 ## Distance Methods Explained
 

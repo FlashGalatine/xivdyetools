@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.5] - 2026-12-15
+
+### Fixed
+
+- Report the metric used to rank Harmony matches on every color wheel, including wheels that always use perceptual distance.
+- Preserve the remaining lifetime of cached Universalis data when forwarding responses to clients.
+- Accept a World or data center confirmed by either directory. Distinguish an unavailable directory from a confirmed unknown location.
+
 ## [0.21.4] - 2026-11-22
 
 ### Fixed
