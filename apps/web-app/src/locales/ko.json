@@ -674,6 +674,7 @@
   "themes": {
     "standardLight": "라이트",
     "standardDark": "다크",
+    "system": "기기 설정 따르기",
     "eyebrow": "모양",
     "bandsLabel": "배경 · 표면 · 강조색"
   },
