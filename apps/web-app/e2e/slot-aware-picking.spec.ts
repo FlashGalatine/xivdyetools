@@ -72,8 +72,7 @@ async function focused(page: Page): Promise<{
 }
 
 test.describe('slot-aware picking: phone', () => {
-  // The shell's phone check is matchMedia('(max-width: 768px)'), so the viewport is
-  // what matters; this runs the same in every project (CI runs only chromium).
+  // Pin a phone viewport so both CI projects exercise the overlay picker.
   test.use({ viewport: { width: 375, height: 812 } });
 
   test('Dye Mixer: keyboard dismissal returns focus to the opening slot and Tab continues', async ({

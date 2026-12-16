@@ -82,6 +82,8 @@ describe('cachedFetch', () => {
         data: upstreamData,
         source: 'upstream',
         isStale: false,
+        remainingFreshSeconds: testConfig.cacheTtl,
+        swrWindow: testConfig.swrWindow,
       });
       await vi.runAllTimersAsync();
       await Promise.all(vi.mocked(mockCtx.waitUntil).mock.calls.map(([task]) => task));
@@ -90,6 +92,8 @@ describe('cachedFetch', () => {
         data: upstreamData,
         source: 'cache-api',
         isStale: false,
+        remainingFreshSeconds: testConfig.cacheTtl - 1,
+        swrWindow: testConfig.swrWindow,
       });
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
@@ -253,14 +257,14 @@ describe('UpstreamError', () => {
 });
 
 describe('buildCacheHeaders', () => {
-  const testConfig: CacheConfig = {
-    cacheTtl: 300,
+  const fresh = {
+    isStale: false,
+    remainingFreshSeconds: 300,
     swrWindow: 120,
-    keyPrefix: 'test',
   };
 
   it('should return MISS for upstream source', () => {
-    const headers = buildCacheHeaders('upstream', false, testConfig);
+    const headers = buildCacheHeaders({ ...fresh, source: 'upstream' });
 
     expect(headers['X-Cache']).toBe('MISS');
     expect(headers['X-Cache-Source']).toBe('upstream');
@@ -269,7 +273,7 @@ describe('buildCacheHeaders', () => {
   });
 
   it('should return HIT for cache-api source', () => {
-    const headers = buildCacheHeaders('cache-api', false, testConfig);
+    const headers = buildCacheHeaders({ ...fresh, source: 'cache-api' });
 
     expect(headers['X-Cache']).toBe('HIT');
     expect(headers['X-Cache-Source']).toBe('cache-api');
@@ -277,7 +281,7 @@ describe('buildCacheHeaders', () => {
   });
 
   it('should mark stale data correctly', () => {
-    const headers = buildCacheHeaders('cache-api', true, testConfig);
+    const headers = buildCacheHeaders({ ...fresh, source: 'cache-api', isStale: true });
 
     // BUG-028: stale responses are labeled HIT-STALE and must not export a
     // full max-age downstream
@@ -286,13 +290,8 @@ describe('buildCacheHeaders', () => {
     expect(headers['Cache-Control']).toBe('public, max-age=0, must-revalidate');
   });
 
-  it('should use config cacheTtl for Cache-Control', () => {
-    const customConfig: CacheConfig = {
-      ...testConfig,
-      cacheTtl: 86400,
-    };
-
-    const headers = buildCacheHeaders('cache-api', false, customConfig);
+  it('should use the remaining freshness for Cache-Control', () => {
+    const headers = buildCacheHeaders({ ...fresh, source: 'cache-api', remainingFreshSeconds: 86400 });
     expect(headers['Cache-Control']).toBe('public, max-age=86400, stale-while-revalidate=120');
   });
 
@@ -300,7 +299,7 @@ describe('buildCacheHeaders', () => {
     const sources: CacheSource[] = ['cache-api', 'upstream'];
 
     sources.forEach((source) => {
-      const headers = buildCacheHeaders(source, false, testConfig);
+      const headers = buildCacheHeaders({ ...fresh, source });
       expect(headers['X-Cache-Source']).toBe(source);
     });
   });

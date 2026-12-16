@@ -31,12 +31,14 @@ import { test, expect, type Page } from './fixtures/coverage';
 import {
   seedStartupStorage,
   dismissBlockingOverlays,
+  revealHeaderActions,
   waitForAppReady,
   toolSwitcher,
 } from './fixtures/navigation';
 
 /** Open the 16A theme modal from the header's theme glyph. */
 async function openThemeModal(page: Page): Promise<void> {
+  await revealHeaderActions(page);
   // The header button is icon-only: it carries `title`/`aria-label`, no text.
   await page.locator('button.v4-header-nav-btn[aria-label*="theme" i]').first().click();
   await expect(page.locator('.m16-backdrop')).toBeVisible();

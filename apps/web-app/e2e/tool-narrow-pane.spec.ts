@@ -846,11 +846,11 @@ test.describe('Mixer and Gradient in a narrow pane', () => {
     await expectFitsThePane(page);
   });
 
-  // The narrow-pane sizing must not reach a window where the design fits. The Mixer's
-  // field needs 412px with its padding, and the first window that gives it that is 1042px.
-  for (const { viewport, cell } of [
-    { viewport: { width: 1046, height: 800 }, cell: 52.8 },
-    { viewport: { width: 1440, height: 900 }, cell: 94.4 },
+  // At these widths the Mixer keeps its full padding and the model names
+  // sit alongside five ratio columns, even with a classic scrollbar.
+  for (const viewport of [
+    { width: 1046, height: 800 },
+    { width: 1440, height: 900 },
   ]) {
     test(`keeps the Mixer's designed field at ${viewport.width}px`, async ({ page }) => {
       await openTool(page, 'mixer', viewport, MIXER_PAIR);
@@ -860,10 +860,24 @@ test.describe('Mixer and Gradient in a narrow pane', () => {
         .evaluate((el) => getComputedStyle(el).paddingLeft);
       expect(padding).toBe('32px');
       expect((await box(page.getByText('Spectral', { exact: true }))).width).toBe(68);
-      expect((await box(fieldCells(page).first())).width).toBeCloseTo(cell, 1);
-      expect((await box(fieldCells(page).nth(5))).y).toBeGreaterThan(
-        (await box(fieldCells(page).first())).y
-      );
+
+      // clientWidth excludes exactly the space the scrollbar reserves (zero
+      // for overlay scrollbars). Subtract the shell and Mixer padding per side.
+      const paneWidth = await scroller(page).evaluate((el) => el.clientWidth);
+      const gridWidth = Math.min(560, paneWidth - 2 * (24 + 32));
+      expect((await box(page.locator('.mixer-field-grid'))).width).toBeCloseTo(gridWidth, 1);
+
+      const cells = fieldCells(page);
+      await expect(cells).toHaveCount(30);
+      const expectedCell = (gridWidth - 68 - 5 * 4) / 5; // model label and five gaps
+      const first = await box(cells.first());
+      for (let i = 0; i < 5; i++) {
+        const cell = await box(cells.nth(i));
+        expect(cell.width).toBeCloseTo(expectedCell, 1);
+        expect(cell.y).toBe(first.y);
+      }
+      expect((await box(cells.nth(5))).y).toBeGreaterThan(first.y);
+      await expectFitsThePane(page);
     });
   }
 

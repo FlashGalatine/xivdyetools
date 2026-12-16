@@ -715,6 +715,18 @@ describe('V4LayoutShell — palette drawer default + first-run hint', () => {
       expect(targetChanges).toEqual([2, null]);
     });
 
+    it('keeps the chosen slot when the phone picker becomes a docked palette', async () => {
+      const { el, vp } = await mountMulti(true);
+      slotTap(el, 1);
+      await el.updateComplete;
+      vp.fireChange(false);
+      await el.updateComplete;
+      expect(el.paletteTarget).toBe(1);
+      expect(pick(el).target).toBe(1);
+      await el.updateComplete;
+      expect(isOpen(el)).toBe(true);
+    });
+
     it('crossing into the phone layout clears the target', async () => {
       const { el, vp } = await mountMulti(false);
       slotTap(el, 2);
