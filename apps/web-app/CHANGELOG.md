@@ -7,6 +7,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.23.1] - 2026-12-14
+
+### Fixed
+
+- Close mobile Options when a duplicate submission opens the existing preset. Back now restores the gallery and Forward reopens the detail. Previously the drawer consumed the navigation even after the URL changed.
+
+### Tests
+
+- Calculate Mixer cell widths from the space available after scrollbar allocation. Verify five equal columns, the next row, the grid width cap and pane overflow across both projects.
+
+---
+
+## [5.23.0] - 2026-12-14
+
+### Added
+
+- On portrait phones up to 480 CSS pixels wide, open the palette as a bottom sheet with a grip. Use larger close buttons and keep floating controls above the bottom safe area.
+- Swipe the palette header down on a bottom sheet or right on a side drawer. Swipe the Options header left. These gestures share the existing close and focus handling. The content still scrolls normally, and reduced motion disables the drag preview.
+
+### Changed
+
+- Keep touch-first screens up to 1024 × 500 CSS pixels in the mobile layout. Short phone screens at least 520 pixels wide show controls beside swatches with separate scrolling. Wider desktop layouts keep their docked panels.
+
+---
+
+## [5.22.0] - 2026-12-14
+
+### Changed
+
+- Give the active tool a 44 px title button on phones and group the five secondary header controls under More actions. Desktop keeps the rail and inline actions.
+- Let translated tool names and descriptions wrap. The list uses a single column on narrow phones and two when space permits.
+- Close the previous drawer or menu when opening another header menu. Support arrow keys, Home, End and Escape in tool selection and reset menus on tool and breakpoint changes.
+
+---
+
+## [5.21.0] - 2026-12-14
+
+### Added
+
+- The mobile palette offers the last five distinct, accepted dye picks across tools. The list stays in memory until reload and respects search and filters.
+
+### Changed
+
+- On phones, group category and spectrum filters under Filters, collapse Custom Color and empty Favorites by default, and enlarge the favorite targets. Keep slot selection and search visible during scrolling when the viewport is tall enough.
+- Cover touch selection, filtering, rotation and recent picks in Playwright.
+
+---
+
+## [5.20.1] - 2026-12-14
+
+### Fixed
+
+- Keep the selected dye slot when a phone rotates into the docked layout. Entering the phone layout still closes both panels.
+- Options and Color Palette now share the phone screen one at a time. Browser Back or Escape dismisses the open panel and restores focus. Switching tools clears the panel.
+- Reloading with a phone drawer open restores it in browsing mode. Back closes it without replaying a consumed Harmony share color or leaving an invisible history step.
+- Keep the tool menu inside the viewport and let it scroll on short screens. Both drawers now fit below the header with room for the bottom safe area.
+
+---
+
+## [5.20.0] - 2026-12-14
+
+### Added
+
+- **Device theme preference.** The theme picker can save `system` and follow `prefers-color-scheme` at startup and while the app is open. Components and telemetry still receive concrete Light or Dark palettes. Fixed choices and Shift+T stop following the device.
+
+---
+
 ## [5.19.0] - 2026-12-07
 
 ### Added

@@ -28,12 +28,15 @@ A bare `wrangler deploy` does **not** mean the same thing on every worker.
 | `deploy-moderation-worker.yml` | `xivdyetools-moderation-worker` | `apps/moderation-worker/**` + shared packages |
 | `deploy-presets-api.yml` | `xivdyetools-presets-api` | `apps/presets-api/**` + shared packages |
 | `deploy-oauth.yml` | `xivdyetools-oauth` | `apps/oauth/**` + shared packages |
-| `deploy-api-worker.yml` | `xivdyetools-api-worker` | `apps/api-worker/**` + shared packages |
+| `deploy-api-worker.yml` | `xivdyetools-api-worker` | `apps/api-worker/**`, shared packages and `.github/workflows/deploy-api-worker.yml` itself |
 | `deploy-og-worker.yml` | `xivdyetools-og-worker` | `apps/og-worker/**` + shared packages |
 
-Each workflow runs the same shape: `pnpm install --frozen-lockfile` → build the target's
-dependency closure (`--filter=<target>...`) → type-check → test → deploy via
-`cloudflare/wrangler-action@v4`.
+Deployment workflows install with `pnpm install --frozen-lockfile`, prepare dependencies,
+run type checks and tests, then deploy via `cloudflare/wrangler-action@v4`.
+The API Worker uses `--filter='xivdyetools-api-worker^...'` to build only its dependencies
+before the checks. The final `build:docs` step generates the VitePress site for the
+production `ASSETS` binding. Its `docs/.vitepress/dist` directory falls outside Turbo's
+cached `dist/**` output.
 
 ### Path filters are load-bearing
 

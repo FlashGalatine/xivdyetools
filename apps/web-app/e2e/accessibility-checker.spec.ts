@@ -7,6 +7,7 @@ import {
   closePaletteDrawer,
   openOptionsPanel,
   openPaletteDrawer,
+  revealHeaderActions,
 } from './fixtures/navigation';
 
 /**
@@ -244,6 +245,7 @@ test.describe('Accessibility Checker - Mobile Drawer', () => {
   });
 
   test('the gear opens Advanced Settings without the tool config', async ({ page }) => {
+    await revealHeaderActions(page);
     const gear = page.getByRole('button', { name: /advanced settings/i }).first();
     await gear.click();
     await page.waitForTimeout(600);

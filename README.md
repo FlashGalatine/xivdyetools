@@ -25,7 +25,7 @@ Published to npm under the `@xivdyetools` scope (except `test-utils`, which is w
 
 | App | Version | Description |
 |-----|---------|-------------|
-| [`web-app`](apps/web-app/) | 5.19.0 | Main web app at [xivdyetools.app](https://xivdyetools.app) (Vite + Lit + Tailwind) |
+| [`web-app`](apps/web-app/) | 5.23.1 | Main web app at [xivdyetools.app](https://xivdyetools.app) (Vite + Lit + Tailwind) |
 | [`discord-worker`](apps/discord-worker/) | 5.10.0 | Primary Discord bot — 18 slash commands (CF Worker + Hono, HTTP Interactions) |
 | [`image-worker`](apps/image-worker/) | 1.3.5 | Photon host — `POST /extract` (raw pixels for the bot) and `POST /thumbnail` (WebP previews for presets-api), service-binding-only (CF Worker) |
 | [`moderation-worker`](apps/moderation-worker/) | 1.9.2 | Moderation bot for community presets (CF Worker) |
@@ -42,7 +42,7 @@ Start at [`docs/index.md`](docs/index.md): architecture overviews, per-project d
 ## Quick Start
 
 ```bash
-# Prerequisites: Node.js 22.16+, pnpm 11+
+# Prerequisites: Node.js 22.22.2+, pnpm 11+
 pnpm install           # Install all workspace dependencies
 pnpm turbo run build   # Build all packages
 pnpm turbo run test    # Run all tests (Vitest, ~480 test files across 17 workspaces)

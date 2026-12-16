@@ -15,7 +15,7 @@ const { mockSwitchTheme, mockUnsubscribe } = vi.hoisted(() => ({
 
 vi.mock('@services/theme-service', () => ({
   ThemeService: {
-    getCurrentTheme: () => 'standard-dark',
+    getPreference: () => 'standard-dark',
     getAllThemes: () => [
       {
         name: 'standard-light',
@@ -62,6 +62,14 @@ describe('theme modal theme switching', () => {
     light.click();
     expect(mockSwitchTheme).toHaveBeenCalledWith('standard-light');
     expect(ThemeService.setTheme).not.toHaveBeenCalled();
+  });
+
+  it('offers the device preference through the shared switch', () => {
+    showThemeModal();
+    const system = container.querySelector<HTMLButtonElement>('[data-theme="system"]')!;
+    expect(system.textContent).toContain('themes.system');
+    system.click();
+    expect(mockSwitchTheme).toHaveBeenCalledWith('system');
   });
 
   it('applies a re-tap of the current theme through the same switch (live preview)', () => {

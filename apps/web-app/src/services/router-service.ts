@@ -135,13 +135,15 @@ const PRESERVED_PARAMS = ['dc', 'dye', 'ui'];
 export class RouterService {
   private static listeners: Set<RouteChangeListener> = new Set();
   private static initialized = false;
+  private static dismissOverlay?: (event: PopStateEvent) => boolean;
   private static currentToolId: ToolId = DEFAULT_TOOL;
 
   /**
    * Initialize the router service
    * Sets up popstate listener and handles initial route
    */
-  static initialize(): void {
+  static initialize(dismissOverlay?: (event: PopStateEvent) => boolean): void {
+    if (dismissOverlay) this.dismissOverlay = dismissOverlay;
     if (this.initialized) return;
 
     // Set initialized FIRST to prevent recursion when handleInitialRoute calls replaceRoute
@@ -212,7 +214,10 @@ export class RouterService {
     const documentTitle = this.composeDocumentTitle(route);
 
     // Update browser history
-    history.pushState({ toolId }, documentTitle, url);
+    // Reuse a transient drawer entry when a shortcut navigates directly
+    // to another tool. Back still reaches the prior tool.
+    if (history.state?.mobilePanel) history.replaceState({ toolId }, documentTitle, url);
+    else history.pushState({ toolId }, documentTitle, url);
 
     // Update document title
     document.title = documentTitle;
@@ -359,6 +364,7 @@ export class RouterService {
   static destroy(): void {
     window.removeEventListener('popstate', this.handlePopState);
     this.listeners.clear();
+    this.dismissOverlay = undefined;
     this.initialized = false;
   }
 
@@ -372,6 +378,11 @@ export class RouterService {
   }
 
   private static handlePopState = (event: PopStateEvent): void => {
+    // Same-document panel history must not replay the tool's deep link.
+    if (this.dismissOverlay?.(event)) {
+      event.stopImmediatePropagation();
+      return;
+    }
     const state = event.state as { toolId?: ToolId } | null;
 
     const resolvedToolId =

@@ -156,7 +156,7 @@ Packages additionally carry a `tsconfig.build.json` with `stripInternal: true`, 
 |------|---------|-------|
 | Node | 22+ | Matches CI |
 | Vitest | 5 | Every package and app |
-| Playwright | — | `web-app` E2E only; Chromium is the gating project |
+| Playwright | — | Both `chromium` and `mobile-chrome` gate web app E2E |
 | ESLint | 10 | Flat config with typescript-eslint |
 | Prettier | 3 | Formatting |
 | Wrangler | — | Cloudflare Worker dev and deploy |

@@ -255,6 +255,7 @@
     "pastel": "Pastel",
     "dark": "Sombre",
     "vibrant": "Vif",
+    "filters": "Filtres",
     "spectrumFilterLabel": "Spectre",
     "spectrumStandard": "Teinture standard",
     "spectrumWide1": "Teinture additionnelle n°1",
@@ -269,6 +270,7 @@
     "noDyesAvailable": "Aucune teinture disponible",
     "randomDyeSelected": "{name} sélectionné",
     "mobileHint": "Nouveau ici ? Appuyez sur le bouton palette pour choisir des teintures.",
+    "recentWithCount": "Récents ({count})",
     "favoritesWithCount": "Favoris ({count})",
     "slotStripLabel": "Emplacements de teinture",
     "slotChipEmpty": "Emplacement {slot}, vide",
@@ -672,6 +674,7 @@
   "themes": {
     "standardLight": "Clair",
     "standardDark": "Sombre",
+    "system": "Suivre le thème de l’appareil",
     "eyebrow": "APPARENCE",
     "bandsLabel": "FOND · SURFACE · ACCENT"
   },

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: 'Package to publish (or "all-modified" to detect & publish all)'
+        description: 'Package to publish (or "all-modified" for new stable releases)'
         required: true
         type: choice
         options:
@@ -33,62 +33,18 @@ jobs:
       count: ${{ steps.detect.outputs.count }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
-          registry-url: https://registry.npmjs.org
 
       - name: Detect unpublished packages
         id: detect
-        run: |
-          if [ "${{ inputs.package }}" != "all-modified" ]; then
-            echo 'packages=["${{ inputs.package }}"]' >> "$GITHUB_OUTPUT"
-            echo "count=1" >> "$GITHUB_OUTPUT"
-            echo "Selected single package: ${{ inputs.package }}"
-            exit 0
-          fi
-
-          echo "Scanning all packages for unpublished versions..."
-          echo ""
-
-          # Tier-ordered list — dependencies are always published before dependents
-          TIER_ORDER=(
-            "@xivdyetools/types"
-            "@xivdyetools/logger"
-            "@xivdyetools/auth"
-            "@xivdyetools/core"
-            "@xivdyetools/worker-kit"
-            "@xivdyetools/svg"
-            "@xivdyetools/bot-logic"
-          )
-
-          TO_PUBLISH=()
-          for pkg in "${TIER_ORDER[@]}"; do
-            dir_name="${pkg#@xivdyetools/}"
-            local_version=$(jq -r .version "packages/${dir_name}/package.json")
-            npm_version=$(npm view "$pkg" version 2>/dev/null || echo "NOT_FOUND")
-
-            if [ "$local_version" != "$npm_version" ]; then
-              echo "  ✚ $pkg — $npm_version → $local_version"
-              TO_PUBLISH+=("\"$pkg\"")
-            else
-              echo "  ✓ $pkg — already at $local_version"
-            fi
-          done
-
-          echo ""
-
-          if [ ${#TO_PUBLISH[@]} -eq 0 ]; then
-            echo "No packages need publishing."
-            echo 'packages=[]' >> "$GITHUB_OUTPUT"
-            echo "count=0" >> "$GITHUB_OUTPUT"
-          else
-            json_list="[$(IFS=,; echo "${TO_PUBLISH[*]}")]"
-            echo "Will publish ${#TO_PUBLISH[@]} package(s): $json_list"
-            echo "packages=$json_list" >> "$GITHUB_OUTPUT"
-            echo "count=${#TO_PUBLISH[@]}" >> "$GITHUB_OUTPUT"
-          fi
+        env:
+          REQUESTED_PACKAGE: ${{ inputs.package }}
+        run: node --experimental-strip-types scripts/publish-packages.ts detect
 
   # FINDING-049: dependency/build/test/pack code never receives the npm OIDC identity.
   build:
@@ -108,7 +64,7 @@ jobs:
         with:
           run_install: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: pnpm
@@ -172,7 +128,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
 
