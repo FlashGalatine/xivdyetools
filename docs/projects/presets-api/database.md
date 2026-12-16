@@ -8,7 +8,7 @@ The Presets API uses **Cloudflare D1**, a SQLite-based serverless database. Lega
 
 ## Tables
 
-There are 10 live tables in the prepared schema: `categories`, `presets`, `votes`, `moderation_log`, `banned_users`, `failed_notifications` (migration 0005), `submission_events` (migrations 0011 / 0012), and the three identity-continuity tables added by migration 0016. `rate_limits` was dropped in 0006 and only a comment marks where it used to be.
+There are 10 live tables in the prepared schema: `categories`, `presets`, `votes`, `moderation_log`, `banned_users`, `failed_notifications` (migrations 0005 and 0020), `submission_events` (migrations 0011 / 0012), and the three identity-continuity tables added by migration 0016. `rate_limits` was dropped in 0006 and only a comment marks where it used to be.
 
 ### categories
 
@@ -210,6 +210,7 @@ rejected or hidden preset's dye combination stops blocking resubmission.
 | `0013_moderation_log_user_actions.sql` | Rebuilds `moderation_log` to make `preset_id` nullable and add `target_discord_id`, so moderation-worker's `ban` / `unban` / `hide` / `restore` rows can land here (FINDING-018) |
 | `0014_add_content_revision.sql` | Adds the `content_revision` column and the trigger that increments it on content/ownership/status changes — optimistic concurrency for edit, moderation status and revert |
 | `0015_rewrite_legacy_dead_letters.sql` | Data-only: rewrites pre-2026-08-30 `failed_notifications.payload` rows to the reduced `{ type, preset_id, moderation_status? }` shape (idempotent). **Hand-run after the presets-api 2.4.0 deploy** with `wrangler d1 execute --file` |
+| `0020_notification_delivery_pending.sql` | Adds `delivery_pending` to `failed_notifications`. Apply before the new Worker. Existing records default to visible. |
 | `002_add_composite_indexes.sql` | Performance indexes for common query patterns (the odd name is historical — it predates the four-digit series and is the only file `db:migrate:indexes` applies) |
 
 `0012` and `0013` each **rebuild** a table (SQLite cannot alter a CHECK or a NOT NULL constraint in

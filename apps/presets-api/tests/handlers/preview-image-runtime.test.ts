@@ -115,6 +115,23 @@ describe('preview ownership and attempt accounting on real D1', () => {
     queryHook = async (query, execute) => { if (match.test(query) && !paused) { paused = true; entered.release(); await resume.promise; } return execute(); };
     return { entered: entered.promise, release: resume.release };
   }
+  it('does not recreate a preview dead letter after concurrent preset deletion', async () => {
+    env.DISCORD_WORKER = { fetch: async (request: Request) => {
+      notifications.push(await request.json());
+      return new Response(null, { status: 502 });
+    } } as unknown as Fetcher;
+    const deadLetter = pauseWrite(/INSERT INTO failed_notifications/);
+    try {
+      expect((await request()).status).toBe(200);
+      await deadLetter.entered;
+      expect((await request('DELETE', '/presets/p')).status).toBe(200);
+    } finally {
+      deadLetter.release();
+    }
+    expect(await sent()).toHaveLength(1);
+    expect(await row()).toBeNull();
+    expect(await db.prepare('SELECT COUNT(*) AS count FROM failed_notifications').first()).toEqual({ count: 0 });
+  });
   it.each([
     ['storage', 400, '[preview-image] cleanup of failed storage write failed'],
     ['loser', 409, '[preview-image] cleanup of losing upload failed'],

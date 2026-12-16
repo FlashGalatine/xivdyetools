@@ -68,10 +68,12 @@ import {
 } from '../services/rate-limit-service.js';
 import type { DailyEventReservation } from '../services/rate-limit-service.js';
 import {
+  deliverCapturedPresetNotification,
   notifyDiscordBot,
   storeFailedNotification,
   pruneFailedNotifications,
   type PresetNotificationPayload,
+  type PresetSubmissionNotification,
 } from '../services/notification-service.js';
 import { getValidCategories } from '../services/category-service.js';
 import {
@@ -813,15 +815,17 @@ presetsRouter.patch('/:id', async (c) => {
   }
 
   // Update the preset
-  let updatedPreset;
+  const moderationStatus = flaggedByThisEdit ? 'flagged' : 'clean';
+  let updated;
   try {
-    updatedPreset = await updatePreset(
+    updated = await updatePreset(
       c.env.DB,
       id,
       { authorId: auth.userDiscordId, contentRevision: presetRow.content_revision },
       body,
       previousValues,
-      nextStatus
+      nextStatus,
+      notifiesModerators ? moderationStatus : undefined,
     );
   } catch (error) {
     // BUG-015: the act failed outright — give the reservation back (best
@@ -858,7 +862,7 @@ presetsRouter.patch('/:id', async (c) => {
     throw error;
   }
 
-  if (!updatedPreset) {
+  if (!updated) {
     // BUG-015: a stale-revision conflict means the UPDATE never happened —
     // the act failed just as surely as a thrown error, so give the slot back.
     await flaggedEditReservation?.release?.();
@@ -872,40 +876,14 @@ presetsRouter.patch('/:id', async (c) => {
   // FINDING-008 + FINDING-004: the reservation above already inserted the
   // append-only row; a successful UPDATE just keeps it (BUG-015).
 
-  // Notify Discord for moderation when this edit brought something new to judge
-  // PRESETS-REF-002: Fire-and-forget notification - errors don't fail the request
-  // but are logged with preset context for debugging
-  // FINDING-017: `updatePreset` returns RETURNING *, which does not see the
-  // AFTER-trigger revision bump — re-read so the embed's buttons bind to the
-  // revision the row actually holds now. A row deleted in between has nothing
-  // left to review, so no notification goes out for it.
-  const editedRow = notifiesModerators
-    ? await getPresetRowById(c.env.DB, updatedPreset.id)
-    : null;
-  // A status that moved since the write (a moderator, a ban hide) means the
-  // text/revision read no longer matches the 'pending' this embed would claim.
-  if (notifiesModerators && editedRow && editedRow.status === 'pending') {
-    const editPayload: PresetNotificationPayload = {
+  const { preset: updatedPreset, notification } = updated;
+  if (notification) {
+    const editPayload: PresetSubmissionNotification = {
       type: 'submission',
-      // BUG-003: lets discord-worker post this as an edit (diff + Revert) rather
-      // than as a new preset. The diff base is `edited_from` below; the revert
-      // target, previous_values, rides in the preset spread.
       is_edit: true,
-      // BUG-003 follow-up: the status before this edit, since `preset.status`
-      // below is 'pending' for every notifying edit. Revert approves
-      // previous_values, which is only safe to offer when the preset was
-      // approved (see the field's TSDoc). `preset` is this request's first
-      // read, and it is still the pre-edit status: a status change bumps
-      // content_revision (migration 0014's trigger), so a status that moved
-      // after that read would have failed the revision-bound UPDATE above.
+      // The guarded write proves this was the actual diff base. The revert
+      // target in previous_values may be older than the replaced text.
       edited_from_status: preset.status,
-      // Sprint 9: the text this edit replaced — the moderator's diff base.
-      // previous_values cannot be one: a pending or rejected preset's edit
-      // never creates it (so there is usually none), and the write-once
-      // snapshot can be older than this text. Taken from
-      // the same first read for the same reason as the status above: a name,
-      // description, tags, link or dyes change also bumps content_revision, so the
-      // UPDATE succeeding proves this is exactly the text it overwrote.
       edited_from: {
         name: preset.name,
         description: preset.description,
@@ -914,35 +892,17 @@ presetsRouter.patch('/:id', async (c) => {
         example_link: preset.example_link ?? null,
       },
       preset: {
-        // One read supplies both the text and the revision, so the buttons are
-        // bound to exactly the text the embed shows.
-        ...presetSnapshotView(rowToPreset(editedRow, c.get('logger')), metadataEnabled),
-        content_revision: editedRow.content_revision,
-        author_name: preset.author_name || 'Unknown User',
-        author_discord_id: preset.author_discord_id,
-        // Every branch of `notifiesModerators` leaves the preset pending: one
-        // that was already pending stays there, and an approved one whose new
-        // text was flagged — or a rejected one being resubmitted — has just
-        // been moved there.
+        ...presetSnapshotView(updatedPreset, metadataEnabled),
+        content_revision: notification.contentRevision,
+        author_name: updatedPreset.author_name || 'Unknown User',
+        author_discord_id: auth.userDiscordId,
         status: 'pending',
-        // FINDING-004: a clean text edit on a preset that is merely still in
-        // the queue has not tripped anything — claiming 'flagged' told
-        // moderators every edit had failed the filter.
-        moderation_status: flaggedByThisEdit ? 'flagged' : 'clean',
+        moderation_status: moderationStatus,
         source: auth.authSource,
       },
     };
     c.executionCtx.waitUntil(
-      notifyDiscordBot(c.env, editPayload, c.get('logger')).catch(async (err) => {
-        // FINDING-011: preset id only — never the user-typed preset name.
-        c.get('logger')?.error('[PRESETS-REF-002] Discord notification failed for preset edit', err, {
-          presetId: updatedPreset.id,
-        });
-        // BUG-015: Persist failed notification for moderator review
-        // FINDING-017: the row keeps the preset id, not the payload, and the
-        // write prunes rows that have aged out (counts only in the log).
-        await storeFailedNotification(c.env.DB, editPayload, err, c.get('logger'));
-      })
+      deliverCapturedPresetNotification(c.env, notification.deliveryId, editPayload, c.get('logger')),
     );
   }
 
@@ -1071,9 +1031,9 @@ presetsRouter.post('/', async (c) => {
   // the constraint violation and vote on that preset instead
   // FINDING-016: the display name comes from the token; strip, never reject.
   const authorName = sanitizeAuthorName(auth.userName ?? '') || 'Unknown User';
-  let preset;
+  let created;
   try {
-    preset = await createPreset(
+    created = await createPreset(
       c.env.DB,
       body,
       auth.userDiscordId!,
@@ -1096,49 +1056,32 @@ presetsRouter.post('/', async (c) => {
     throw error;
   }
 
+  const { preset, notification } = created;
+
   // Auto-vote for own preset
   const vote = await addVote(c.env.DB, preset.id, auth.userDiscordId!, c.get('logger'));
   if (vote.success && vote.new_vote_count !== undefined) preset.vote_count = vote.new_vote_count;
 
-  // Send notification to Discord worker (non-blocking)
-  // PRESETS-REF-002: Fire-and-forget notification - errors don't fail the request
-  // Use waitUntil to keep the worker alive while notification completes
-  // FINDING-017: bind the embed to the revision the row holds, not an assumed 0.
-  const submittedRow = await getPresetRowById(c.env.DB, preset.id);
-  // Text and revision come from the same re-read; a row that has vanished has
-  // nothing left to review, so no notification goes out for it.
-  // A status that moved since the write is treated like a missing row, so the
-  // payload's status always matches the read it came from.
-  const submissionPayload: PresetNotificationPayload | null = submittedRow && submittedRow.status === status ? {
+  const submissionPayload: PresetSubmissionNotification = {
     type: 'submission',
-    is_edit: false, // BUG-003: a brand-new preset, not an edit
+    is_edit: false,
     preset: {
-      ...rowToPreset(submittedRow, c.get('logger')),
-      content_revision: submittedRow.content_revision,
-      author_name: authorName, // PRESETS-HIGH-002
+      ...preset,
+      content_revision: notification.contentRevision,
+      author_name: authorName,
       author_discord_id: auth.userDiscordId!,
       status,
-      moderation_status: moderationResult.passed ? 'clean' : 'flagged',
+      moderation_status: status === 'pending' ? 'flagged' : 'clean',
       source: auth.authSource,
     },
-  } : null;
-  if (submissionPayload) {
-    c.executionCtx.waitUntil(
-      notifyDiscordBot(c.env, submissionPayload, c.get('logger')).catch(async (err) => {
-        // FINDING-011: preset id only — never the user-typed preset name.
-        c.get('logger')?.error('[PRESETS-REF-002] Discord notification failed for new preset', err, {
-          presetId: preset.id,
-        });
-        // BUG-015: Persist failed notification for moderator review
-        // FINDING-017: preset id only, and ageing rows are pruned on the way in.
-        await storeFailedNotification(c.env.DB, submissionPayload, err, c.get('logger'));
-      })
-    );
-  }
+  };
+  c.executionCtx.waitUntil(
+    deliverCapturedPresetNotification(c.env, notification.deliveryId, submissionPayload, c.get('logger')),
+  );
 
   // FINDING-017: the dead-letter retention window is a promise in the privacy
   // policy, so it cannot depend on the dead-letter write alone — that only runs
-  // when a notification exhausts every retry, which is rare by design. A quiet
+  // when a notification fails. A quiet
   // month would leave rows (including pre-FINDING-017 rows carrying an author id
   // and preset text) well past their window. Submission is the busiest write in
   // the worker, so hanging the prune off it keeps the promise honest. Off the
@@ -1148,7 +1091,12 @@ presetsRouter.post('/', async (c) => {
 
   // Reporting can observe later admissions, but never revokes this winner.
   // The reporting helper captures count and reset from one current UTC day.
-  const { remaining } = await getRemainingSubmissions(c.env.DB, auth.userDiscordId!);
+  let remaining = 0;
+  try {
+    ({ remaining } = await getRemainingSubmissions(c.env.DB, auth.userDiscordId!));
+  } catch {
+    c.get('logger')?.warn('[presets] could not report remaining submissions after save', { presetId });
+  }
 
   return c.json(
     {
@@ -1348,8 +1296,7 @@ presetsRouter.post('/:id/preview-image', async (c) => {
     c.get('logger')?.error('[preview-image] notification state could not be confirmed', undefined, { presetId });
   }
 
-  // Same fire-and-forget notification path as a new submission: retries with
-  // backoff and a dead-letter row when exhausted. Queue only the unique image
+  // Use the same delivery deadline as a new submission. Notify only the unique image
   // still observed pending immediately before enqueueing. A later notification
   // failure must not fail the confirmed upload the author just completed.
   const imagePayload: PresetNotificationPayload = {
@@ -1362,7 +1309,7 @@ presetsRouter.post('/:id/preview-image', async (c) => {
     },
   };
   if (notify) c.executionCtx.waitUntil(
-    notifyDiscordBot(c.env, imagePayload, c.get('logger')).catch(async (err) => {
+    notifyDiscordBot(c.env, imagePayload).catch(async (err) => {
       c.get('logger')?.error('[preview-image] Discord notification failed', err, { presetId });
       // FINDING-017: preset id only — never the R2 key or the author's name.
       await storeFailedNotification(c.env.DB, imagePayload, err, c.get('logger'));

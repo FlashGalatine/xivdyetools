@@ -568,7 +568,8 @@ image was replaced or already moderated.
 
 ### GET /moderation/failed-notifications · PATCH /moderation/failed-notifications/:id/resolve
 
-Dead-letter queue for Discord notifications whose retries were exhausted.
+Review queue for Discord notifications that failed or whose delivery is unknown. Unfinished submission and edit records appear after one minute.
+When available, `content_revision` identifies the preset revision saved for that delivery. Zero is a valid revision. Older records can omit this field.
 `GET …?include_resolved=true` → `{ "notifications": [ … ], "total": n }`; `PATCH …/resolve` →
 `{ "success": true }` (404 when unknown).
 
@@ -851,8 +852,8 @@ own token, and their `previewimg_approve_<id>` / `previewimg_reject_<id>` button
 **Responses:** `{ "success": true }`; 401 `{ "error": "Unauthorized" }`; 400 `{ "error": "Invalid JSON body" }`
 / `{ "error": "Invalid payload" }` (unknown `type` or missing `preset`); 413 `{ "error": "Payload too large" }`;
 **502** `{ "error": "Failed to deliver moderation notification" }` / `"Failed to deliver preview-image notification"`
-when Discord rejects the post — presets-api retries with backoff (3×, 1–10 s) and then writes a
-`failed_notifications` dead-letter row for `GET /moderation/failed-notifications`.
+when Discord rejects the post. The sender stops after a single bounded attempt.
+Check `GET /moderation/failed-notifications` and confirm whether the channel already contains the message before taking further action.
 
 ### POST /webhooks/github
 

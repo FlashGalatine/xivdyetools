@@ -38,7 +38,7 @@ import {
     createMockPresetRow,
     createMockSubmission,
     useCleanPerspective,
-    withPresetRereadRow,
+    withPresetMutationSnapshot,
 } from '../test-utils';
 
 type Variables = { auth: AuthContext };
@@ -132,7 +132,7 @@ describe('daily quotas (FINDING-008)', () => {
         resetCategoryCache();
         waitUntilPromises.length = 0;
         mockDb = createMockD1Database();
-        withPresetRereadRow(mockDb);
+        withPresetMutationSnapshot(mockDb);
         env = createMockEnv({ DB: mockDb as unknown as D1Database });
         app = new Hono<{ Bindings: Env; Variables: Variables }>();
         app.use('*', authMiddleware);
@@ -263,9 +263,7 @@ describe('daily quotas (FINDING-008)', () => {
             const staleRow = { ...row(), content_revision: 5 };
             const table = mockSubmissionEventsTable(mockDb, (query: string) => {
                 if (/^\s*UPDATE\s+presets/i.test(query)) {
-                    // updatePreset reads back via `RETURNING *` through
-                    // `.first()` — a conditional UPDATE that matched no row
-                    // (stale content_revision) returns no row at all.
+                    // The conditional UPDATE loses, so the batch captures no row.
                     return null;
                 }
                 return staleRow;

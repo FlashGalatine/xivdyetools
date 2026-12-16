@@ -29,34 +29,33 @@ export function createMockPresetRow(overrides: Partial<PresetRow> = {}): PresetR
   return { ...createSharedPresetRow(overrides), content_revision: 0, ...overrides };
 }
 
-/**
- * The create / edit handlers re-read the row (`SELECT * FROM presets WHERE id = ?`)
- * to build the moderation notification from one consistent read (FINDING-017).
- * Many mocks answer unmodelled statements with a bare `{ success: true }`, which
- * is not a row; give the re-read a valid one in that case only, and leave
- * `null` and real rows alone so tests that model the row keep control.
- * Only a re-read that follows an INSERT/UPDATE of `presets` is substituted (not
- * the ownership read before it), it carries the requested id, and it is
- * `pending` — the status every notifying flow in these suites sends, and one
- * the handlers now require the re-read row to still hold.
- */
-export function withPresetRereadRow(db: { _setupMock: (fn: (q: string, b: unknown[]) => unknown) => void }): void {
+/** Model the captured snapshot for the router tests that mock D1. */
+export function withPresetMutationSnapshot(db: { _setupMock: (fn: (q: string, b: unknown[]) => unknown) => void }): void {
   const original = db._setupMock.bind(db);
   db._setupMock = (fn) => {
-    let written = false;
+    let created: PresetRow | undefined;
+    let editWon = true;
     original((query, bindings) => {
-      if (/^\s*(INSERT INTO|UPDATE) presets\b/i.test(query)) written = true;
       const result = fn(query, bindings);
-      const isReread = /SELECT \* FROM presets WHERE id = \?/.test(query);
-      if (
-        written &&
-        isReread &&
-        result &&
-        typeof result === 'object' &&
-        !Array.isArray(result) &&
-        !('dyes' in result)
-      ) {
-        return createMockPresetRow({ id: String(bindings[0]), status: 'pending' });
+      if (/^\s*INSERT INTO presets\b/i.test(query)) {
+        const [id, name, description, category, dyes, tags, authorId, authorName, status] = bindings;
+        created = createMockPresetRow({
+          id: String(id), name: String(name), description: String(description), category_id: String(category),
+          dyes: String(dyes), tags: String(tags), author_discord_id: String(authorId),
+          author_name: String(authorName), status: String(status),
+        });
+      }
+      if (/^\s*UPDATE presets\b/i.test(query) && !query.includes('vote_count')) {
+        editWon = result !== null;
+      }
+      if (query.includes('WHERE id = ? AND changes() > 0') && query.startsWith('SELECT')) {
+        return created ?? (editWon ? result : null);
+      }
+      if (query.includes('INSERT INTO failed_notifications')) {
+        return { meta: { changes: 1, last_row_id: 1 } };
+      }
+      if (query.includes('UPDATE failed_notifications SET attempts = 1')) {
+        return { meta: { changes: 1 } };
       }
       return result;
     });

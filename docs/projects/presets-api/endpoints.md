@@ -414,7 +414,7 @@ Moderation queue statistics.
 
 ### `GET /api/v1/moderation/failed-notifications` / `PATCH /api/v1/moderation/failed-notifications/:id/resolve`
 
-Dead-letter queue for Discord notifications that could not be delivered (migration 0005).
+Review queue for failed or unconfirmed Discord notifications (migrations 0005 and 0020). In-flight records become visible if still unfinished after one minute. Check the channel before following up. Resolving a record does not resend the message.
 
 ### Bans
 

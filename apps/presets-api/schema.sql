@@ -202,7 +202,7 @@ CREATE INDEX IF NOT EXISTS idx_banned_users_moderator
 
 -- ============================================
 -- FAILED NOTIFICATIONS TABLE (Migration 0005 / BUG-015)
--- Dead-letter queue for Discord notifications that fail after all retries
+-- Delivery records and dead-letter queue for Discord notifications
 -- ============================================
 CREATE TABLE IF NOT EXISTS failed_notifications (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -210,7 +210,8 @@ CREATE TABLE IF NOT EXISTS failed_notifications (
   error TEXT NOT NULL,
   attempts INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  resolved_at TEXT
+  resolved_at TEXT,
+  delivery_pending INTEGER NOT NULL DEFAULT 0 CHECK (delivery_pending IN (0, 1))
 );
 
 CREATE INDEX IF NOT EXISTS idx_failed_notifications_unresolved

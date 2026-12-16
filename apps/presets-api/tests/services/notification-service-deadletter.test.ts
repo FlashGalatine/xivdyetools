@@ -121,7 +121,7 @@ describe('dead-letter queue (FINDING-017)', () => {
 
             // What a moderator actually triages on is untouched.
             expect(db._bindings[insertIndex][1]).toBe('Discord worker returned 500');
-            expect(db._bindings[insertIndex][2]).toBe(4);
+            expect(db._bindings[insertIndex][2]).toBe(1);
         });
 
         it('keeps none of an edit\'s pre-edit text or revert snapshot either', async () => {
@@ -189,7 +189,7 @@ describe('dead-letter queue (FINDING-017)', () => {
     });
 
     describe('age-based pruning', () => {
-        it('drops resolved rows after 30 days and unresolved rows after 90, before inserting', async () => {
+        it('records the failure before dropping resolved rows after 30 days and unresolved rows after 90', async () => {
             const db = createMockD1Database();
             db._setupMock(() => ({ meta: { changes: 0 } }));
 
@@ -216,7 +216,7 @@ describe('dead-letter queue (FINDING-017)', () => {
             expect(unresolvedPrune!.query).not.toMatch(/resolved_at\s*<\s*\?/i);
 
             const insertIndex = db._queries.findIndex((q) => /INSERT INTO failed_notifications/i.test(q));
-            expect(insertIndex).toBeGreaterThan(Math.max(...deletes.map((s) => s.index)));
+            expect(insertIndex).toBeLessThan(Math.min(...deletes.map((s) => s.index)));
 
             expect(FAILED_NOTIFICATION_RESOLVED_RETENTION_DAYS).toBe(30);
             expect(FAILED_NOTIFICATION_UNRESOLVED_RETENTION_DAYS).toBe(90);
@@ -361,6 +361,7 @@ describe('dead-letter queue (FINDING-017)', () => {
                             author_name: 'Author Displayname',
                             author_discord_id: '123456789012345678',
                             moderation_status: 'clean',
+                            content_revision: 0,
                         },
                     }),
                     error: 'timeout',
@@ -374,6 +375,7 @@ describe('dead-letter queue (FINDING-017)', () => {
 
             expect(rows[0].preset_id).toBe('preset-legacy');
             expect(rows[0].type).toBe('submission');
+            expect(rows[0].content_revision).toBe(0);
             const serialised = JSON.stringify(rows);
             expect(serialised).not.toContain('author_discord_id');
             expect(serialised).not.toContain('123456789012345678');
