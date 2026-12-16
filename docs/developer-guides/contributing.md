@@ -113,7 +113,8 @@ integration branches (`*-prep`, e.g. `monorepo-2.0-prep` for the 5.0 wave — th
 exists). Feature branches get CI through their PR, not through pushes. `main` is protected with
 four required checks ("Lint, Type-check, Test, Build", "Security audit (production
 dependencies)", "Secret scan (gitleaks)" and "E2E (Playwright, chromium)"). The last check
-requires both [Playwright projects](testing.md#e2e-testing-web-app) to pass.
+requires both [Playwright projects](testing.md#e2e-testing-web-app) to pass unless
+the documented Markdown-only exception is enabled and verified for that PR.
 Besides the per-project steps, the "Lint, Type-check, Test, Build" job runs gates that ignore the
 affected filter: Wrangler config invariants, `pnpm type-check:scripts`, `pnpm test:scripts`,
 `pnpm dead-code:check`, `pnpm docs:check-versions`, `pnpm docs:check-links`, and
