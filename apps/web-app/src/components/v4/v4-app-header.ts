@@ -16,15 +16,9 @@
  *   it (max-width 0 → 80px, 190ms). Icon-first is what keeps the wordmark in
  *   the bar: the nine-chip rail rested at ~406px, and the tenth tool cost
  *   37px, not 86.
- * - **Mobile (≤ 768px) — the 2B title-menu, unchanged.** Tapping the current
- *   tool opens a two-column menu of all ten tools with one-line
- *   descriptions; nothing is spent on permanent chrome and the list can grow.
- *
- * Both are rendered; a media query decides which is displayed, so resizing
- * never re-mounts the switcher.
- *
- * 3F responsive locale chrome: globe + locale code on desktop, the mono code
- * alone on mobile.
+ * - **Mobile (≤ 768px)** shows the full tool title beside More actions.
+ *   The title opens the tool list. Secondary actions share a labelled popup.
+ *   The desktop rail and action buttons stay mounted across rotations.
  *
  * @fires tool-select - When a tool is picked from the rail or the title menu ({ toolId })
  * @fires changelog-click / about-click / language-click / theme-click / advanced-click
@@ -32,10 +26,11 @@
  * @module components/v4/v4-app-header
  */
 
-import { html, css, CSSResultGroup, TemplateResult, nothing } from 'lit';
+import { type PropertyValues, html, css, CSSResultGroup, TemplateResult, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { BaseLitComponent } from './base-lit-component';
 import {
+  ICON_CONTEXT_MENU,
   ICON_GLOBE,
   ICON_ABOUT,
   ICON_THEME_SUN,
@@ -70,8 +65,11 @@ export class V4AppHeader extends BaseLitComponent {
   @property({ type: String, attribute: 'active-tool' })
   activeTool: ToolId = 'harmony';
 
+  @property({ type: Boolean })
+  mobile = false;
+
   @state()
-  private toolMenuOpen = false;
+  private openMenu: 'tools' | 'actions' | null = null;
 
   private languageUnsubscribe: (() => void) | null = null;
   private themeUnsubscribe: (() => void) | null = null;
@@ -296,7 +294,7 @@ export class V4AppHeader extends BaseLitComponent {
       /* Backdrop closes the menu */
       .tool-menu-backdrop {
         position: fixed;
-        inset: 0;
+        inset: var(--v4-header-height, 54px) 0 0;
         z-index: 101;
         background: transparent;
         border: none;
@@ -304,12 +302,11 @@ export class V4AppHeader extends BaseLitComponent {
         cursor: default;
       }
 
+      .header-actions,
       .tool-menu {
         position: absolute;
         top: 100%;
-        left: clamp(12px, calc(100% - 472px), 56px);
         z-index: 102;
-        width: min(460px, calc(100% - 24px));
         max-height: calc(100dvh - var(--v4-header-height, 54px) - 12px);
         overflow-y: auto;
         overscroll-behavior: contain;
@@ -318,9 +315,14 @@ export class V4AppHeader extends BaseLitComponent {
         background: var(--theme-background-secondary, #141416);
         border: 1px solid var(--theme-border, rgba(255, 255, 255, 0.12));
         box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+        gap: 4px;
+      }
+
+      .tool-menu {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 5px;
+        left: clamp(10px, calc(100% - 470px), 46px);
+        width: min(460px, calc(100% - 20px));
+        grid-template-columns: repeat(auto-fit, minmax(min(206px, 100%), 1fr));
       }
 
       .tool-menu-item {
@@ -371,20 +373,16 @@ export class V4AppHeader extends BaseLitComponent {
       }
 
       .tool-menu-item .name {
-        font-size: 12.5px;
+        font-size: 14px;
         font-weight: 600;
         color: var(--theme-text, #ececee);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        overflow-wrap: anywhere;
       }
 
       .tool-menu-item .desc {
-        font-size: 10px;
+        font-size: 12px;
         color: var(--theme-text-muted, #9c9ca2);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        overflow-wrap: anywhere;
       }
 
       /* Right chrome cluster */
@@ -471,34 +469,114 @@ export class V4AppHeader extends BaseLitComponent {
         }
       }
 
+      .header-actions-toggle {
+        display: none;
+      }
+
+      .header-actions {
+        display: contents;
+      }
+
       @media (max-width: 768px) {
         .v4-header-logo-text {
           display: none;
         }
 
-        /* 3F: mobile drops the globe — the mono code alone is the control */
-        .lang-globe {
-          display: none;
-        }
-      }
-
-      @media (max-width: 400px) {
         .v4-app-header {
-          padding-inline: 8px;
-        }
-
-        .v4-app-header,
-        .v4-header-left {
           gap: 8px;
+          padding-inline: 10px;
         }
 
-        .v4-header-nav {
-          gap: 4px;
+        .v4-header-left {
+          gap: 10px;
+        }
+
+        .tool-menu-wrap {
+          flex: 1;
+          max-width: 460px;
+        }
+
+        .tool-menu-btn,
+        .header-actions-toggle {
+          display: flex;
+          height: 44px;
+          align-items: center;
+          justify-content: center;
+          background: var(--theme-background-secondary);
+          border: 1px solid var(--theme-border);
+          border-radius: 9px;
+          color: inherit;
+          cursor: pointer;
         }
 
         .tool-menu-btn {
-          gap: 5px;
-          padding-inline: 6px;
+          width: 100%;
+          padding-inline: 10px;
+          gap: 8px;
+          text-align: left;
+        }
+
+        .tool-menu-btn .label {
+          flex: 1;
+          font-size: 14px;
+          line-height: 1.2;
+          white-space: normal;
+          overflow-wrap: anywhere;
+        }
+
+        .tool-menu-btn[aria-expanded='true'],
+        .header-actions-toggle[aria-expanded='true'],
+        .header-actions-toggle:focus-visible {
+          border-color: var(--theme-primary);
+          color: var(--theme-primary);
+        }
+
+        .header-actions-toggle {
+          width: 44px;
+        }
+
+        .header-actions-toggle svg {
+          width: 22px;
+          height: 22px;
+        }
+
+        .header-actions {
+          display: none;
+          right: 10px;
+          width: min(300px, calc(100% - 20px));
+        }
+
+        .header-actions.open {
+          display: grid;
+        }
+
+        .v4-header-nav-btn {
+          justify-content: flex-start;
+          gap: 12px;
+          padding: 8px 10px;
+          height: auto;
+          min-height: 44px;
+          background: transparent;
+          border-color: transparent;
+          color: var(--theme-text);
+          text-align: left;
+          font: inherit;
+          font-size: 14px;
+        }
+
+        .v4-header-nav-btn::after {
+          content: attr(aria-label);
+        }
+
+        .v4-header-nav-btn svg {
+          flex-shrink: 0;
+          color: var(--theme-primary);
+        }
+
+        .lang-code {
+          order: 1;
+          margin-left: auto;
+          color: var(--theme-text-muted);
         }
       }
 
@@ -515,49 +593,107 @@ export class V4AppHeader extends BaseLitComponent {
     `,
   ];
 
-  // Marked handled only when it closed the menu: one Escape closes one layer,
-  // so a dismissible toast stays put (BUG-105). This listener lives as long as
-  // the header, so with the menu shut it must leave Escape to everyone else.
+  // Consume Escape only when it closed a header popup (BUG-105).
   private handleKeydown = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape' && this.toolMenuOpen) {
+    if (!this.openMenu) return;
+    if (e.key === 'Escape') {
       e.preventDefault();
-      this.toolMenuOpen = false;
+      this.closeMenu();
+      return;
     }
+
+    if (this.openMenu !== 'tools') return;
+    const items = Array.from(
+      this.renderRoot.querySelectorAll<HTMLButtonElement>('.tool-menu-item')
+    );
+    const index = items.findIndex((item) => item === this.shadowRoot?.activeElement);
+    if (index < 0) return;
+    let next: number;
+    switch (e.key) {
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = items.length - 1;
+        break;
+      case 'ArrowDown':
+      case 'ArrowRight':
+        next = (index + 1) % items.length;
+        break;
+      case 'ArrowUp':
+      case 'ArrowLeft':
+        next = (index + items.length - 1) % items.length;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    items[next].focus();
   };
 
-  private toggleToolMenu(): void {
-    this.toolMenuOpen = !this.toolMenuOpen;
-    if (this.toolMenuOpen) this.emit('tool-menu-open');
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    if (changed.has('mobile') || changed.has('activeTool')) this.openMenu = null;
   }
 
-  private closeToolMenu(): void {
-    this.toolMenuOpen = false;
+  private async toggleMenu(menu: 'tools' | 'actions'): Promise<void> {
+    if (this.openMenu === menu) {
+      this.closeMenu();
+      return;
+    }
+    this.openMenu = menu;
+    this.emit('header-menu-open');
+    await this.updateComplete;
+    if (this.openMenu === menu) {
+      const first = menu === 'tools' ? '.tool-menu-item' : '.v4-header-nav-btn';
+      this.renderRoot.querySelector<HTMLButtonElement>(first)?.focus();
+    }
+  }
+
+  private closeMenu(): void {
+    if (!this.openMenu) return;
+    const trigger = this.openMenu === 'tools' ? '.tool-menu-btn' : '.header-actions-toggle';
+    this.openMenu = null;
+    this.renderRoot.querySelector<HTMLButtonElement>(trigger)?.focus();
+  }
+
+  private handleFocusOut(event: FocusEvent): void {
+    if (!this.openMenu || !event.relatedTarget) return;
+    const scope = this.openMenu === 'tools' ? '.tool-menu-wrap' : '.v4-header-nav';
+    if (!this.renderRoot.querySelector(scope)?.contains(event.relatedTarget as Node)) {
+      this.openMenu = null;
+    }
   }
 
   private selectTool(toolId: ToolId): void {
-    this.toolMenuOpen = false;
+    this.closeMenu();
     if (toolId !== this.activeTool) {
       this.emit('tool-select', { toolId });
     }
   }
 
   private handleChangelogClick(): void {
+    this.closeMenu();
     this.emit('changelog-click');
   }
 
   private handleAboutClick(): void {
+    this.closeMenu();
     this.emit('about-click');
   }
 
   private handleLanguageClick(): void {
+    this.closeMenu();
     this.emit('language-click');
   }
 
   private handleThemeClick(): void {
+    this.closeMenu();
     this.emit('theme-click');
   }
 
   private handleAdvancedClick(): void {
+    this.closeMenu();
     this.emit('advanced-click');
   }
 
@@ -594,12 +730,6 @@ export class V4AppHeader extends BaseLitComponent {
 
   private renderToolMenu(): TemplateResult {
     return html`
-      <button
-        class="tool-menu-backdrop"
-        aria-hidden="true"
-        tabindex="-1"
-        @click=${this.closeToolMenu}
-      ></button>
       <div class="tool-menu" role="menu" aria-label="${LanguageService.t('aria.toolSelection')}">
         ${TOOL_MENU.map((tool) => {
           const name = LanguageService.t(`${tool.translationKey}.title`);
@@ -607,7 +737,10 @@ export class V4AppHeader extends BaseLitComponent {
           return html`
             <button
               class="tool-menu-item ${tool.id === this.activeTool ? 'active' : ''}"
+              type="button"
               role="menuitem"
+              tabindex="-1"
+              aria-current=${tool.id === this.activeTool ? 'page' : nothing}
               data-tool=${tool.id}
               title=${desc}
               @click=${(): void => this.selectTool(tool.id)}
@@ -631,7 +764,18 @@ export class V4AppHeader extends BaseLitComponent {
     const themeIcon = ThemeService.isDarkMode() ? ICON_THEME_MOON : ICON_THEME_SUN;
 
     return html`
-      <header class="v4-app-header" role="banner">
+      <header class="v4-app-header" role="banner" @focusout=${this.handleFocusOut}>
+        ${
+          this.openMenu
+            ? html`<button
+                type="button"
+                class="tool-menu-backdrop"
+                aria-hidden="true"
+                tabindex="-1"
+                @click=${this.closeMenu}
+              ></button>`
+            : nothing
+        }
         <div class="v4-header-left">
           <div class="v4-header-logo">
             <span class="v4-header-logo-icon" aria-hidden="true">${unsafeHTML(LOGO_SPARKLES)}</span>
@@ -645,9 +789,9 @@ export class V4AppHeader extends BaseLitComponent {
               class="tool-menu-btn"
               type="button"
               aria-haspopup="menu"
-              aria-expanded=${this.toolMenuOpen}
+              aria-expanded=${this.openMenu === 'tools'}
               title="${LanguageService.t('aria.toolSelection')}"
-              @click=${this.toggleToolMenu}
+              @click=${() => this.toggleMenu('tools')}
             >
               <span class="glyph" aria-hidden="true"
                 >${unsafeHTML(TOOL_ICONS[this.activeTool])}</span
@@ -655,61 +799,76 @@ export class V4AppHeader extends BaseLitComponent {
               <span class="label">${activeName}</span>
               <span class="caret" aria-hidden="true">▾</span>
             </button>
-            ${this.toolMenuOpen ? this.renderToolMenu() : nothing}
+            ${this.openMenu === 'tools' ? this.renderToolMenu() : nothing}
           </div>
         </div>
 
         <nav class="v4-header-nav" aria-label="${LanguageService.t('aria.headerNavigation')}">
           <button
-            class="v4-header-nav-btn"
             type="button"
-            title="${LanguageService.t('changelog.title')}"
-            aria-label="${LanguageService.t('changelog.title')}"
-            @click=${this.handleChangelogClick}
+            class="header-actions-toggle"
+            aria-controls="header-actions"
+            aria-label=${LanguageService.t('aria.moreActions')}
+            aria-expanded=${this.openMenu === 'actions'}
+            @click=${() => this.toggleMenu('actions')}
           >
-            ${unsafeHTML(ICON_SCROLL)}
+            ${unsafeHTML(ICON_CONTEXT_MENU)}
           </button>
+          <div
+            id="header-actions"
+            class="header-actions ${this.openMenu === 'actions' ? 'open' : ''}"
+          >
+            <button
+              class="v4-header-nav-btn"
+              type="button"
+              title="${LanguageService.t('changelog.title')}"
+              aria-label="${LanguageService.t('changelog.title')}"
+              @click=${this.handleChangelogClick}
+            >
+              ${unsafeHTML(ICON_SCROLL)}
+            </button>
 
-          <button
-            class="v4-header-nav-btn"
-            type="button"
-            title="${LanguageService.t('header.about')}"
-            aria-label="${LanguageService.t('header.about')}"
-            @click=${this.handleAboutClick}
-          >
-            ${unsafeHTML(ICON_ABOUT)}
-          </button>
+            <button
+              class="v4-header-nav-btn"
+              type="button"
+              title="${LanguageService.t('header.about')}"
+              aria-label="${LanguageService.t('header.about')}"
+              @click=${this.handleAboutClick}
+            >
+              ${unsafeHTML(ICON_ABOUT)}
+            </button>
 
-          <button
-            class="v4-header-nav-btn"
-            type="button"
-            title="${LanguageService.t('header.language')}"
-            aria-label="${LanguageService.t('header.language')}"
-            @click=${this.handleLanguageClick}
-          >
-            <span class="lang-globe" aria-hidden="true">${unsafeHTML(ICON_GLOBE)}</span>
-            <span class="lang-code">${localeCode}</span>
-          </button>
+            <button
+              class="v4-header-nav-btn"
+              type="button"
+              title="${LanguageService.t('header.language')}"
+              aria-label="${LanguageService.t('header.language')}"
+              @click=${this.handleLanguageClick}
+            >
+              <span class="lang-globe" aria-hidden="true">${unsafeHTML(ICON_GLOBE)}</span>
+              <span class="lang-code">${localeCode}</span>
+            </button>
 
-          <button
-            class="v4-header-nav-btn"
-            type="button"
-            title="${LanguageService.t('header.theme')}"
-            aria-label="${LanguageService.t('header.theme')}"
-            @click=${this.handleThemeClick}
-          >
-            ${unsafeHTML(themeIcon)}
-          </button>
+            <button
+              class="v4-header-nav-btn"
+              type="button"
+              title="${LanguageService.t('header.theme')}"
+              aria-label="${LanguageService.t('header.theme')}"
+              @click=${this.handleThemeClick}
+            >
+              ${unsafeHTML(themeIcon)}
+            </button>
 
-          <button
-            class="v4-header-nav-btn"
-            type="button"
-            title="${LanguageService.t('config.advancedSettings')}"
-            aria-label="${LanguageService.t('config.advancedSettings')}"
-            @click=${this.handleAdvancedClick}
-          >
-            ${unsafeHTML(ICON_SETTINGS)}
-          </button>
+            <button
+              class="v4-header-nav-btn"
+              type="button"
+              title="${LanguageService.t('config.advancedSettings')}"
+              aria-label="${LanguageService.t('config.advancedSettings')}"
+              @click=${this.handleAdvancedClick}
+            >
+              ${unsafeHTML(ICON_SETTINGS)}
+            </button>
+          </div>
         </nav>
       </header>
     `;
