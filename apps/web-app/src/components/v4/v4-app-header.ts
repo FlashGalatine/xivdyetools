@@ -16,7 +16,7 @@
  *   it (max-width 0 → 80px, 190ms). Icon-first is what keeps the wordmark in
  *   the bar: the nine-chip rail rested at ~406px, and the tenth tool cost
  *   37px, not 86.
- * - **Mobile (≤ 768px)** shows the full tool title beside More actions.
+ * - **Mobile (including short landscape phones)** shows the full tool title beside More actions.
  *   The title opens the tool list. Secondary actions share a labelled popup.
  *   The desktop rail and action buttons stay mounted across rotations.
  *
@@ -29,6 +29,7 @@
 import { type PropertyValues, html, css, CSSResultGroup, TemplateResult, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { BaseLitComponent } from './base-lit-component';
+import { mobileLayout } from './mobile-layout';
 import {
   ICON_CONTEXT_MENU,
   ICON_GLOBE,
@@ -477,8 +478,9 @@ export class V4AppHeader extends BaseLitComponent {
         display: contents;
       }
 
-      @media (max-width: 768px) {
-        .v4-header-logo-text {
+      @media ${mobileLayout} {
+        .v4-header-logo-text,
+        .tool-rail {
           display: none;
         }
 
@@ -492,6 +494,7 @@ export class V4AppHeader extends BaseLitComponent {
         }
 
         .tool-menu-wrap {
+          display: block;
           flex: 1;
           max-width: 460px;
         }

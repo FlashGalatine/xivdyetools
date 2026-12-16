@@ -2,6 +2,14 @@
 
 ---
 
+## Web-App Version 5.23.0 — December 14, 2026
+
+### Pick dyes with one hand
+
+- **Pick dyes closer to your thumb.** In portrait on a phone, the palette opens from the bottom. Drag its title down to close it.
+- **See colors while you search.** Turn your phone sideways to put search and filters beside the swatches. You can swipe the palette title right or the Options title left to close the panel.
+- **Keep scrolling as usual.** Swipes start on the title, so you can still scroll through colors and adjust settings. The larger close buttons still work with a tap.
+
 ## Web-App Version 5.22.0 — December 14, 2026
 
 ### Easier navigation on phones

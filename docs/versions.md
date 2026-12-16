@@ -32,7 +32,7 @@
 
 | Project | Version | Package Name | Platform | Status |
 |---------|---------|--------------|----------|--------|
-| **Web Application** | v5.22.0 | `xivdyetools-web-app` | Cloudflare Pages | Active |
+| **Web Application** | v5.23.0 | `xivdyetools-web-app` | Cloudflare Pages | Active |
 | **Discord Bot** | v5.10.0 | `xivdyetools-discord-worker` | Cloudflare Workers | Active |
 | **Image Worker** | v1.3.5 | `xivdyetools-image-worker` | Cloudflare Workers | Active |
 | **Moderation Bot** | v1.9.2 | `xivdyetools-moderation-worker` | Cloudflare Workers | Active |
@@ -135,6 +135,7 @@
 
 | Version | Date | Highlights |
 |---------|------|------------|
+| v5.23.0 | Dec 2026 | Phone palette bottom sheet, landscape controls and swipe dismissal (#422) |
 | v5.22.0 | Dec 2026 | Mobile tool switcher and More actions menu (#422) |
 | v5.21.0 | Dec 2026 | Compact mobile palette and five recent dye picks (#422) |
 | v5.20.1 | Dec 2026 | Phone drawer dismissal, rotation, tool menu and screen bounds |

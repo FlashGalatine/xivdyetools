@@ -13,6 +13,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { BaseLitComponent } from './base-lit-component';
+import { mobileLayout, paletteSheet, drawerSwipe } from './mobile-layout';
 import { DyeService, type Dye } from '@services/dye-service-wrapper';
 import { filterDyesBySpectra, ALL_SPECTRA } from '@shared/spectrum-filter-utils';
 import { dyeNameMatches } from '@shared/dye-name';
@@ -168,6 +169,8 @@ export class DyePaletteDrawer extends BaseLitComponent {
 
   private unsubscribeFavorites: (() => void) | null = null;
   private languageUnsubscribe: (() => void) | null = null;
+
+  private readonly swipe = drawerSwipe('palette', () => this.handleClose());
 
   // Slot marks (issue 422), noted here because CSS comments ship: a held dye
   // gets a two-layer ring (a background-color gap, then --ring) that reads on
@@ -907,9 +910,48 @@ export class DyePaletteDrawer extends BaseLitComponent {
         transform: scale(0.98);
       }
 
-      @media (max-width: 768px) {
+      .palette-tools {
+        display: contents;
+      }
+
+      @media ${mobileLayout} {
+        @media (min-width: 520px) and (max-height: 500px) {
+          :host {
+            width: min(95vw, 640px);
+          }
+
+          .drawer-content {
+            display: flex;
+            gap: 12px;
+            scroll-padding-top: 0;
+          }
+
+          .palette-tools {
+            display: block;
+            flex: 0 0 46%;
+            position: sticky;
+            top: 0;
+            max-height: 100%;
+            min-width: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+          }
+
+          .palette-results {
+            flex: 1;
+            min-width: 0;
+            padding-top: 10px;
+          }
+
+          .slot-chip {
+            padding-inline: 4px;
+          }
+        }
+
         .drawer-header {
-          padding: 10px 12px;
+          touch-action: pinch-zoom;
+          user-select: none;
+          padding: 6px 12px;
         }
 
         .drawer-content {
@@ -937,15 +979,14 @@ export class DyePaletteDrawer extends BaseLitComponent {
         }
 
         .slot-chip,
-        .filter-chip,
-        .close-btn,
-        .action-btn {
+        .filter-chip {
           min-height: 38px;
         }
 
         .close-btn,
         .action-btn {
-          min-width: 38px;
+          min-width: 44px;
+          min-height: 44px;
         }
 
         .mobile-actions {
@@ -980,7 +1021,32 @@ export class DyePaletteDrawer extends BaseLitComponent {
         }
       }
 
-      @media (max-width: 768px) and (min-height: 480px) {
+      @media ${paletteSheet} {
+        .drawer {
+          border: 1px solid var(--theme-border);
+          border-bottom: none;
+          border-radius: 18px 18px 0 0;
+          overflow: hidden;
+        }
+
+        .drawer-header {
+          position: relative;
+          padding-top: 16px;
+        }
+
+        .drawer-header::before {
+          content: '';
+          position: absolute;
+          top: 7px;
+          left: calc(50% - 20px);
+          width: 40px;
+          height: 4px;
+          border-radius: 4px;
+          background: var(--theme-text-muted);
+        }
+      }
+
+      @media (max-width: 768px) and (min-height: 480px) and (orientation: portrait) {
         .picker-controls {
           position: sticky;
           top: 0;
@@ -1143,8 +1209,9 @@ export class DyePaletteDrawer extends BaseLitComponent {
   // =========================================================================
 
   private resetScroll(): void {
-    const content = this.renderRoot.querySelector('.drawer-content');
-    if (content) content.scrollTop = 0;
+    this.renderRoot.querySelectorAll('.drawer-content, .palette-tools').forEach((element) => {
+      element.scrollTop = 0;
+    });
   }
 
   protected override updated(changed: PropertyValues<this>): void {
@@ -1384,7 +1451,13 @@ export class DyePaletteDrawer extends BaseLitComponent {
 
     return html`
       <aside class="drawer">
-        <div class="drawer-header">
+        <div
+          class="drawer-header"
+          @touchstart=${this.swipe}
+          @touchmove=${this.swipe}
+          @touchend=${this.swipe}
+          @touchcancel=${this.swipe}
+        >
           <div class="drawer-heading">
             <span class="drawer-title">${LanguageService.t('colorPalette.title')}</span>
             <span class="drawer-target-line" aria-live="polite"
@@ -1424,17 +1497,22 @@ export class DyePaletteDrawer extends BaseLitComponent {
           @mouseover=${this.handleSwatchHover}
           @scroll=${this.handleDrawerScroll}
         >
-          <div class="picker-controls">
-            ${this.slotMode === 'multi' ? this.renderSlotStrip() : nothing} ${this.renderSearch()}
+          <div class="palette-tools">
+            <div class="picker-controls">
+              ${this.slotMode === 'multi' ? this.renderSlotStrip() : nothing} ${this.renderSearch()}
+            </div>
+            ${this.mobile ? this.renderMobileActions() : nothing}
+            ${!this.mobile || this.filtersExpanded ? html`<div id="palette-filters">${this.renderFilters()} ${this.renderSpectrumFilters()}</div>` : nothing}
+            ${
+              this.recentOnly
+                ? nothing
+                : html`${this.shouldShowCustomColor ? this.renderCustomColor() : nothing}
+                  ${this.renderFavorites()}`
+            }
           </div>
-          ${this.mobile ? this.renderMobileActions() : nothing}
-          ${!this.mobile || this.filtersExpanded ? html`<div id="palette-filters">${this.renderFilters()} ${this.renderSpectrumFilters()}</div>` : nothing}
-          ${
-            this.recentOnly
-              ? this.renderRecent()
-              : html`${this.shouldShowCustomColor ? this.renderCustomColor() : nothing}
-                ${this.renderFavorites()} ${this.renderDyeGrid(groupedDyes)}`
-          }
+          <div class="palette-results">
+            ${this.recentOnly ? this.renderRecent() : this.renderDyeGrid(groupedDyes)}
+          </div>
         </div>
       </aside>
     `;
