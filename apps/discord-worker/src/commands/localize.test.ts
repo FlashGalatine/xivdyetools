@@ -285,15 +285,52 @@ describe('localizeCommands', () => {
 });
 
 describe('beta /swatch color option localization', () => {
-  it('localizes the swatch color option description in all six languages', async () => {
+  it('localizes the display name and description while retaining the color wire key', async () => {
     await Promise.all(LOCALE_CODES.map((l) => initializeLocale(l)));
     const beta = localizeCommands(commandsFor({ swatchFullColor: true }));
     const color = beta.find((c) => c.name === 'swatch')!.options!.find((o) => o.name === 'color')!;
-    const loc = color.description_localizations;
-    expect(loc, 'color has no description_localizations').toBeDefined();
-    for (const tag of DISCORD_TAGS) {
-      expect(loc?.[tag], `color missing ${tag}`).toBeTruthy();
-      expect(loc![tag].length).toBeLessThanOrEqual(100);
+    const names = {
+      ja: 'カラー',
+      de: 'farbe',
+      fr: 'couleur',
+      ko: '색상',
+      'zh-CN': '颜色',
+      'zh-TW': '颜色',
+    };
+    expect(color.name_localizations).toEqual(names);
+    for (const name of Object.values(names)) {
+      expect(name).toMatch(/^[-_\p{L}\p{N}]{1,32}$/u);
+      expect(name).toBe(name.toLowerCase());
     }
+    for (const [tag, locale] of DISCORD_LOCALE_MAP) {
+      const description = color.description_localizations?.[tag];
+      expect(description).toBe(createTranslator(locale).t('commands.swatch.options.color.description'));
+      expect(description?.length).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it('keeps color out of the production payload and checks the full beta payload budget', () => {
+    const production = localizeCommands(commandsFor({ swatchFullColor: false }));
+    const beta = localizeCommands(commandsFor({ swatchFullColor: true }));
+    const prodSwatch = production.find((c) => c.name === 'swatch')!;
+    const betaSwatch = beta.find((c) => c.name === 'swatch')!;
+    expect(prodSwatch.options?.find((o) => o.name === 'file')?.required).toBe(true);
+    expect(prodSwatch.options?.some((o) => o.name === 'color')).toBe(false);
+    expect(betaSwatch.options?.find((o) => o.name === 'file')?.required).toBe(false);
+    for (const command of beta) {
+      expect(commandCharCount(command), command.name).toBeLessThanOrEqual(8000);
+    }
+  });
+
+  it('counts the longest option name localization once against the payload limit', () => {
+    const option = {
+      name: 'color',
+      type: 3,
+      description: 'Hex color',
+      name_localizations: { de: 'farbe', fr: 'couleur' },
+    };
+    const command = { name: 'swatch', description: 'Match colors', options: [option] };
+
+    expect(commandCharCount(command)).toBe('swatchMatch colorscouleurHex color'.length);
   });
 });

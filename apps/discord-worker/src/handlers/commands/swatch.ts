@@ -33,7 +33,7 @@ import { deferredResponse, errorEmbed, ephemeralResponse } from '../../utils/res
 import { safeEditOriginalResponse } from '../../utils/discord-api.js';
 import { checkCharaAttachment, downloadCharaAttachment } from '../../utils/chara-attachment.js';
 import { renderSvgToPng } from '../../services/svg/renderer.js';
-import { createTranslator, createUserTranslator } from '../../services/bot-i18n.js';
+import { createTranslator, createUserTranslatorWithPrefs } from '../../services/bot-i18n.js';
 import { discordLocaleToLocaleCode, type LocaleCode } from '../../services/i18n.js';
 import {
   executeSwatch,
@@ -41,7 +41,6 @@ import {
   type SwatchInput,
   type SwatchSlotOption,
 } from '@xivdyetools/bot-logic';
-import { getUserPreferences } from '../../services/preferences.js';
 import { markCommandOutcome, classifyError } from '../../services/command-trace.js';
 import type { Env, DiscordInteraction } from '../../types/env.js';
 
@@ -65,10 +64,9 @@ export async function handleSwatchCommand(
   logger?: ExtendedLogger
 ): Promise<Response> {
   const userId = interaction.member?.user?.id ?? interaction.user?.id;
-  const t = userId
-    ? await createUserTranslator(env.KV, userId, interaction.locale, logger)
-    : createTranslator(discordLocaleToLocaleCode(interaction.locale ?? 'en') ?? 'en');
-  const theme = userId ? (await getUserPreferences(env.KV, userId)).theme : undefined;
+  const { t, prefs } = userId
+    ? await createUserTranslatorWithPrefs(env.KV, userId, interaction.locale, logger)
+    : { t: createTranslator(discordLocaleToLocaleCode(interaction.locale ?? 'en') ?? 'en'), prefs: undefined };
 
   const options = interaction.data?.options || [];
   const orderRaw = options.find((opt) => opt.name === 'order')?.value as string | undefined;
@@ -101,7 +99,7 @@ export async function handleSwatchCommand(
     locale: t.getLocale(),
     logger,
   };
-  if (theme) input.theme = theme;
+  if (prefs?.theme) input.theme = prefs.theme;
   if (orderRaw === 'hardest' || orderRaw === 'slots') input.order = orderRaw;
   if (slotRaw && (SLOT_VALUES as readonly string[]).includes(slotRaw)) {
     input.slot = slotRaw as SwatchSlotOption;

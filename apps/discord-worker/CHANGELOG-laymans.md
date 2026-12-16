@@ -35,6 +35,17 @@ Rules:
   path filter.
 -->
 
+## [5.10.1] - 2026-12-15
+
+### Presets and Swatch Matcher
+
+- If you skip a dye slot when editing a preset, the bot tells you which one to fill first. Your dye won’t silently move to an earlier slot.
+- Swatch Matcher checks your saved language and theme together. On the beta bot, the color option also follows your Discord language.
+
+### Privacy and Terms
+
+- We clarified translations about account recovery, children’s data and liability limits. The Japanese and Korean Terms now reflect the rule against submitting copyrighted content to community features.
+
 ## [5.9.13] - 2026-11-22
 ### Editing your presets
 - Use `/preset edit` to update a pending preset or resubmit a rejected one. Only you can see the bot's reply.

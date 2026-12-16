@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.10.1] - 2026-12-15
+
+### Fixed
+
+- Reject skipped positions in preset edits before writing. Localized guidance names the next available slot. Replacements and contiguous additions still work.
+- Reuse the language and theme lookup on the ordinary Swatch path. Preserve fallback handling for older preferences and anonymous requests.
+- Localize the beta Swatch color option’s display name while retaining the wire name and production registration scope.
+
+### Documentation
+
+- Align translated account recovery and children’s privacy wording with the English policy. Restore the scope of the submission rule in Japanese and Korean and clarify the German liability categories.
+
 ## [5.10.0] - 2026-12-07
 
 ### Added

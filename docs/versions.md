@@ -33,7 +33,7 @@
 | Project | Version | Package Name | Platform | Status |
 |---------|---------|--------------|----------|--------|
 | **Web Application** | v5.23.2 | `xivdyetools-web-app` | Cloudflare Pages | Active |
-| **Discord Bot** | v5.10.0 | `xivdyetools-discord-worker` | Cloudflare Workers | Active |
+| **Discord Bot** | v5.10.1 | `xivdyetools-discord-worker` | Cloudflare Workers | Active |
 | **Image Worker** | v1.3.5 | `xivdyetools-image-worker` | Cloudflare Workers | Active |
 | **Moderation Bot** | v1.9.2 | `xivdyetools-moderation-worker` | Cloudflare Workers | Active |
 | **OAuth Worker** | v3.2.2 | `xivdyetools-oauth-worker` | Cloudflare Workers + D1 | Active |
@@ -251,6 +251,7 @@
 
 | Version | Date | Highlights |
 |---------|------|------------|
+| v5.10.1 | Dec 2026 | Preset edits reject gaps, Swatch loads preferences once on the common path, and beta color option names follow the command language |
 | v5.10.0 | Dec 2026 | `/swatch color:` on the beta bot only (a typed hex, five nearest dyes); registered only with `SWATCH_FULL_COLOR=1` in a guild, production schema unchanged; needs bot-logic 5.1.0 |
 | v5.9.13 | Nov 2026 | Private owner-scoped preset edits, duplicate and revision feedback, and durable release announcement records |
 | v5.9.12 | Nov 2026 | `/webhooks/github` reads `CHANGELOG-laymans.md` at the pushed commit SHA instead of the cached `main` branch URL (a fetch right after the push could return the pre-push file and skip the new release), and never announces a version older than the newest already announced (`announced:latest` KV key) |
