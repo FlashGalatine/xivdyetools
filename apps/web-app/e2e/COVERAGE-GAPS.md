@@ -91,30 +91,20 @@ above as a v4-rewrite gap, and stays listed.
 
 ---
 
-## `mobile-chrome`: green since 2026-11-13, and not yet in CI
+## Mobile Chrome in CI
 
-This section used to record a standing failure: 28 `mobile-chrome` tests red because
-`v4-layout-shell` rendered `''` in place of `<v4-config-sidebar>` at phone width, so every
-Options control was unreachable on a phone. It said not to fix the tests, and that was right
-while the product bug stood.
+The original mobile Options gap is fixed. The sidebar now mounts on phones and opens
+from the bottom-left button. Both `chromium` and `mobile-chrome` run the full suite
+on pull requests and protected branch pushes. Each project has its own failure report.
+The [testing guide](../../../docs/developer-guides/testing.md) explains the required check.
 
-The shell has since been fixed. `<v4-config-sidebar>` is rendered at every width; at 768px and
-under it starts `collapsed` (parked off-screen, `visibility: hidden`) behind the bottom-left
-Options button, and the palette starts closed behind the bottom-right button. The 17 failures
-left on `main` at `ee4dd0b6` (11 in `accessibility-checker.spec.ts`, 6 in
-`gradient-builder.spec.ts`) were tests reaching for a panel without opening it, which is the
-test-side change this document always expected once there was something to open.
-
-- `openOptionsPanel(page)` and `openPaletteDrawer(page)` in `e2e/fixtures/navigation.ts` press
-  the app's own buttons, and do nothing where the panel is already open. Use them in any test
-  that needs a control inside either panel.
-- A test that states a desktop-only fact (a docked panel visible on load) pins its viewport with
-  `test.use({ viewport })` and does not look at the project name.
-
-Measured 2026-11-13, local, default workers: `chromium` 252/252 in about 90 s, `mobile-chrome`
-252/252 in about 125 s. CI still runs `--project=chromium` only; whether it should run
-`mobile-chrome` too is the maintainer's call, and the comment above the `e2e` job in
-`.github/workflows/ci.yml` still describes the old product bug.
+- Use `openOptionsPanel(page)` and `openPaletteDrawer(page)` from
+  `e2e/fixtures/navigation.ts` before using controls in a panel. They leave an open
+  panel alone. Use `revealHeaderActions(page)` for the phone's More actions menu.
+- For desktop-only assertions, pin a viewport with room for docked panels. Short
+  touch-first screens can stay in mobile mode above 768 CSS pixels.
+- Use the pane's `clientWidth` for available space. In the 1046px Mixer case,
+  overlay scrollbars leave 10px more for the five columns than a classic 10px scrollbar.
 
 ## Closing these
 

@@ -110,11 +110,35 @@ expect(res.status).toBe(201);
 ```
 
 ## E2E Testing (Web App)
-- **Playwright** with chromium, mobile-chrome projects
-- Tests in `apps/web-app/e2e/`
-- V8 coverage collection via CDP
+CI runs `chromium` and `mobile-chrome` in parallel with one worker per project.
+The required **E2E (Playwright, chromium)** check verifies a successful matrix
+and a separate pass signal from each project whenever browsers run. Protected pushes always run both. The scheduled audit skips browser jobs.
+
+The **Browser scope** summary records the decision for each PR. The comparison
+starts at the merge base of the PR's own target and head, including on stacked PRs.
+Both sides of a rename count. Only non-executable Markdown under root `docs/`
+and `.agents/skills/`, plus root `AGENTS.md` and `CHANGELOG-laymans.md`, qualify.
+
+- **full** runs both projects. This covers all other paths, empty diffs and uncertain history.
+- **observe** runs both projects for an eligible PR during the pilot.
+- **skip** is available only when the Actions variable `CI_SKIP_DOCS_E2E` is set to
+  `true`. The required check accepts an intentional skip only after successful classification
+  of a qualifying PR. A failed classifier, missing decision or unexpected skip fails the check.
+
+Before enabling skips, compare the summaries against the changed files and browser
+results for 20 PR updates. Investigate any mismatch. Clear the variable to restore
+observation mode. The other three required checks always apply.
+
+CI installs Chromium's headless shell and builds workspace dependencies for Vite dev.
+`E2E_SERVER=preview` also builds the app. Playwright gets up to 18 minutes within
+the 20-minute test step, reduced after slow setup to leave time for reporting.
+Look for `playwright-report-<project>` in the failing job for screenshots and retry
+traces. Reports are retained for seven days.
+
+Run the same projects locally from the repository root.
+
 ```bash
-pnpm --filter xivdyetools-web-app run test:e2e
+pnpm --filter xivdyetools-web-app exec playwright test --project=chromium --project=mobile-chrome
 pnpm --filter xivdyetools-web-app run test:e2e:headed   # Visible browser
 pnpm --filter xivdyetools-web-app run test:e2e:coverage  # With coverage
 ```
@@ -127,7 +151,7 @@ pnpm --filter xivdyetools-web-app run test:e2e:coverage  # With coverage
 5. **Error coverage** — Always test `.rejects.toThrow()` paths.
 
 ## CI
-- Tests run on affected packages only (Turborepo filtering)
+- Turborepo filters unit tests to affected packages. The Playwright projects cover the full web app.
 - Node.js 22
 - Coverage thresholds enforced per-package
 

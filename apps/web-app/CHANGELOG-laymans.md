@@ -2,6 +2,43 @@
 
 ---
 
+## Web-App Version 5.23.1 — December 14, 2026
+
+### Community Presets on phones
+
+- **Get back to the gallery.** If you submit a preset that already exists, Options closes so you can see the matching preset. Tap Back once to return to the list.
+
+## Web-App Version 5.23.0 — December 14, 2026
+
+### Pick dyes with one hand
+
+- **Pick dyes closer to your thumb.** In portrait on a phone, the palette opens from the bottom. Drag its title down to close it.
+- **See colors while you search.** Turn your phone sideways to put search and filters beside the swatches. You can swipe the palette title right or the Options title left to close the panel.
+- **Keep scrolling as usual.** Swipes start on the title, so you can still scroll through colors and adjust settings. The larger close buttons still work with a tap.
+
+## Web-App Version 5.22.0 — December 14, 2026
+
+### Easier navigation on phones
+
+- **Switch tools by name.** Tap the current tool at the top of your screen to see all ten tools with descriptions. Long names wrap on narrow phones.
+- **Find settings under the three dots.** Open More actions for language, theme, Advanced Settings, What's New and About.
+
+## Web-App Version 5.21.0 — December 14, 2026
+
+### Find dyes faster on a phone
+
+- **Reuse your last five dyes.** Tap Recent to see dyes you picked in any tool since you opened the page. Reloading clears the list.
+- **See swatches sooner.** Custom Color and empty Favorites start closed. Tap Filters for category and spectrum choices.
+- **Keep your place.** On taller screens, the slot buttons and search stay in view as you scroll. The stars are also easier to tap.
+
+## Web-App Version 5.20.1 — December 14, 2026
+
+### Picking dyes on a phone
+
+- **Rotate your phone while choosing a dye.** The palette remembers the slot you tapped when it moves to the side of the screen.
+- **Close a panel with Back or Escape.** Options and the Color Palette open one at a time, so you can see your result after you pick a dye.
+- **Reach every tool and the last row of dyes.** The tool menu fits narrow screens and scrolls in landscape. Both panels now fit below the header.
+
 ## Web-App Version 5.20.0 — December 14, 2026
 
 ### Match your device's theme

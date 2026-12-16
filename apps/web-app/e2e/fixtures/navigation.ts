@@ -72,6 +72,14 @@ export function toolSwitcher(page: Page): Locator {
   return page.locator('nav.tool-rail, button.tool-menu-btn').filter({ visible: true }).first();
 }
 
+/** Reveal the header actions when they are collapsed on phones. */
+export async function revealHeaderActions(page: Page): Promise<void> {
+  const toggle = page.locator('button.header-actions-toggle[aria-expanded="false"]');
+  if (await toggle.isVisible()) {
+    await toggle.click();
+  }
+}
+
 /**
  * The switcher's naming of the current tool: the accent-filled rail chip on
  * desktop (short name, e.g. "Presets"), the title-menu button on mobile
