@@ -2,7 +2,7 @@
 
 Content moderation runs on preset submission (`POST`) and edit (`PATCH`) when the name or
 description changes. Only exact `PRESET_METADATA_MODERATION_ENABLED=true` extends it to changed
-tags/example links and adds tags plus decoded URL path text to the scorer input. The flag remains
+tags/example links and adds tags plus decoded URL path text to local and legacy Perspective checks. The flag remains
 explicitly false in both environments until both review consumers are deployed and verified,
 followed by a separate activation-only PR. Hostnames, credentials, query strings and fragments
 are excluded from derived link text; supplied URLs are never fetched.
@@ -24,7 +24,22 @@ runs — see [Daily cap in front of the pipeline](#daily-cap-in-front-of-the-pip
   **not** block the submission: the preset is still created, with `status = 'pending'`, and goes to
   a moderator. Nothing in this API refuses a write because of a word-list hit.
 
-### Tier 2: Google Perspective API (Optional)
+### Tier 2 — Google Cloud Natural Language
+
+With `GOOGLE_MODERATION_ENABLED="true"`, every submission and moderated text edit requires
+human approval. A local match goes straight to high priority. Otherwise Google receives one
+document containing the name, a space and the description. A score of **0.10 or greater**
+for Toxic, Insult, Profanity or Derogatory moves the text ahead of normal reviews. A lower
+score, missing key, exhausted allowance or unusable response leaves it at normal priority.
+There is no automatic retry or second provider.
+
+The API stores only a priority bit alongside the preset. The queue preserves oldest-first
+order within each tier. The [budget and rollout guide](../../../apps/presets-api/README.md#google-moderation-budget)
+describes the 45,000-unit limit, required migrations and manual fallback. The
+[six-language evaluation](../../research/2026-12-14-perspective-replacement/GOOGLE_REVIEW.md)
+explains why a low score still requires review.
+
+### Legacy Perspective when the Google flag is off
 
 - External API call with a **5-second timeout** (`PRESETS-HIGH-001`).
 - Requests five attributes: `TOXICITY`, `SEVERE_TOXICITY`, `IDENTITY_ATTACK`, `INSULT`, `PROFANITY`.
@@ -37,9 +52,8 @@ runs — see [Daily cap in front of the pipeline](#daily-cap-in-front-of-the-pip
   the preset lands in the moderator queue rather than publishing unjudged. An **absent**
   `PERSPECTIVE_API_KEY` is not a pass either (FINDING-019): text the local word list does not match
   is reported as `method: 'unscored'` with `passed: false` and queued for a moderator, so deleting
-  the key sends every submission to manual review rather than turning moderation off. The key stays
-  while Perspective still answers and must be deleted before it shuts down on 2026-12-31 (see
-  `DEPRECATIONS.md`).
+  the key sends every submission to manual review rather than turning moderation off. Retire the key with the updated notices before the 2026-12-31 shutdown
+  (see `DEPRECATIONS.md`).
 
 ---
 
@@ -51,9 +65,12 @@ recorded in `submission_events`) **before** calling `moderateContent`, whenever 
 are enabled) — for every preset status. Text re-sent unchanged is
 neither moderated again nor charged (BUG-065): it was judged when it was stored, and re-judging it
 pulled moderator-approved text back into the queue. Over the cap the edit is refused
-with `429 RATE_LIMITED` and nothing is moderated or written. The older `flagged_edit` cap (10/day)
-is charged *after* the call and only to edits that actually reach a moderator, so it cannot bound
-the Perspective call itself (FINDING-005). Full table in [rate-limiting.md](rate-limiting.md).
+with `429 RATE_LIMITED` and nothing is moderated or written. The separate `flagged_edit`
+cap allows 10 notifying edits per day. Google mode reserves this slot before scoring.
+A denial spends the text-edit slot but sends nothing to Google. An edit to a
+`flagged` preset stays outside the text review queue and skips Google. Legacy mode
+scores first because that verdict determines whether a notification is needed.
+See [rate-limiting.md](rate-limiting.md).
 
 ---
 
@@ -63,7 +80,7 @@ Presets progress through the following states:
 
 | Status | Description |
 |------------|---------------------------------------------------|
-| `pending` | Awaiting moderator review (new submissions or flagged edits) |
+| `pending` | Awaiting moderator review of a submission or edit |
 | `approved` | Visible to the public |
 | `rejected` | Declined by a moderator |
 | `flagged` | Content flagged during an edit, needs re-review |
@@ -78,9 +95,9 @@ Presets progress through the following states:
 1. User submits a preset; a known duplicate may become a vote without consuming a submission slot.
 2. Atomic admission reserves one of ten daily attempts before content moderation (Tier 1 + Tier 2).
    Denied requests run neither tier. Once moderation starts, creation failure does not refund it.
-3. **If clean, the preset is auto-approved** — `status = moderationResult.passed ? 'approved' : 'pending'`.
-   Only content that trips a tier (or that nobody could judge) lands as `pending`.
-4. A Discord notification is sent to the moderation channel (fire-and-forget via `waitUntil`).
+3. Google mode always queues new presets. Only a successful, below-threshold Perspective
+   result in legacy mode can auto-approve a preset.
+4. Pending submissions go to the Discord moderation channel via `waitUntil`.
 5. A moderator reviews the preset in the moderation channel or via the moderation-worker bot.
 6. The moderator approves or rejects.
 
@@ -88,9 +105,9 @@ Presets progress through the following states:
 
 1. User changes a moderated field (name/description; tags/example links only when extended checks are enabled).
 2. Content moderation re-runs — only when the text actually changed (BUG-065).
-3. If flagged: stores the approved text in `previous_values` (write-once — an existing snapshot is
-   kept), sets status to `pending`.
-4. If clean: stays `approved`.
+3. When human review is required, the API preserves the first approved snapshot in
+   `previous_values` and changes the status to `pending`.
+4. Only a legacy publication pass leaves the edited text `approved`.
 5. `PRESETS-CRITICAL-004`: `previous_values` are **not** cleared on a successful moderation pass. This preserves the audit trail.
 
 **Only an approved preset is ever snapshotted** (BUG-003 follow-up). A revert restores the snapshot

@@ -122,7 +122,7 @@ export interface PresetSubmissionNotification {
      * approve text edited since.
      */
     content_revision: number;
-    moderation_status: 'clean' | 'flagged' | 'auto_approved';
+    moderation_status: 'clean' | 'flagged' | 'unscored' | 'auto_approved';
     source: 'bot' | 'web' | 'none';
     created_at: string;
   };

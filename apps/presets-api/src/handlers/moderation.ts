@@ -8,6 +8,7 @@ import type { Context } from 'hono';
 import { REVIEW_STATUSES } from '@xivdyetools/types';
 import type { Env, AuthContext, PresetStatus, PresetRow } from '../types.js';
 import { requireModerator } from '../middleware/auth.js';
+import { googleModerationUsage } from '../services/google-moderation-budget.js';
 import {
   getPresetRowById,
   getPendingPresets,
@@ -515,6 +516,9 @@ moderationRouter.get('/stats', async (c) => {
   `;
 
   const stats = await c.env.DB.prepare(query).first();
+  if (c.env.GOOGLE_MODERATION_ENABLED === 'true') {
+    return c.json({ stats, google_moderation: await googleModerationUsage(c.env.DB) });
+  }
   return c.json({ stats });
 });
 

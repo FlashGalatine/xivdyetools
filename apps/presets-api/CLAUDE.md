@@ -119,7 +119,9 @@ src/
 │   └── moderation.ts                   # Pending queue, status updates, revert, audit log
 ├── services/
 │   ├── preset-service.ts               # D1 queries, dye_signature duplicate detection
-│   ├── moderation-service.ts           # Local profanity + Perspective API pipeline
+│   ├── moderation-service.ts           # Local filter + selected external scorer
+│   ├── google-moderation.ts            # Opt-in, one attempt per reservation
+│   ├── google-moderation-budget.ts     # Global D1 usage cap and moderator statistics
 │   ├── validation-service.ts           # Centralized validators (name/description/dyes/tags/status/reason)
 │   ├── rate-limit-service.ts           # Daily per-user quotas: 10 submissions, 10 flagged edits, 30 text edits, 20 preview uploads
 │   ├── notification-service.ts         # Discord-worker notification fan-out + failed_notifications dead letters
@@ -203,7 +205,8 @@ Vars: `ENVIRONMENT`, `API_VERSION = v1`, `CORS_ORIGIN`, `ADDITIONAL_CORS_ORIGINS
 
 | Secret | Purpose |
 |--------|---------|
-| `PERSPECTIVE_API_KEY` | Google Perspective API for ML toxicity scoring. **⚠️ The service shuts down 2026-12-31** — delete this secret on or before that date, or FINDING-005's fail-closed branch queues every submission for manual review. With no key set the local word list still flags, but it holds no profanity, so a clean local pass is reported as `method: 'unscored'` (`passed: false`) and new presets and text edits go to the moderator queue as `pending` (FINDING-019). See `DEPRECATIONS.md` |
+| `GOOGLE_MODERATION_API_KEY` | Separate Cloud Natural Language secret, only for the opt-in scorer. See [Google moderation budget](README.md#google-moderation-budget) |
+| `PERSPECTIVE_API_KEY` | Google Perspective API for ML toxicity scoring when Google moderation is off. **⚠️ The service shuts down 2026-12-31** — delete this secret on or before that date, or FINDING-005's fail-closed branch queues every submission for manual review. With no key set the local word list still flags, but it holds no profanity, so a clean local pass is reported as `method: 'unscored'` (`passed: false`) and new presets and text edits go to the moderator queue as `pending` (FINDING-019). See `DEPRECATIONS.md` |
 | `CACHE_PURGE_API_TOKEN` | FINDING-018: API token scoped to *Zone → Cache Purge* on the `xivdyetools.app` zone (the zone that serves `shots.xivdyetools.app`); pairs with the `CACHE_PURGE_ZONE_ID` **var** in `wrangler.toml` `[env.production]` (a zone id is config, not a secret). When set, every preview-image takedown purges the image URL from the edge cache and logs `[preview-image] cache purged …`. Missing purge configuration leaves production cleanup queued for retry. Set on production 2026-08-21 |
 
 ## Database
@@ -226,6 +229,7 @@ write. The token is intentionally omitted from public preset responses.
 | `presets` | Both curated and community palettes; `status ∈ {pending, approved, rejected, flagged, hidden}` (`hidden` is the ban-driven soft delete — never settable through `/moderation/:id/status`, whose validator accepts only the first four), `dye_signature` enforces unique dye combinations. Later columns arrived one migration each: `example_link` (`0008`), `preview_image_key` / `preview_image_status` (`0009`), `secondary_categories` (`0010`) |
 | `votes` | One row per (preset_id, user_discord_id); composite PK |
 | `moderation_log` | Audit trail of approve/reject/flag/unflag/requeue/revert/image_approve/image_reject actions, plus ban/unban/hide/restore written by moderation-worker directly (`migrations/0013` — `preset_id` is NULL on the user-level `ban`/`unban` rows, `target_discord_id` names the moderated user). Retention: see "Moderation record retention" below |
+| `google_moderation_usage` | Global second-level usage counters for the Google scorer. Apply migration 0018 before activation. Never reset active rows during rollbacks or key rotation |
 | `submission_events` | Append-only per-user quota log (`migrations/0011`; `0012` rebuilt it to allow the `text_edit` kind). `(user_discord_id, kind, created_at)` with `kind ∈ {submission, flagged_edit, preview_upload, text_edit}` — user actions never delete rows, so a daily cap cannot be refilled by deleting your own presets (FINDING-008) |
 | `rate_limits` | **Dropped** by `migrations/0006` (REFACTOR-018 — never read or written). NOT in `schema.sql` any more: only a comment marks where it stood, so a fresh local DB does not create it either |
 | `banned_users` | Parent bans; effective scope is legacy `discord_id` / `xivauth_id` UNION that parent’s memberships. Partial unique indexes remain. Lifted parents are deleted after the existing 90-day retention |
@@ -281,7 +285,7 @@ Route order is load-bearing in `presets.ts` and `moderation.ts`: literal paths (
 ### Authenticated (Bot or Web)
 
 - `POST /presets` — submit (auto-vote for author, dye_signature dedup, profanity check). `dyes` are **stainIDs, 3–6 per preset, each at most once** (`validatePresetDyes`: a value ≥ 5000 is rejected as "looks like a legacy item ID"; 255–4999 gets the plainer "Dye IDs must be stainIDs (1-254)"; a repeat gets "Each dye may appear only once" — BUG-010); optional `secondary_categories` (≤ 2, never repeating the primary) and `example_link` (page URL on an `EXAMPLE_LINK_HOSTS` allowlisted host).
-- `PATCH /presets/:id` — edit. An edit of an **approved** preset that trips moderation stores the write-once `previous_values` snapshot for revert; no other status ever creates or overwrites one (BUG-003 follow-up).
+- `PATCH /presets/:id` — edit. An edit of an **approved** preset requiring human review stores the write-once `previous_values` snapshot for revert. No other status creates or overwrites one (BUG-003 follow-up).
 - `DELETE /presets/:id` — author **or moderator**; a preset the caller could not GET answers 404.
 - `PATCH /presets/refresh-author` — re-sync the caller's denormalized author name across their presets.
 - `GET /presets/mine` — requester's submissions across all statuses.
@@ -293,13 +297,13 @@ Route order is load-bearing in `presets.ts` and `moderation.ts`: literal paths (
 
 ### Moderator-Only
 
-- `GET /moderation/pending` — queue.
+- `GET /moderation/pending` — high-priority pending text first, then normal text and image reviews. Both groups sort by creation date and ID. Apply migration 0019 before deploying either environment, including when Google is disabled.
 - `GET /moderation/:presetId` — the preset as a moderator reviews it, at any status, plus the `content_revision` a status change must be bound to (and a derived `moderation_status`). Registered after the single-segment literals above.
 - `PATCH /moderation/:presetId/status` — approve/reject/flag/unflag. **Fails closed (FINDING-017):** the body must carry `expected_revision` (non-negative integer) and `expected_status` (one of the five statuses) — what the moderator actually reviewed. A write that cannot be bound to a review answers 409 with `code`: `REVISION_REQUIRED` (either field missing/invalid) or `STALE_REVIEW` (the preset changed after the review). Both carry `current: { status, content_revision }` from a fresh read, so the client's recovery is one: re-read and review again. The update and its log row are one batch, so a stale action writes neither.
 - `PATCH /moderation/:presetId/revert` — restore `previous_values` after a problematic edit. **Fails closed like `/status` (FINDING-017):** the body must carry `reason` (10–200 chars) plus `expected_revision` and `expected_status`; missing/invalid → 409 `REVISION_REQUIRED`, a zero-row update (stale or concurrent) → 409 `STALE_REVIEW`, both with `current: { status, content_revision }`. The UPDATE binds the caller's expected revision and status plus the exact snapshot; the log row is gated by `changes() > 0`. A revert also sets `status = 'approved'`, so the snapshot's dyes must pass `validatePresetDyes` first: a snapshot written before the repeated-dye rule (or holding a legacy item ID / a count outside 3–6) answers 400 `VALIDATION_ERROR` `The previous values cannot be restored: …` and writes nothing (BUG-010 follow-up).
 - `PATCH /moderation/:presetId/preview-image` — approve or strip a submitted preview image; body carries the reviewed `preview_image_key`, and a stale one is a 409. Writes an `image_approve` / `image_reject` `moderation_log` row in the same batch as the conditional UPDATE (FINDING-020).
 - `GET /moderation/:presetId/history` — that preset's `moderation_log` entries.
-- `GET /moderation/stats` — moderation queue counters.
+- `GET /moderation/stats` — moderation queue counters and, when Google is enabled, the shared moderation budget state.
 - `GET /moderation/failed-notifications`, `PATCH /moderation/failed-notifications/:id/resolve` — dead-letter queue (BUG-015).
 
 ## Key Patterns
@@ -323,7 +327,9 @@ Guards:
 ### Moderation Pipeline
 
 1. **Local profanity filter** (multi-language word lists in `data/profanity/`) — fast, runs first.
-2. **Perspective API** (optional) — ML toxicity scoring when `PERSPECTIVE_API_KEY` is set. **Sunsets 2026-12-31** (`DEPRECATIONS.md`). Unsetting the key does not skip the tier quietly: with no scorer, every new or text-edited preset the local list passes is reported `unscored` and queued for manual review (`moderation-service.ts`, FINDING-019).
+2. **External scorer** — `GOOGLE_MODERATION_ENABLED="true"` exclusively selects Google Natural Language. Reserve the exact payload's units before every attempt. Warn at 40,000 and cap at 45,000 over 32 days. Never fall back to another provider after a refusal, timeout or error. See the [activation checklist](README.md#activation-checklist).
+   Both release configurations select Google. Every Google result requires human review. Only the name and description go to Google, joined by one space. Local matches and any of the four signals at or above 0.10 get high priority. The moderator queue stores a priority bit and omits it from responses.
+   With the flag off (legacy mode), Perspective scores text when `PERSPECTIVE_API_KEY` is set. **Sunsets 2026-12-31** (`DEPRECATIONS.md`). With no key in this mode the local filter holds otherwise clean text as `unscored` for manual review.
 3. **Manual review** — moderators approve/reject via `PATCH /moderation/:id/status`; `moderation_log` records the action.
 
 ### Preview Images (R2 + image-worker)

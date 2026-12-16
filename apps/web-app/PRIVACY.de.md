@@ -2,7 +2,7 @@
 
 > Dies ist eine zur Verständlichkeit bereitgestellte Übersetzung. Maßgeblich ist die englische Fassung; weichen beide voneinander ab, gilt die englische Fassung. [Englisch](PRIVACY.md)
 
-**Zuletzt aktualisiert:** 2026-11-22 · Gilt für **xivdyetools.app** und **beta.xivdyetools.app**. Der
+**Zuletzt aktualisiert:** 2026-12-14 · Gilt für **xivdyetools.app** und **beta.xivdyetools.app**. Der
 Discord-Bot hat eine eigene Richtlinie: [`apps/discord-worker/PRIVACY_POLICY.md`](../discord-worker/PRIVACY_POLICY.de.md).
 
 XIV Dye Tools läuft in deinem Browser. Die Farbwerkzeuge — Paletten-Extraktor, Harmonie-Explorer,
@@ -125,20 +125,44 @@ erlaubt nichts anderes) sowie den unten genannten Drittanbietern:
    Discord-Benutzer-ID (auch hier nicht, solange eine Sperre aktiv ist). Vorlagen und Stimmen, die
    du einreichst, werden unter diesem Konto gespeichert. Das Einreichen einer Vorlage zählt als
    deine Stimme dafür; hat eine veröffentlichte Vorlage bereits dieselben Farbstoffe, wird deine
-   Einreichung stattdessen zu einer Stimme für diese Vorlage. Eine Vorlage enthält, was du im
-   Formular eingibst — und, falls unsere automatische Kontrolle beim Bearbeiten einer bereits veröffentlichten Vorlage den neuen Namen, die neue Beschreibung, die Tags oder den Beispiellink zur Prüfung zurückhält, die Fassung vor der ersten solchen
-   Bearbeitung, aufbewahrt, bis ein Moderator diese Fassung wiederherstellt oder die Vorlage gelöscht wird —
-   plus das optionale Vorschaubild, das oben unter Bilder beschrieben ist. Um ein Vorschaubild zu
+   Einreichung stattdessen zu einer Stimme für diese Vorlage. Eine Vorlage enthält deine Formulareingaben und das oben unter Bilder beschriebene optionale
+   Vorschaubild. Muss eine Änderung an einer veröffentlichten Vorlage geprüft werden, behalten wir
+   die Fassung vor der ersten solchen Änderung, bis ein Moderator sie wiederherstellt oder die
+   Vorlage gelöscht wird. Um ein Vorschaubild zu
    entfernen, nutze das Bearbeitungsformular der Vorlage oder lösche die Vorlage unter
    **Meine Einreichungen**. Sobald die Galerie die Vorlage neu abruft, zeigt sie kein Vorschaubild mehr. Bis die
-   Bereinigung abgeschlossen ist, kann die alte Bild-URL noch funktionieren (siehe *Deine Daten löschen*). Wenn du eine Vorlage einreichst oder bearbeitest, können ihr Name, ihre Beschreibung, ihre Tags und der Pfadtext des Beispiellinks für eine Moderationsbewertung an Googles [Perspective API](https://perspectiveapi.com/) gesendet werden (optional — nur zur Inhaltsmoderation). Die Anfrage weist Google an, diese Texte nicht zu speichern (`doNotStore`). URL-Abfrageparameter, Fragmente, Zugangsdaten und Hostnamen werden aus dem Linktext ausgeschlossen. Wir senden keine Konto-IDs mit dem Text und rufen den angegebenen Beispiellink niemals ab. Was sonst noch zu deinen Vorlagen aufbewahrt wird und wie
+   Bereinigung abgeschlossen ist, kann die alte Bild-URL noch funktionieren (siehe *Deine Daten löschen*).
+
+   Die Vorlagen-API prüft den Text zuerst lokal. Bei einem Treffer kommt die Vorlage direkt in die
+   Warteschlange für die vorrangige Prüfung. Andernfalls sendet unser Server den aktuellen Namen
+   und die Beschreibung mit einem Leerzeichen dazwischen zur Moderation an
+   [Google Cloud Natural Language](https://cloud.google.com/natural-language/docs/data_usage),
+   sofern der Dienst verfügbar und unser Nutzungslimit noch nicht erreicht ist. Wir fügen weder
+   Konto-IDs noch Autorennamen, Tags, Beispiellinks oder Vorschaubilder hinzu. Wir rufen den
+   Beispiellink nie auf. Bitte trage in beide Textfelder keine persönlichen Daten ein. Google kann
+   den Namen und die Beschreibung der Vorlage auch außerhalb deines Landes verarbeiten.
+
+   Ein Moderator muss jede neue Community-Vorlage und jede Änderung an ihrem Namen oder ihrer
+   Beschreibung vor der Veröffentlichung freigeben. Sobald eine Änderung zur Prüfung ansteht,
+   verschwindet die Vorlage aus der Galerie und bleibt dort während der gesamten Warte- und
+   Prüfzeit verborgen. Automatische Prüfungen bestimmen nur die Reihenfolge der Bearbeitung. Auch
+   bei einem Ausfall ist die Freigabe durch einen Moderator erforderlich.
+
+   Google verarbeitet den Text nach eigenen Angaben im Arbeitsspeicher, ohne ihn zu speichern, und
+   protokolliert vorübergehend Angaben wie Zeitpunkt und Größe der Anfrage. In Cloudflare D1
+   speichern wir die Priorität bis zur Entscheidung eines Moderators. Wir verwerfen die Bewertungen
+   und die Antwort von Google. Ein separater Verbrauchszähler erfasst nur Zeitpunkte und Einheiten.
+   Nach etwas mehr als 32 Tagen zählen die Einträge nicht mehr zum Limit. Bei weiteren
+   Prüfversuchen löschen wir sie schrittweise.
+
+   Was sonst noch zu deinen Vorlagen aufbewahrt wird und wie
    lange, steht unten unter *Community-Vorlagen: was wir aufbewahren*; wie du es löschst,
    unter *Deine Daten löschen*. Vorschaubilder von Vorlagen werden von `shots.xivdyetools.app`
    ausgeliefert; Avatare laden vom CDN von Discord.
 4. **Share-Links**: Ein Share-Link kodiert die von dir gewählten Farbstoffe oder Farben in seiner
    URL. Das Öffnen eines solchen Links lädt diese URL wie jede andere Seite; Link-Vorschauen bei
    Discord und anderswo werden von unserem eigenen `og-worker` gerendert, der nur die URL sieht.
-5. **Nutzungsanalyse** (Opt-in — siehe nächster Abschnitt): `data.xivdyetools.app`.
+5. **Nutzungsanalyse** (Opt-in — siehe unten): `data.xivdyetools.app`.
 
 Schriftarten sind selbst gehostet. Es gibt keine Analyse-Skripte, Werbe- oder Social-Tracker von
 Drittanbietern und keine Cookies.
@@ -176,7 +200,7 @@ Discord-Server.
 
 - **Dein Kontodatensatz, deine Vorlagen und Stimmen** (Punkt 3 oben) werden aufbewahrt, bis du sie
   löschst oder uns um ihre Löschung bittest (siehe *Deine Daten löschen*).
-- **Tageslimits.** Die Tageslimits zählen Einreichungsversuche, die die Moderation erreichen, Änderungen an Name oder Beschreibung einer Vorlage und Verarbeitungsversuche von Vorschaubildern. Änderungen an Tags oder Beispiellinks zählen nur bei aktivierten erweiterten Prüfungen als Bearbeitungen; nur dann können Tags und Linkpfadtexte zur Moderation gesendet werden. Unveränderte Textfelder verbrauchen keinen Bearbeitungsplatz. Fehlgeschlagene Bilddekodierungen und Zeitüberschreitungen bleiben gezählt. Nur bei Vorschaubildversuchen werden frühe Validierungsablehnungen sowie Fehler bei der Bildspeicherung oder Datenbankoperation nicht angerechnet. Kann das Ergebnis eines Datenbankschreibvorgangs nicht bestätigt werden, bleibt der Versuch gezählt. Ein Einreichungsversuch bleibt ab Beginn der Moderation gezählt, auch wenn keine Vorlage erstellt wird. Der Zähler enthält deine Konto-ID, die Art der Aktion, die Vorlage und den Zeitpunkt und wird nach **30 Tagen** gelöscht; das Löschen der Vorlage löscht ihn nicht früher.
+- **Tageslimits.** Die Tageslimits zählen Einreichungsversuche, die die Moderation erreichen, Änderungen an Name oder Beschreibung einer Vorlage und Verarbeitungsversuche von Vorschaubildern. Änderungen an Tags oder am Beispiellink zählen nur bei aktivierten erweiterten Prüfungen als Bearbeitungen. Diese Prüfungen werten Tags und Linkpfade lokal aus. Unveränderte Textfelder verbrauchen keinen Bearbeitungsplatz. Fehlgeschlagene Bilddekodierungen und Zeitüberschreitungen bleiben gezählt. Nur bei Vorschaubildversuchen werden frühe Validierungsablehnungen sowie Fehler bei der Bildspeicherung oder Datenbankoperation nicht angerechnet. Kann das Ergebnis eines Datenbankschreibvorgangs nicht bestätigt werden, bleibt der Versuch gezählt. Ein Einreichungsversuch bleibt ab Beginn der Moderation gezählt, auch wenn keine Vorlage erstellt wird. Der Zähler enthält deine Konto-ID, die Art der Aktion, die Vorlage und den Zeitpunkt und wird nach **30 Tagen** gelöscht; das Löschen der Vorlage löscht ihn nicht früher.
 - **Beiträge auf unserem Discord-Server.** Unsere Moderatoren arbeiten in zwei privaten Kanälen
   unseres Discord-Servers. Der Moderationskanal erhält jede Vorlage, jede Bearbeitung und jedes
   Vorschaubild, die geprüft werden müssen: Der Beitrag zeigt die Vorlage (etwa Name, Beschreibung,
@@ -184,10 +208,9 @@ Discord-Server.
   Vorlage und das Bild, und er wird aktualisiert, wenn ein Moderator entscheidet. Sperrt dich ein
   Moderator, erhält der Moderationskanal außerdem einen Beitrag mit deinem Autorennamen, dem Grund
   und der Anzahl deiner ausgeblendeten Vorlagen. Moderatoren können im Moderationskanal auch die
-  Liste der Vorlagen, die auf Prüfung warten, mit ihren Autorennamen posten. Der
-  Einreichungsprotokoll-Kanal erhält jede ohne Prüfung veröffentlichte Vorlage mit ihrem
-  Autorennamen sowie einen Hinweis, der die Vorlage nennt, wenn ein Moderator eine genehmigt,
-  ablehnt oder zurücksetzt, mit dem Grund bei einer Ablehnung oder einem Zurücksetzen. Beiträge,
+  Liste der Vorlagen, die auf Prüfung warten, mit ihren Autorennamen posten. Im Einreichungsprotokoll stehen der Name der Vorlage und die Entscheidung des Moderators, bei
+  Ablehnung oder Zurücksetzen auch der Grund. Ältere Beiträge können automatisch veröffentlichte
+  Vorlagen und deren Autorennamen zeigen. Beiträge,
   die nach dem 2026-10-05 entstanden sind, zeigen nicht deine Discord-Benutzer-ID; Beiträge, die
   an diesem Tag oder davor entstanden sind, können sie zeigen. Die Beiträge bleiben in diesen Kanälen,
   unter der [Datenschutzrichtlinie von Discord](https://discord.com/privacy), bis ein Moderator

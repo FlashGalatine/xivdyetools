@@ -2,7 +2,7 @@
 
 > Dies ist eine zur Verständlichkeit bereitgestellte Übersetzung. Maßgeblich ist die englische Fassung; weichen beide voneinander ab, gilt die englische Fassung. [Englisch](PRIVACY_POLICY.md)
 
-**Zuletzt aktualisiert**: 2026-11-01
+**Zuletzt aktualisiert**: 2026-12-14
 
 ## 1. Einführung
 
@@ -31,7 +31,7 @@ Verbindung zu Square Enix.
 | Einstellungen | Sprache, Mischmodus, Matching-Algorithmus, Ergebnisanzahl, Stamm, Geschlecht, Standard-Welt / -Datenzentrum, ob Marktbrett-Preise standardmäßig angezeigt werden, Farbanzeige-Umschalter und Design sowie welche Farbstoffkategorien von den Suchergebnissen ausgeschlossen werden sollen (metallisch, pastellfarben, dunkel, kosmisch, ishgardisch, teuer, vom Händler verkauft, hergestellt), dazu der Zeitpunkt, zu dem du sie zuletzt geändert hast | Bis du sie zurücksetzt oder eine Löschung beantragst |
 | Favorisierte Vorlagen | Bis zu 50 Community-Vorlagen, die du mit `/preset favorite add` markierst — die ID der Vorlage und der Name, den sie bei der Speicherung hatte | Bis du sie entfernst oder eine Löschung beantragst |
 | Erstlauf-Hinweis-Markierung | Eine Markierung pro Nutzer, dass der Bot seine einmalige Prüfung auf den 5.0-Willkommenshinweis durchgeführt hat. Sie wird gesetzt, wenn du zum ersten Mal einen Befehl ausführst, unabhängig davon, ob der Hinweis gesendet wird (er wird nicht gesendet, wenn du bereits gespeicherte Einstellungen hast); enthält keinen Inhalt | Läuft automatisch nach 180 Tagen ab |
-| Vorlagen-Einreichungen | Name, Beschreibung, Farbstoffe, Tags, Kategorie, Beispiellink — und, falls unsere automatische Prüfung eine Bearbeitung des Namens, der Beschreibung, der Tags oder des Beispiellinks einer veröffentlichten (genehmigten) Vorlage zur Prüfung zurückhält, die Fassung vor der ersten solchen Bearbeitung, aufbewahrt, bis ein Moderator diese Fassung wiederherstellt oder die Vorlage gelöscht wird | Bis du sie löschst (unter "Meine Einreichungen" in der Web-App, angemeldet mit demselben Discord-Konto) oder eine Löschung beantragst |
+| Vorlagen-Einreichungen | Name, Beschreibung, Farbstoffe, Tags, Kategorie und Beispiellink. Bei einer veröffentlichten Vorlage behalten wir die Fassung vor der ersten prüfpflichtigen Änderung, bis ein Moderator sie wiederherstellt oder die Vorlage gelöscht wird. | Bis du sie löschst (unter "Meine Einreichungen" in der Web-App, angemeldet mit demselben Discord-Konto) oder eine Löschung beantragst |
 | Stimmen | Deine Stimmen zu Community-Vorlagen. Das Einreichen einer Vorlage zählt als deine Stimme dafür; hat eine veröffentlichte Vorlage bereits dieselben Farbstoffe, wird deine Einreichung stattdessen zu einer Stimme für diese Vorlage | Bis du die Stimme entfernst oder eine Löschung beantragst |
 
 ### Ratenbegrenzungsdaten
@@ -146,11 +146,12 @@ wird nichts aus der Datei gesendet, und nichts über dich oder dein Discord-Kont
 | Dienst | Gespeicherte Daten | Standort |
 |---------|-------------|----------|
 | Cloudflare KV | Einstellungen, favorisierte Vorlagen, die Erstlauf-Hinweis-Markierung, Nutzungszähler und tägliche Aktivitätsschlüssel (30-Tage-TTL) sowie die Ratenbegrenzungszähler nur auf einer Bereitstellung ohne die nativen Rate-Limiting-Bindings (120-Sekunden-TTL) | Globales Edge-Netzwerk |
-| Cloudflare D1 | Community-Vorlagen, Stimmen, Moderationsdatensätze (siehe *Moderationsdatensätze*), Fehldatensätze zu Moderationsbenachrichtigungen, tägliche Zähler für Einreichungen / Bearbeitungen (siehe *Datenaufbewahrung*) | Cloudflares Datenbankinfrastruktur |
+| Cloudflare D1 | Prüfpriorität und Nutzungszähler für die Moderation, Community-Vorlagen, Stimmen, Moderationsdatensätze (siehe *Moderationsdatensätze*), Fehldatensätze zu Moderationsbenachrichtigungen, tägliche Zähler für Einreichungen / Bearbeitungen (siehe *Datenaufbewahrung*) | Cloudflares Datenbankinfrastruktur |
 | Cloudflare Workers Analytics Engine | Telemetrie zur Befehlsnutzung (siehe *Nutzungsanalyse*) | Cloudflares Analyseinfrastruktur |
-| Discord | Beiträge in zwei privaten Kanälen unseres Discord-Servers. Der Moderationskanal erhält jede Vorlage, jede Bearbeitung und jedes Vorschaubild, die geprüft werden müssen: Der Beitrag zeigt die Vorlage (etwa Name, Beschreibung, Kategorie und Farbstoffe) und den Autorennamen oder, bei einem Vorschaubild, den Namen der Vorlage und das Bild, und er wird aktualisiert, wenn ein Moderator entscheidet. Sperrt dich ein Moderator, erhält der Moderationskanal außerdem einen Beitrag mit deinem Autorennamen, dem Grund und der Anzahl deiner ausgeblendeten Vorlagen. Moderatoren können im Moderationskanal auch die Liste der Vorlagen, die auf Prüfung warten, mit ihren Autorennamen posten. Der Einreichungsprotokoll-Kanal erhält jede ohne Prüfung veröffentlichte Vorlage mit ihrem Autorennamen sowie einen Hinweis, der die Vorlage nennt, wenn ein Moderator eine genehmigt, ablehnt oder zurücksetzt, mit dem Grund bei einer Ablehnung oder einem Zurücksetzen. Beiträge, die nach dem 2026-10-05 entstanden sind, zeigen nicht deine Discord-Benutzer-ID; Beiträge, die an diesem Tag oder davor entstanden sind, können sie zeigen | Discords Infrastruktur |
+| Discord | Beiträge in zwei privaten Kanälen unseres Discord-Servers. Der Moderationskanal erhält jede Vorlage, jede Bearbeitung und jedes Vorschaubild, die geprüft werden müssen: Der Beitrag zeigt die Vorlage (etwa Name, Beschreibung, Kategorie und Farbstoffe) und den Autorennamen oder, bei einem Vorschaubild, den Namen der Vorlage und das Bild, und er wird aktualisiert, wenn ein Moderator entscheidet. Sperrt dich ein Moderator, erhält der Moderationskanal außerdem einen Beitrag mit deinem Autorennamen, dem Grund und der Anzahl deiner ausgeblendeten Vorlagen. Moderatoren können im Moderationskanal auch die Liste der Vorlagen, die auf Prüfung warten, mit ihren Autorennamen posten. Im Einreichungsprotokoll stehen der Name der Vorlage und die Entscheidung des Moderators, bei Ablehnung oder Zurücksetzen auch der Grund. Ältere Beiträge können automatisch veröffentlichte Vorlagen und deren Autorennamen zeigen. Beiträge, die nach dem 2026-10-05 entstanden sind, zeigen nicht deine Discord-Benutzer-ID; Beiträge, die an diesem Tag oder davor entstanden sind, können sie zeigen | Discords Infrastruktur |
 
-Alles außer diesen Discord-Beiträgen und den ephemeren Antworten für Moderatoren wird auf Cloudflares Infrastruktur gespeichert. Siehe
+Mit Ausnahme dieser Discord-Beiträge und der privaten Antworten für Moderatoren speichern wir
+unsere Aufzeichnungen bei Cloudflare. Siehe
 [Cloudflares Datenschutzrichtlinie](https://www.cloudflare.com/privacypolicy/) für weitere
 Informationen. Die Discord-Beiträge bleiben in diesen Kanälen, unter der
 [Datenschutzrichtlinie von Discord](https://discord.com/privacy), bis ein Moderator sie löscht oder bis du eine Löschung beantragst (siehe *Deine Rechte*).
@@ -186,7 +187,28 @@ Der Bot ist mit diesen Drittanbieter-Diensten verbunden:
 | Cloudflare | Hosting, Datenspeicherung (KV, D1), Ratenbegrenzung, Analyse | [Cloudflare-Datenschutzrichtlinie](https://www.cloudflare.com/privacypolicy/) |
 | Universalis | FFXIV-Marktbrett-Daten | [Universalis](https://universalis.app/) |
 | XIVAPI | FFXIV-Gegenstandsnamen für `/glamour` | [XIVAPI](https://xivapi.com/) |
-| Perspective API | Optionale Moderation von Vorlagennamen, Beschreibungen, Tags und dem Pfadtext von Beispiellinks. URL-Abfrageparameter, Fragmente, Zugangsdaten und Hostnamen werden aus dem Linktext ausgeschlossen; es werden keine Konto-IDs angehängt und angegebene Links werden niemals abgerufen. Die Anfrage verwendet `doNotStore`. | [Google-Datenschutzrichtlinie](https://policies.google.com/privacy) |
+| Google Cloud Natural Language | Priorisierung der Prüfung von Community-Vorlagen anhand von Name und Beschreibung | [Google-Datenschutzrichtlinie](https://policies.google.com/privacy) |
+
+Die Vorlagen-API prüft den Text zuerst lokal. Bei einem Treffer kommt die Vorlage direkt in die
+Warteschlange für die vorrangige Prüfung. Andernfalls sendet unser Server den aktuellen Namen und
+die Beschreibung mit einem Leerzeichen dazwischen zur Moderation an
+[Google Cloud Natural Language](https://cloud.google.com/natural-language/docs/data_usage), sofern
+der Dienst verfügbar und unser Nutzungslimit noch nicht erreicht ist. Wir fügen weder Konto-IDs
+noch Autorennamen, Tags, Beispiellinks oder Vorschaubilder hinzu. Wir rufen den Beispiellink nie
+auf. Bitte trage in beide Textfelder keine persönlichen Daten ein.
+
+Ein Moderator muss jede neue Community-Vorlage und jede Änderung an ihrem Namen oder ihrer
+Beschreibung vor der Veröffentlichung freigeben. Sobald eine Änderung zur Prüfung ansteht,
+verschwindet die Vorlage aus der Galerie und bleibt dort während der gesamten Warte- und Prüfzeit
+verborgen. Automatische Prüfungen bestimmen nur die Reihenfolge der Bearbeitung. Auch bei einem
+Ausfall ist die Freigabe durch einen Moderator erforderlich.
+
+Google verarbeitet den Text nach eigenen Angaben im Arbeitsspeicher, ohne ihn zu speichern, und
+protokolliert vorübergehend Angaben wie Zeitpunkt und Größe der Anfrage. In Cloudflare D1 speichern
+wir die Priorität bis zur Entscheidung eines Moderators. Wir verwerfen die Bewertungen und die
+Antwort von Google. Ein separater Verbrauchszähler erfasst nur Zeitpunkte und Einheiten. Nach etwas
+mehr als 32 Tagen zählen die Einträge nicht mehr zum Limit. Bei weiteren Prüfversuchen löschen wir
+sie schrittweise.
 
 Wir verkaufen, tauschen oder teilen deine personenbezogenen Daten nicht mit Drittanbietern zu
 Marketingzwecken.
@@ -222,7 +244,7 @@ Wir bearbeiten Löschanfragen innerhalb von 30 Tagen. Eine Löschanfrage entfern
 
 ## 8. Datenaufbewahrung
 
-Die Tageslimits zählen Einreichungsversuche, die die Moderation erreichen, Änderungen an Name oder Beschreibung einer Vorlage und Verarbeitungsversuche von Vorschaubildern. Änderungen an Tags oder Beispiellinks zählen nur bei aktivierten erweiterten Prüfungen als Bearbeitungen; nur dann können Tags und Linkpfadtexte zur Moderation gesendet werden. Unveränderte Textfelder verbrauchen keinen Bearbeitungsplatz. Fehlgeschlagene Bilddekodierungen und Zeitüberschreitungen bleiben gezählt. Nur bei Vorschaubildversuchen werden frühe Validierungsablehnungen sowie Fehler bei der Bildspeicherung oder Datenbankoperation nicht angerechnet. Kann das Ergebnis eines Datenbankschreibvorgangs nicht bestätigt werden, bleibt der Versuch gezählt. Ein Einreichungsversuch bleibt ab Beginn der Moderation gezählt, auch wenn keine Vorlage erstellt wird.
+Die Tageslimits zählen Einreichungsversuche, die die Moderation erreichen, Änderungen an Name oder Beschreibung einer Vorlage und Verarbeitungsversuche von Vorschaubildern. Änderungen an Tags oder am Beispiellink zählen nur bei aktivierten erweiterten Prüfungen als Bearbeitungen. Diese Prüfungen werten Tags und Linkpfade lokal aus. Unveränderte Textfelder verbrauchen keinen Bearbeitungsplatz. Fehlgeschlagene Bilddekodierungen und Zeitüberschreitungen bleiben gezählt. Nur bei Vorschaubildversuchen werden frühe Validierungsablehnungen sowie Fehler bei der Bildspeicherung oder Datenbankoperation nicht angerechnet. Kann das Ergebnis eines Datenbankschreibvorgangs nicht bestätigt werden, bleibt der Versuch gezählt. Ein Einreichungsversuch bleibt ab Beginn der Moderation gezählt, auch wenn keine Vorlage erstellt wird.
 
 | Datentyp | Aufbewahrungszeitraum |
 |-----------|-----------------|
@@ -256,6 +278,8 @@ bitte zur Entfernung.
 Deine Daten können in jedem Land verarbeitet werden, in dem Cloudflare Edge-Server betreibt. Mit
 der Nutzung des Bots stimmst du dieser Übertragung zu. Cloudflare unterhält angemessene
 Schutzmaßnahmen für internationale Datenübertragungen.
+
+Google kann den Namen und die Beschreibung der Vorlage auch außerhalb deines Landes verarbeiten.
 
 ## 11. Änderungen dieser Richtlinie
 

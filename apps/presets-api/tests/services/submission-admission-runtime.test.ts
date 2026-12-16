@@ -1,8 +1,10 @@
+import { createMockFetcher } from '@xivdyetools/test-utils';
 import { Hono } from 'hono';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { presetsRouter, resetCategoryCache } from '../../src/handlers/presets';
+import { moderationRouter } from '../../src/handlers/moderation';
 import { authMiddleware } from '../../src/middleware/auth';
-import { getEffectiveSubmissionCountToday } from '../../src/services/rate-limit-service';
+import { DAILY_FLAGGED_EDIT_LIMIT, getEffectiveSubmissionCountToday, getEventCountToday } from '../../src/services/rate-limit-service';
 import type { AuthContext, Env } from '../../src/types';
 import { createD1Runtime } from '../d1-runtime';
 import { createMockEnv } from '../test-utils';
@@ -13,7 +15,7 @@ describe('submission admission on real local D1', () => {
   let env: Env;
   let app: Hono<{ Bindings: Env; Variables: { auth: AuthContext } }>;
   let payloads: { comment: { text: string }; doNotStore: boolean }[];
-  let notices: unknown[];
+  let discord: ReturnType<typeof createMockFetcher>;
   let pending: Promise<unknown>[];
   let scorer: () => Promise<void>;
   const owner = 'owner-admission';
@@ -21,27 +23,47 @@ describe('submission admission on real local D1', () => {
   beforeAll(async () => { runtime = await createD1Runtime(); db = runtime.db; }, 30000);
   afterAll(async () => { await runtime?.dispose(); });
   beforeEach(async () => {
-    await db.batch(['votes', 'moderation_log', 'presets', 'submission_events', 'banned_users', 'failed_notifications'].map(t => db.prepare(`DELETE FROM ${t}`)));
+    await db.batch(['votes', 'moderation_log', 'presets', 'submission_events', 'banned_users', 'failed_notifications', 'google_moderation_usage'].map(t => db.prepare(`DELETE FROM ${t}`)));
     resetCategoryCache();
-    payloads = []; notices = []; pending = [];
+    payloads = []; pending = [];
+    discord = createMockFetcher();
     scorer = async () => {};
-    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
-      payloads.push(JSON.parse(String(init.body)) as typeof payloads[number]);
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      payloads.push(JSON.parse(String(init?.body)) as typeof payloads[number]);
       await scorer();
       return Response.json({ attributeScores: { TOXICITY: { summaryScore: { value: 0.01 } } } });
     });
     env = createMockEnv({ DB: db, PRESET_METADATA_MODERATION_ENABLED: 'true', PERSPECTIVE_API_KEY: 'key', INTERNAL_WEBHOOK_SECRET: 'secret',
-      DISCORD_WORKER: { fetch: async (request: Request) => { notices.push(await request.json()); return new Response('ok'); } } as unknown as Fetcher });
+      DISCORD_WORKER: discord as unknown as Fetcher });
     app = new Hono(); app.use('*', authMiddleware); app.route('/presets', presetsRouter);
+    app.route('/moderation', moderationRouter);
   });
-  afterEach(async () => { await Promise.all(pending); vi.unstubAllGlobals(); vi.useRealTimers(); });
-  function request(dyes = [1, 2, 3], extra: Record<string, unknown> = {}) {
-    return app.request('/presets', { method: 'POST', headers: { Authorization: 'Bearer test-bot-secret', 'X-User-Discord-ID': owner, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'Ocean palette', description: 'A calm ocean palette.', category_id: 'jobs', tags: ['tagmarker'], dyes, ...extra }) }, env,
+  afterEach(async () => { await Promise.all(pending); vi.restoreAllMocks(); vi.useRealTimers(); });
+  function writePreset(path: string, method: 'POST' | 'PATCH', body: Record<string, unknown>) {
+    return app.request(path, { method, headers: { Authorization: 'Bearer test-bot-secret', 'X-User-Discord-ID': owner, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body) }, env,
     { waitUntil: (p: Promise<unknown>) => pending.push(p), passThroughOnException() {} } as unknown as ExecutionContext);
   }
-  async function events(n: number) {
-    for (let i = 0; i < n; i++) await db.prepare("INSERT INTO submission_events (user_discord_id,kind,preset_id,created_at) VALUES (?,'submission',?,?)").bind(owner, `deleted-${i}`, today()).run();
+  function request(dyes = [1, 2, 3], extra: Record<string, unknown> = {}) {
+    return writePreset('/presets', 'POST', { name: 'Ocean palette', description: 'A calm ocean palette.', category_id: 'jobs', tags: ['tagmarker'], dyes, ...extra });
+  }
+  async function exhaustGoogleBudget() {
+    env.GOOGLE_MODERATION_ENABLED = 'true';
+    env.GOOGLE_MODERATION_API_KEY = 'test-key';
+    await db.prepare('INSERT INTO google_moderation_usage (reserved_at, units, total) VALUES (unixepoch(), 45000, 45000)').run();
+  }
+  async function expectQueuedNotification(presetId: string, isEdit: boolean, verdict = 'flagged') {
+    await Promise.all(pending);
+    expect(discord._calls).toHaveLength(1);
+    expect(JSON.parse(discord._calls[0].body!)).toMatchObject({
+      type: 'submission',
+      is_edit: isEdit,
+      preset: { id: presetId, status: 'pending', moderation_status: verdict },
+      ...(isEdit ? { edited_from_status: 'approved' } : {}),
+    });
+  }
+  async function events(n: number, kind: 'submission' | 'flagged_edit' = 'submission') {
+    for (let i = 0; i < n; i++) await db.prepare('INSERT INTO submission_events (user_discord_id,kind,preset_id,created_at) VALUES (?,?,?,?)').bind(owner, kind, `deleted-${i}`, today()).run();
   }
   async function legacy(id: string, time = today()) {
     await db.prepare("INSERT INTO presets (id,name,description,category_id,dyes,tags,author_discord_id,created_at) VALUES (?,'Legacy','Legacy description','jobs','[90,91,92]','[]',?,?)").bind(id, owner, time).run();
@@ -61,7 +83,7 @@ describe('submission admission on real local D1', () => {
     expect(responses.filter(r => r.status === 429)).toHaveLength(n - 1);
     expect(payloads).toHaveLength(1);
     await Promise.all(pending);
-    expect(notices).toHaveLength(1);
+    expect(discord._calls).toHaveLength(1);
     expect(await counts()).toEqual({ presets: 1, events: 10, votes: 1 });
     expect((await reporting()).remaining).toBe(0);
     const winner = responses.find(r => r.status === 201)!;
@@ -100,7 +122,7 @@ describe('submission admission on real local D1', () => {
     const res = await request();
     expect(res.status).toBe(429);
     expect(await counts()).toEqual({ presets: 0, events: 10, votes: 0 });
-    expect(payloads).toHaveLength(0); expect(notices).toHaveLength(0); expect(pending).toHaveLength(0);
+    expect(payloads).toHaveLength(0); expect(discord._calls).toHaveLength(0); expect(pending).toHaveLength(0);
   });
   it('a known duplicate votes without reserving or moderating at exhausted submission quota', async () => {
     await legacy('known'); await events(10);
@@ -146,7 +168,7 @@ describe('submission admission on real local D1', () => {
     const res = await request(); expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ success: false, error: 'SERVICE_UNAVAILABLE', message: 'Daily submission limits are temporarily unavailable. Please try again later.' });
     expect(await counts()).toEqual({ presets: 0, events: 0, votes: 0 });
-    expect(payloads).toHaveLength(0); expect(notices).toHaveLength(0); expect(pending).toHaveLength(0);
+    expect(payloads).toHaveLength(0); expect(discord._calls).toHaveLength(0); expect(pending).toHaveLength(0);
   });
   it('a database create failure retains the already spent moderation attempt', async () => {
     const prepare = db.prepare.bind(db);
@@ -155,7 +177,7 @@ describe('submission admission on real local D1', () => {
     expect(payloads).toHaveLength(1);
     expect(await counts()).toEqual({ presets: 0, events: 1, votes: 0 });
     expect((await reporting()).remaining).toBe(9);
-    expect(notices).toHaveLength(0);
+    expect(discord._calls).toHaveLength(0);
   });
   it('same-dye collision after moderation retains both attempts and converts the loser to a vote', async () => {
     let waiting = 0; let release!: () => void;
@@ -175,6 +197,156 @@ describe('submission admission on real local D1', () => {
     expect(payloads[0].comment.text).toContain('tagmarker'); expect(payloads[0].comment.text).toContain('pathmarker');
     expect(payloads[0].comment.text).not.toMatch(/usermarker|credentialmarker|querymarker|fragmentmarker|eorzeacollection|https:/);
     expect((await db.prepare('SELECT example_link FROM presets').first())!.example_link).toBe(link);
+  });
+  function googleScores(...scores: number[]) {
+    env.GOOGLE_MODERATION_ENABLED = 'true';
+    env.GOOGLE_MODERATION_API_KEY = 'test-google';
+    for (const score of scores) {
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+        language: 'en',
+        moderationCategories: ['Toxic', 'Derogatory', 'Insult', 'Profanity']
+          .map(name => ({ name, confidence: name === 'Insult' ? score : 0.01 })),
+      }));
+    }
+  }
+  async function queue() {
+    const res = await app.request('/moderation/pending', { headers: {
+      Authorization: 'Bearer test-bot-secret', 'X-User-Discord-ID': '123456789',
+    } }, env);
+    expect(res.status).toBe(200);
+    const result = await res.json() as { total: number; presets: { id: string }[] };
+    expect(JSON.stringify(result)).not.toMatch(/review_priority|reviewPriority|moderationCategories|scores/);
+    expect(result.total).toBe(result.presets.length);
+    return result.presets.map(p => p.id);
+  }
+  it('queues a low score for a human and sends only the combined name and description', async () => {
+    googleScores(0.099);
+    const res = await request([1, 2, 3], { example_link: 'https://ffxiv.eorzeacollection.com/glamour/hidden?query=private' });
+    expect(res.status).toBe(201);
+    const body = await res.json() as { preset: { id: string } };
+    expect(body).toMatchObject({ moderation_status: 'pending', preset: { status: 'pending' } });
+    expect(JSON.stringify(body)).not.toMatch(/review_priority|reviewPriority|moderationCategories|scores/);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))).toEqual({
+      document: { type: 'PLAIN_TEXT', content: 'Ocean palette A calm ocean palette.' },
+      features: { moderateText: true },
+    });
+    expect(await queue()).toEqual([body.preset.id]);
+    await expectQueuedNotification(body.preset.id, false, 'clean');
+  });
+  it('puts high text first, keeps image-only entries and replaces priority on a pending edit', async () => {
+    googleScores(0.1, 0.02);
+    await legacy('old', '2026-01-02T00:00:00Z');
+    await legacy('image', '2026-01-01T00:00:00Z');
+    await db.prepare("UPDATE presets SET status='approved', preview_image_status='pending', review_priority=1 WHERE id='image'").run();
+    const res = await request();
+    expect(res.status).toBe(201);
+    const { preset } = await res.json() as { preset: { id: string } };
+    await expectQueuedNotification(preset.id, false);
+    expect(await queue()).toEqual([preset.id, 'image', 'old']);
+    const edit = await writePreset('/presets/' + preset.id, 'PATCH', { description: 'A lighter shade of blue.' });
+    expect(edit.status).toBe(200);
+    expect(await queue()).toEqual(['image', 'old', preset.id]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[1][1]?.body)).document.content)
+      .toBe('Ocean palette A lighter shade of blue.');
+  });
+  it.each(['approved', 'pending', 'rejected'])('denies a Google-mode edit of a %s preset before scoring when the review quota is full', async status => {
+    googleScores(0.01);
+    await legacy('target');
+    await db.prepare("UPDATE presets SET status=? WHERE id='target'").bind(status).run();
+    await events(DAILY_FLAGGED_EDIT_LIMIT, 'flagged_edit');
+
+    const response = await writePreset('/presets/target', 'PATCH', { name: 'New palette' });
+
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ error: 'RATE_LIMITED', remaining: 0 });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await db.prepare('SELECT COUNT(*) AS count FROM google_moderation_usage').first('count')).toBe(0);
+    expect(await db.prepare("SELECT name,status,previous_values FROM presets WHERE id='target'").first())
+      .toEqual({ name: 'Legacy', status, previous_values: null });
+    expect(await getEventCountToday(db, owner, 'flagged_edit')).toBe(DAILY_FLAGGED_EDIT_LIMIT);
+    expect(await getEventCountToday(db, owner, 'text_edit')).toBe(1);
+    expect(pending).toHaveLength(0);
+  });
+  it('admits a low-scored edit at the last review slot and preserves the approved revert target', async () => {
+    googleScores(0.01);
+    await legacy('approved');
+    await db.prepare("UPDATE presets SET status='approved' WHERE id='approved'").run();
+    await events(DAILY_FLAGGED_EDIT_LIMIT - 1, 'flagged_edit');
+    const res = await writePreset('/presets/approved', 'PATCH', { name: 'New palette' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ moderation_status: 'pending', preset: { status: 'pending' } });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(await getEventCountToday(db, owner, 'flagged_edit')).toBe(DAILY_FLAGGED_EDIT_LIMIT);
+    expect(await getEventCountToday(db, owner, 'text_edit')).toBe(1);
+    expect(await queue()).toEqual(['approved']);
+    const previous = await db.prepare("SELECT previous_values FROM presets WHERE id='approved'").first<string>('previous_values');
+    expect(JSON.parse(previous!)).toMatchObject({ name: 'Legacy', description: 'Legacy description' });
+    await expectQueuedNotification('approved', true, 'clean');
+  });
+  it('keeps a flagged edit out of the Google scorer and review queue', async () => {
+    googleScores(0.99);
+    await legacy('target');
+    await db.prepare("UPDATE presets SET status='flagged' WHERE id='target'").run();
+
+    const response = await writePreset('/presets/target', 'PATCH', { name: 'New palette' });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ preset: { name: 'New palette', status: 'flagged' } });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await getEventCountToday(db, owner, 'flagged_edit')).toBe(0);
+    expect(await getEventCountToday(db, owner, 'text_edit')).toBe(1);
+    expect(await queue()).toEqual([]);
+    expect(pending).toHaveLength(0);
+  });
+  it('keeps the human queue available without a Google credential or a Perspective fallback', async () => {
+    env.GOOGLE_MODERATION_ENABLED = 'true';
+    const response = await request();
+    const body = await response.json() as { preset: { id: string } };
+    expect(response.status).toBe(201);
+    expect(body).toMatchObject({ moderation_status: 'pending', preset: { status: 'pending' } });
+    expect(await queue()).toEqual([body.preset.id]);
+    expect(fetch).not.toHaveBeenCalled();
+    await expectQueuedNotification(body.preset.id, false, 'unscored');
+  });
+  it('queues a clean submission when the Google moderation budget is exhausted', async () => {
+    await exhaustGoogleBudget();
+
+    const response = await request();
+
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(response.status).toBe(201);
+    const body = await response.json() as { preset: { id: string } };
+    expect(body).toMatchObject({
+      moderation_status: 'pending',
+      remaining_submissions: 9,
+      preset: { status: 'pending', vote_count: 1 },
+    });
+    expect(await db.prepare('SELECT status FROM presets WHERE id=?').bind(body.preset.id).first()).toEqual({ status: 'pending' });
+    expect(await counts()).toEqual({ presets: 1, events: 1, votes: 1 });
+    await expectQueuedNotification(body.preset.id, false, 'unscored');
+  });
+  it('queues an approved preset text edit with a revert snapshot when the Google budget is exhausted', async () => {
+    await exhaustGoogleBudget();
+    await legacy('approved');
+    await db.prepare("UPDATE presets SET status='approved' WHERE id='approved'").run();
+    const snapshot = { name: 'Legacy', description: 'Legacy description', tags: [], dyes: [90, 91, 92], example_link: null };
+
+    const response = await writePreset('/presets/approved', 'PATCH', { name: 'Ocean palette' });
+
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ moderation_status: 'pending', preset: { status: 'pending' } });
+    const row = await db.prepare("SELECT name,status,previous_values FROM presets WHERE id='approved'").first<{ previous_values: string }>();
+    expect(row).toMatchObject({ name: 'Ocean palette', status: 'pending' });
+    expect(JSON.parse(row!.previous_values)).toEqual(snapshot);
+    const { results } = await db.prepare('SELECT kind,preset_id FROM submission_events ORDER BY kind').all();
+    expect(results).toEqual([
+      { kind: 'flagged_edit', preset_id: 'approved' },
+      { kind: 'text_edit', preset_id: 'approved' },
+    ]);
+    await expectQueuedNotification('approved', true, 'unscored');
   });
   it('deleted successful presets keep their admission charge', async () => {
     const response = await request(); expect(response.status).toBe(201);

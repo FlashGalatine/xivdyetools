@@ -162,7 +162,7 @@ Submit a new preset.
 | `secondary_categories` | string[] | Optional, max 2, must not repeat `category_id` |
 | `example_link` | string | Optional URL to a page about the glamour (validated + normalized) |
 
-**Moderation:** Runs content moderation on submission (local profanity filter + Perspective API).
+**Moderation** runs the local filter first. [Google mode](moderation.md) uses the combined name and description for review priority. Legacy Perspective can still grant a publication pass.
 
 **Duplicate Detection:** Computes a dye signature from the sorted JSON of the dye array. A
 collision never creates a preset; what comes back depends on the existing preset's status
@@ -196,24 +196,26 @@ Edit an owned preset. Validates that the authenticated user owns the preset.
   `429 RATE_LIMITED` ("You've reached your daily limit of text edits (30 per day).
   Try again tomorrow.", plus `remaining: 0` and `reset_at`) and nothing is moderated or written.
   Text re-sent unchanged is neither charged nor moderated again (BUG-065).
-- If `name` or `description` are changed, runs content moderation on the pair as it will read
-  after the edit.
+- Google mode queues changes to `name` or `description` for review. An edit to a
+  `flagged` preset leaves that status intact and skips Google. Eligible edits use
+  the name and description as they will read after the edit.
 - Only exact `PRESET_METADATA_MODERATION_ENABLED=true` extends these checks, text-edit charging
-  and status handling to changed tags/example links. Scoring receives tags and decoded link path
-  text, excluding hostname, credentials, query and fragment; links are never fetched. The flag
+  and status handling to changed tags/example links. The local filter and legacy Perspective
+  can check tags and decoded link paths. Google receives neither. Links are never fetched. The flag
   remains explicitly false until both review consumers are verified in production and a later
   activation-only PR is prepared. Identical values remain free, including unchanged tags/links.
-- If the edit is flagged by moderation **and the preset is `approved`**, the approved text is
+- If the edit needs review **and the preset is `approved`**, the approved text is
   stored in `previous_values` (write-once — an existing snapshot is kept). A pending, rejected or
   flagged preset's edit never creates or overwrites a snapshot, because a revert approves it
   (BUG-003 follow-up).
-- Status (FINDING-004): a `pending` preset stays pending; an `approved` one drops to `pending` only
-  if the new text tripped moderation; a **`rejected`** one returns to `pending` when its text is
+- A `pending` preset stays pending. An `approved` one drops to `pending` on any moderated
+  text change in Google mode. A **`rejected`** one returns to `pending` when its text is
   edited — that edit *is* the resubmission the web app's "Resubmit" button performs; a `flagged` one
   never moves and never notifies; `hidden` is 403. Dye/category edits and text re-sent unchanged
   change no status and notify nobody; tag/link-only edits follow this behavior while extended
   checks are disabled. Every notifying edit is charged to a second daily
   cap of 10 (`DAILY_FLAGGED_EDIT_LIMIT`, kind `flagged_edit`, its own `429 RATE_LIMITED`).
+  Google mode checks this cap before sending any text to Google.
 
 The update is conditional on the `content_revision` read at the start of the request (optimistic
 concurrency, migration 0014); if another write landed first, the response is:

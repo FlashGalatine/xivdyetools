@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.0] - 2026-12-14
+
+### Added
+
+- Select Google Cloud Natural Language in both release configurations for combined name and description checks. Scores at or above 0.10 prioritize human review. Lower scores also require a moderator.
+- Cap Google attempts at 45,000 units over 32 days with a warning at 40,000. A missing key, exhausted allowance or failed attempt keeps text pending.
+- Check the daily review limit before sending edited text to Google. Edits refused at that limit and edits that remain flagged spend no Google units.
+- Apply `0018_google_moderation_usage.sql` and `0019_preset_review_priority.sql` to the shared database before deploying either environment.
+
 ## [2.9.0] - 2026-11-22
 
 ### Added

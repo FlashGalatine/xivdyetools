@@ -203,7 +203,9 @@ Bindings: `DB` (D1), `DISCORD_WORKER` (service → `xivdyetools-discord-worker`,
 | `JWT_SECRET` | ✅ Yes (production) | Shared with OAuth worker (min 32 characters). Without it the web/JWT auth path is skipped entirely — every JWT-authenticated request is 401 |
 | `MODERATOR_IDS` | ✅ Yes | Comma-separated user IDs |
 | `BOT_SIGNING_SECRET` | ✅ Yes (production) | HMAC signing key for bot request verification |
-| `PERSPECTIVE_API_KEY` | No | Google Perspective API for ML moderation. **⚠️ Service shuts down 2026-12-31** — delete the secret before then; with it set and the API gone, every preset submission fails closed into the moderator queue (FINDING-005). See `DEPRECATIONS.md` |
+| `GOOGLE_MODERATION_ENABLED` | No | Both release configurations select Google for human review priority with exact `"true"`. Apply [migrations 0018 and 0019](../../apps/presets-api/README.md#activation-checklist) before deploying either environment |
+| `GOOGLE_MODERATION_API_KEY` | No | Separate API-restricted key for Cloud Natural Language. Google mode holds every submission and moderated text edit for a human, including when the key is missing. Combined scores at or above 0.10 receive priority |
+| `PERSPECTIVE_API_KEY` | No | Google Perspective API for ML moderation when the Google flag is off. **⚠️ Service shuts down 2026-12-31** — delete the secret before then; with it set and the API gone, every preset submission fails closed into the moderator queue (FINDING-005). See `DEPRECATIONS.md` |
 | `CACHE_PURGE_API_TOKEN` | No | API token scoped to *Zone → Cache Purge* on the `xivdyetools.app` zone — enables single-file edge purge of deleted/replaced preview images (FINDING-018); pairs with the `CACHE_PURGE_ZONE_ID` **var** (see above). Without it the 1-day `s-maxage` is the bound. Set on production 2026-08-21 |
 | `INTERNAL_WEBHOOK_SECRET` | ✅ Yes (production) | Shared secret for the `DISCORD_WORKER` service-binding notification call — min. 32 characters in production (a shorter one only logs a warning here; discord-worker answers 503 on the webhook) |
 
@@ -220,7 +222,7 @@ wrangler secret put BOT_API_SECRET --env production
 wrangler secret put BOT_SIGNING_SECRET --env production       # Required in production
 wrangler secret put JWT_SECRET --env production               # Required in production
 wrangler secret put MODERATOR_IDS --env production
-wrangler secret put PERSPECTIVE_API_KEY --env production      # Optional
+wrangler versions secret put GOOGLE_MODERATION_API_KEY --env production  # Stage only, see activation checklist
 wrangler secret put INTERNAL_WEBHOOK_SECRET --env production  # Required in production
 wrangler secret put CACHE_PURGE_API_TOKEN --env production  # Optional — preview-image edge purge (FINDING-018); CACHE_PURGE_ZONE_ID is a wrangler.toml var, not a secret
 ```

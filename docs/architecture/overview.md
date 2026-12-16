@@ -44,7 +44,7 @@ graph TB
     subgraph "External Services"
         DISCORD_API["Discord API"]
         UNIVERSALIS["Universalis API<br/>(Market Prices)"]
-        PERSPECTIVE["Perspective API<br/>(Content Moderation)"]
+        PERSPECTIVE["Google Natural Language<br/>or legacy Perspective"]
     end
 
     %% Foundation dependencies
@@ -113,7 +113,7 @@ graph TB
 Layer 4: External Services
 ├── Discord API (authentication, interactions)
 ├── Universalis API (FFXIV market prices)
-└── Perspective API (ML content moderation)
+└── Google Cloud Natural Language (review priority) or legacy Perspective
 
 Layer 3: Backend Services (Cloudflare Workers)
 ├── xivdyetools-oauth → JWT issuance
@@ -273,7 +273,7 @@ mechanism — so the roster is 18 registrations covering 17 distinct commands.
 - Voting system with per-user tracking
 - Multi-layer moderation pipeline:
   - Local profanity filtering (6 languages)
-  - Perspective API ML moderation (5s timeout protection)
+  - Google Cloud Natural Language for review priority with a five-second deadline
   - Manual moderator review queue
 - Rate limiting (10 submissions/user/day)
 - Dual authentication (bot API key + JWT)

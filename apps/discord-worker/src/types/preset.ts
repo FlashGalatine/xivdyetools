@@ -85,8 +85,8 @@ export interface PresetSubmissionNotification {
     author_name: string;
     author_discord_id: string;
     status: PresetStatus;
-    /** Moderation result */
-    moderation_status: 'clean' | 'flagged' | 'auto_approved';
+    /** Internal filter outcome. The preset status controls delivery and publication. */
+    moderation_status: 'clean' | 'flagged' | 'unscored' | 'auto_approved';
     /** Submission source */
     source: 'bot' | 'web' | 'none';
     created_at: string;

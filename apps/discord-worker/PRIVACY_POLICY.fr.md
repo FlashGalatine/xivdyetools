@@ -2,7 +2,7 @@
 
 > Ceci est une traduction fournie à titre pratique. La version anglaise fait foi ; en cas de divergence, c'est elle qui prévaut. [Anglais](PRIVACY_POLICY.md)
 
-**Dernière mise à jour** : 2026-11-01
+**Dernière mise à jour** : 2026-12-14
 
 ## 1. Introduction
 
@@ -28,7 +28,7 @@ Nous nous engageons à protéger votre vie privée et à être transparents sur 
 | Préférences | Langue, mode de mélange, méthode de correspondance, nombre de résultats, clan, genre, Monde / centre de données par défaut, si les prix du tableau des ventes doivent être affichés par défaut, bascules d'affichage des couleurs, thème, et quelles catégories de teintures exclure des résultats de recherche (teintures métalliques, pastel, sombres, cosmiques, ishgardaises, coûteuses, vendues par un marchand, artisanales), ainsi que le moment où vous les avez modifiées pour la dernière fois | Jusqu'à réinitialisation ou demande de suppression |
 | Préréglages favoris | Jusqu'à 50 préréglages communautaires que vous marquez avec `/preset favorite add` — l'id du préréglage et le nom qu'il portait quand vous l'avez enregistré | Jusqu'à leur retrait ou demande de suppression |
 | Repère de premier lancement | Un repère par utilisateur indiquant que le Bot a effectué sa vérification unique de l'avis de bienvenue 5.0. Il est posé la première fois que vous exécutez une commande, que l'avis soit envoyé ou non (il n'est pas envoyé si vous avez déjà des préférences enregistrées) ; ne porte aucun contenu | Expire automatiquement après 180 jours |
-| Soumissions de préréglages | Nom, description, teintures, étiquettes, catégorie, lien d'exemple — et, si notre vérification automatique retient pour examen une modification du nom, de la description, des étiquettes ou du lien d'exemple d'un préréglage publié (approuvé), la version antérieure à la première modification de ce type, conservée jusqu'à ce qu'un modérateur la restaure ou que le préréglage soit supprimé | Jusqu'à ce que vous le supprimiez (dans Mes soumissions de l'application web, connecté avec le même compte Discord) ou demandiez la suppression |
+| Soumissions de préréglages | Nom, description, teintures, étiquettes, catégorie et lien d’exemple. Pour un préréglage publié, nous conservons la version précédant la première modification soumise à examen jusqu’à sa restauration par un modérateur ou à la suppression du préréglage. | Jusqu'à ce que vous le supprimiez (dans Mes soumissions de l'application web, connecté avec le même compte Discord) ou demandiez la suppression |
 | Votes | Vos votes sur les préréglages communautaires. Soumettre un préréglage compte comme votre vote pour lui ; si un préréglage publié a déjà les mêmes teintures, votre soumission devient un vote pour ce préréglage à la place | Jusqu'à leur retrait ou demande de suppression |
 
 ### Données de limitation de débit
@@ -121,11 +121,12 @@ Pour nommer l'équipement, `/glamour` envoie les numéros de modèle de l'équip
 | Service | Données stockées | Emplacement |
 |---------|-------------|----------|
 | Cloudflare KV | Préférences, préréglages favoris, le repère de premier lancement, les compteurs d'utilisation et les clés d'activité quotidienne (TTL de 30 jours), et les compteurs de limitation de débit uniquement sur un déploiement sans les liaisons natives de limitation de débit (TTL de 120 secondes) | Réseau de périphérie mondial |
-| Cloudflare D1 | Préréglages communautaires, Votes, Enregistrements de modération (voir *Enregistrements de modération*), enregistrements d'échec de notification de modération, compteurs quotidiens de soumission / modification (voir *Conservation des données*) | Infrastructure de base de données de Cloudflare |
+| Cloudflare D1 | Priorité d’examen et compteurs d’utilisation de la modération, Préréglages communautaires, Votes, Enregistrements de modération (voir *Enregistrements de modération*), enregistrements d'échec de notification de modération, compteurs quotidiens de soumission / modification (voir *Conservation des données*) | Infrastructure de base de données de Cloudflare |
 | Cloudflare Workers Analytics Engine | Télémétrie d'utilisation des commandes (voir *Statistiques d'utilisation*) | Infrastructure analytique de Cloudflare |
-| Discord | Messages publiés dans deux salons privés de notre serveur Discord. Le salon de modération reçoit chaque préréglage, modification ou image d'aperçu qui nécessite une vérification : le message montre le préréglage (par exemple son nom, sa description, sa catégorie et ses teintures) et le nom de l'auteur ou, pour une image d'aperçu, le nom du préréglage et l'image, et il est mis à jour lorsqu'un modérateur tranche. Si un modérateur vous bannit, le salon de modération reçoit aussi un message avec votre nom d'auteur, le motif et le nombre de vos préréglages qui ont été masqués. Les modérateurs peuvent aussi publier dans le salon de modération la liste des préréglages en attente de vérification, avec le nom de leurs auteurs. Le salon de journal des soumissions reçoit chaque préréglage publié sans vérification, avec le nom de son auteur, et une note nommant le préréglage lorsqu'un modérateur en approuve ou en rejette un, ou en annule une modification, avec le motif d'un rejet ou d'une annulation. Les messages publiés après le 2026-10-05 ne montrent pas votre identifiant utilisateur Discord ; ceux publiés à cette date ou avant peuvent le montrer | Infrastructure de Discord |
+| Discord | Messages publiés dans deux salons privés de notre serveur Discord. Le salon de modération reçoit chaque préréglage, modification ou image d'aperçu qui nécessite une vérification : le message montre le préréglage (par exemple son nom, sa description, sa catégorie et ses teintures) et le nom de l'auteur ou, pour une image d'aperçu, le nom du préréglage et l'image, et il est mis à jour lorsqu'un modérateur tranche. Si un modérateur vous bannit, le salon de modération reçoit aussi un message avec votre nom d'auteur, le motif et le nombre de vos préréglages qui ont été masqués. Les modérateurs peuvent aussi publier dans le salon de modération la liste des préréglages en attente de vérification, avec le nom de leurs auteurs. Le journal des soumissions indique le nom du préréglage et la décision du modérateur, avec le motif en cas de rejet ou d’annulation d’une modification. Des messages plus anciens peuvent mentionner les préréglages publiés automatiquement et leurs auteurs. Les messages publiés après le 2026-10-05 ne montrent pas votre identifiant utilisateur Discord ; ceux publiés à cette date ou avant peuvent le montrer | Infrastructure de Discord |
 
-Tout, sauf ces messages Discord et les réponses éphémères réservées aux modérateurs, est stocké sur l'infrastructure de Cloudflare. Voir la [politique de confidentialité de Cloudflare](https://www.cloudflare.com/privacypolicy/) pour plus d'informations. Les messages Discord restent dans ces salons, soumis à la [politique de confidentialité de Discord](https://discord.com/privacy), jusqu'à ce qu'un modérateur les supprime ou jusqu'à ce que vous demandiez la suppression (voir *Vos droits*).
+Nous conservons nos données chez Cloudflare, à l’exception de ces messages Discord et des réponses
+privées aux modérateurs. Voir la [politique de confidentialité de Cloudflare](https://www.cloudflare.com/privacypolicy/) pour plus d'informations. Les messages Discord restent dans ces salons, soumis à la [politique de confidentialité de Discord](https://discord.com/privacy), jusqu'à ce qu'un modérateur les supprime ou jusqu'à ce que vous demandiez la suppression (voir *Vos droits*).
 
 ### Sécurité des données
 
@@ -150,7 +151,28 @@ Le Bot s'intègre à ces services tiers :
 | Cloudflare | Hébergement, stockage des données (KV, D1), limitation de débit, analytique | [Politique de confidentialité de Cloudflare](https://www.cloudflare.com/privacypolicy/) |
 | Universalis | Données du tableau des ventes FFXIV | [Universalis](https://universalis.app/) |
 | XIVAPI | Noms d'objets FFXIV pour `/glamour` | [XIVAPI](https://xivapi.com/) |
-| Perspective API | Modération facultative des noms, descriptions, étiquettes et textes du chemin des liens d'exemple des préréglages. Les paramètres de requête, fragments, identifiants de connexion et noms d'hôte de l'URL sont exclus du texte du lien ; aucun identifiant de compte n'est joint et les liens fournis ne sont jamais consultés. La requête utilise `doNotStore`. | [Politique de confidentialité de Google](https://policies.google.com/privacy) |
+| Google Cloud Natural Language | Ordre d’examen des préréglages communautaires selon leur nom et leur description | [Politique de confidentialité de Google](https://policies.google.com/privacy) |
+
+L’API des préréglages vérifie d’abord le texte localement. Si une règle se déclenche, le préréglage
+passe directement en examen prioritaire. Sinon, si le service est disponible et que notre quota le
+permet, notre serveur envoie à
+[Google Cloud Natural Language](https://cloud.google.com/natural-language/docs/data_usage) le nom
+et la description actuels, séparés par un espace, à des fins de modération. Nous ne joignons ni
+identifiant de compte, ni nom d’auteur, ni étiquettes, ni lien d’exemple, ni image d’aperçu. Nous
+n’ouvrons jamais ce lien. Évitez de saisir des données personnelles dans ces deux champs.
+
+Un modérateur doit approuver chaque nouveau préréglage communautaire et toute modification de son
+nom ou de sa description avant publication. Dès qu’une modification est soumise à examen, le
+préréglage disparaît de la galerie et reste masqué en attendant la décision. Les contrôles
+automatiques déterminent uniquement l’ordre d’examen. Même en cas de panne, l’accord d’un
+modérateur reste nécessaire.
+
+Google indique traiter le texte en mémoire sans le conserver et enregistrer temporairement des
+métadonnées telles que l’heure et la taille de la requête. Nous conservons la priorité dans
+Cloudflare D1 jusqu’à la décision du modérateur. Nous supprimons les scores et la réponse de
+Google. Un compteur distinct enregistre uniquement les horaires et le nombre d’unités. Après un peu
+plus de 32 jours, les entrées ne comptent plus dans le quota. Nous les supprimons par lots lors des
+tentatives de vérification suivantes.
 
 Nous ne vendons, n'échangeons, ni ne partageons vos données personnelles avec des tiers à des fins de marketing.
 
@@ -183,7 +205,7 @@ Nous traiterons les demandes de suppression sous 30 jours. Une demande de suppre
 
 ## 8. Conservation des données
 
-Les limites quotidiennes comptent les tentatives de soumission qui atteignent la modération, les changements du nom ou de la description d'un préréglage, et les tentatives de traitement des images d'aperçu. Les changements d'étiquettes ou de lien d'exemple ne comptent comme modifications que lorsque les vérifications étendues sont activées ; les étiquettes et le texte du chemin du lien ne peuvent être envoyés pour modération que dans ce cas. Les champs textuels inchangés ne consomment pas de place de modification. Les échecs de décodage d'image et les délais dépassés restent comptés. Pour les tentatives de traitement d'image d'aperçu uniquement, les rejets de validation précoce et les erreurs de stockage d'image ou de base de données ne sont pas décomptés du quota. Si le résultat d'une écriture en base de données ne peut pas être confirmé, la tentative reste comptée. Une tentative de soumission reste comptée dès le début de la modération, même si aucun préréglage n'est créé.
+Les limites quotidiennes comptent les tentatives de soumission qui atteignent la modération, les changements du nom ou de la description d'un préréglage, et les tentatives de traitement des images d'aperçu. Les changements d’étiquettes ou de lien d’exemple ne comptent comme modifications que si les contrôles étendus sont activés. Ces contrôles analysent localement les étiquettes et les chemins des liens. Les champs textuels inchangés ne consomment pas de place de modification. Les échecs de décodage d'image et les délais dépassés restent comptés. Pour les tentatives de traitement d'image d'aperçu uniquement, les rejets de validation précoce et les erreurs de stockage d'image ou de base de données ne sont pas décomptés du quota. Si le résultat d'une écriture en base de données ne peut pas être confirmé, la tentative reste comptée. Une tentative de soumission reste comptée dès le début de la modération, même si aucun préréglage n'est créé.
 
 | Type de donnée | Durée de conservation |
 |-----------|-----------------|
@@ -212,6 +234,8 @@ Si vous pensez qu'un enfant en dessous de l'âge minimum nous a fourni des donn�
 ## 10. Transferts internationaux de données
 
 Vos données peuvent être traitées dans tout pays où Cloudflare exploite des serveurs de périphérie. En utilisant le Bot, vous consentez à ce transfert. Cloudflare maintient des garanties appropriées pour les transferts internationaux de données.
+
+Google peut également traiter le nom et la description du préréglage en dehors de votre pays.
 
 ## 11. Modifications de cette politique
 

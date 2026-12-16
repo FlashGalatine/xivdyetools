@@ -2,7 +2,7 @@
 
 > Also available in: [日本語](PRIVACY.ja.md) · [Deutsch](PRIVACY.de.md) · [Français](PRIVACY.fr.md) · [한국어](PRIVACY.ko.md) · [中文](PRIVACY.zh.md). This English version is the authoritative text.
 
-**Last updated:** 2026-11-22 · Covers **xivdyetools.app** and **beta.xivdyetools.app**. The Discord
+**Last updated:** 2026-12-14 · Covers **xivdyetools.app** and **beta.xivdyetools.app**. The Discord
 bot has its own policy: [`apps/discord-worker/PRIVACY_POLICY.md`](../discord-worker/PRIVACY_POLICY.md).
 
 XIV Dye Tools runs in your browser. The color tools — the Palette Extractor, Harmony Explorer,
@@ -113,23 +113,40 @@ else) plus the third parties named below:
    sign in (again, not while a ban is active). Presets and votes you
    submit are stored under that account. Submitting a preset counts as your vote for it; if a
    published preset already has the same dyes, your submission becomes a vote for that preset
-   instead. A preset holds what you enter in the form — and, if our automatic check holds an edit to a published preset's
-   name, description, tags or example link for review, the version from before the first such edit, kept until a
-   moderator restores it or the preset is deleted — plus the optional preview image described under
-   Images above. To remove a
+   instead. A preset includes the details you enter and the optional preview image described under Images
+   above. If an edit to a published preset requires review, we keep the version before the first
+   such edit until a moderator restores it or the preset is deleted. To remove a
    preview image, use the preset’s edit form or delete the preset from **My Submissions**. The next time the gallery fetches that preset, it will show no
    preview. The old image URL may still work while cleanup is pending
-   (see *Deleting your data*). When you submit or edit a preset, its name, description, tags and example-link path text may also be sent to
-   Google's [Perspective API](https://perspectiveapi.com/) for a moderation score (optional —
-   content moderation only); the request tells Google not to store them (`doNotStore`), and
-   URL query strings, fragments, credentials and hostnames are excluded from that link text. We send no account identifiers with the text and never fetch the supplied example link. What else is kept about your presets, and
+   (see *Deleting your data*).
+
+   The Presets API checks the text locally first. A match goes straight to priority review. Otherwise,
+   when available and within our usage limit, our server sends the current name and description
+   together, separated by a space, to
+   [Google Cloud Natural Language](https://cloud.google.com/natural-language/docs/data_usage) for
+   moderation. We attach no account IDs, author names, tags, example links or preview images. We
+   never open the example link. Please keep personal details out of both text fields. Google may
+   also process the preset name and description outside your country.
+
+   A moderator must approve each new community preset and any change to its name or description before
+   publication. An edit that needs review takes the preset out of the gallery while it is pending.
+   Automated checks only set the order of review. If a check is unavailable, the preset still waits
+   for a moderator.
+
+   Google says it processes the text in memory without storing it and temporarily logs request details
+   such as time and size. In Cloudflare D1 we keep a review priority until a moderator decides. We
+   discard the scores and Google’s response. A separate usage counter records only times and unit
+   counts. Entries stop counting against the limit after just over 32 days. We delete them in
+   batches on later check attempts.
+
+   What else is kept about your presets, and
    for how long, is under *Community presets: what we keep* below; how to delete it is under
    *Deleting your data*. Preset preview images are served from `shots.xivdyetools.app`; avatars
    load from Discord's CDN.
 4. **Share links**: a share link encodes the dyes or colors you chose in its URL. Opening one loads
    that URL like any page; link previews on Discord and elsewhere are rendered by our own
    `og-worker`, which sees only the URL.
-5. **Usage analytics** (opt-in — see the next section): `data.xivdyetools.app`.
+5. **Usage analytics** (opt-in — see below): `data.xivdyetools.app`.
 
 Fonts are self-hosted. There are no third-party analytics scripts, ad or social trackers, and no
 cookies.
@@ -162,7 +179,7 @@ presets service (`api.xivdyetools.app`) — except the posts in our Discord serv
 
 - **Your account record, presets and votes** (item 3 above) are kept until you delete them or ask
   us to delete them (see *Deleting your data*).
-- **Daily limits.** Daily limits count submission attempts that reach moderation, changes to a preset's name or description, and preview-image processing attempts. Changes to tags or the example link count as edits, and tags/link-path text may be sent for moderation, only while extended checks are enabled. Unchanged text fields do not use an edit slot. Failed image decoding and timeouts remain counted. For preview-image attempts only, cheap validation rejections and image-storage/database failures are refunded. If the result of a database write cannot be confirmed, the attempt remains counted. A submission attempt remains counted once moderation starts, even if no preset is created. The count
+- **Daily limits.** Daily limits count submission attempts that reach moderation, changes to a preset's name or description, and preview-image processing attempts. Changes to tags or the example link count as edits only when extended checks are enabled. Those checks examine tags and link paths locally. Unchanged text fields do not use an edit slot. Failed image decoding and timeouts remain counted. For preview-image attempts only, cheap validation rejections and image-storage/database failures are refunded. If the result of a database write cannot be confirmed, the attempt remains counted. A submission attempt remains counted once moderation starts, even if no preset is created. The count
   records your account ID, the kind of action, the preset and the time, and is deleted after
   **30 days**; deleting the preset does not delete it sooner.
 - **Posts in our Discord server.** Our moderators work in two private channels of our Discord
@@ -171,10 +188,8 @@ presets service (`api.xivdyetools.app`) — except the posts in our Discord serv
   or, for a preview image, the preset's name and the image, and it is updated when a moderator
   decides. If a moderator bans you, the moderation channel also gets a post with your author name,
   the reason and how many of your presets were hidden. Moderators can also post the list of presets
-  waiting for review, with their author names, in the moderation channel. The submission-log
-  channel gets each preset published without review, with its author name, and a note naming the
-  preset when a moderator approves, rejects or reverts one, with the reason for a rejection or a
-  revert. Posts made after 2026-10-05 do not show your Discord user ID; posts made on or before
+  waiting for review, with their author names, in the moderation channel. The submission log records moderator decisions by preset name, including reasons for rejection or
+  reversion. Older posts may show automatically published presets and their authors. Posts made after 2026-10-05 do not show your Discord user ID; posts made on or before
   that date may. The posts
   stay in those channels, under [Discord's Privacy Policy](https://discord.com/privacy), until a
   moderator deletes them or until you request deletion.

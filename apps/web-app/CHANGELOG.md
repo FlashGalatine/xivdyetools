@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.23.3] - 2026-12-14
+
+### Changed
+
+- Updated the privacy notice and terms in all six languages. They explain what preset text goes to Google Cloud Natural Language, how review priority works and when a moderator must approve changes.
+
+---
+
 ## [5.20.0] - 2026-12-14
 
 ### Added

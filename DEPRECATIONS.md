@@ -15,67 +15,42 @@ Each entry includes a target removal date and migration guide.
 | Remove by   | **2026-12-31** — the service itself shuts down; see <https://www.perspectiveapi.com/> |
 | Severity    | **High** — not a cleanup item; the date is set by Google, not by us |
 
-**What it is:** `apps/presets-api/src/services/moderation-service.ts` scores preset name /
-description text with Google Perspective for ML toxicity, on top of the local word list.
-Configured by the `PERSPECTIVE_API_KEY` secret (live on the production worker).
+**Production before cutover.** As of 2026-12-14 the deployed Presets API still has
+`PERSPECTIVE_API_KEY`. The local filter runs first. In the legacy path a clean
+Perspective verdict permits publication. An unavailable scorer leaves content pending
+(FINDING-005), as does a missing key (FINDING-019). After shutdown, keeping this
+integration would make pointless requests and leave moderators without a usable score.
 
-**Why this needs action before the date, not after.** FINDING-005 (2026-08-21 security audit)
-deliberately made this path **fail closed**: when a key *is* configured and the service cannot
-answer, `checkWithPerspective` returns `moderationUnavailable()` — `passed: false`, method
-`perspective_unavailable` — which callers treat exactly like flagged content. That is correct
-behaviour for an outage. It is the wrong behaviour for a permanent shutdown: from 2027-01-01,
-**every preset submission would fail the check and land in the moderator queue**, indefinitely.
-It would not look like an outage — submissions still return 201 — so the first symptom is a
-quietly growing manual-review backlog.
+**Replacement.** The release configuration selects Google Cloud Natural Language.
+Google can raise queue priority but cannot grant publication. Removing the old secret
+does not enable the new scorer. A missing Google key still requires manual review.
+Plan for every new preset and every moderated text edit to enter the queue.
 
-**Migration — deleting the key now queues every submission.**
-- `checkWithPerspective` returns `null` when no key is set.
-- Since presets-api 2.4.0 (2026-10-03 security audit, FINDING-019) `moderateContent` treats that
-  as no verdict: locally clean text comes back `passed: false`, `method: 'unscored'`, and
-  `POST /presets` files it as `pending`.
-- The local list (`apps/presets-api/src/data/profanity/*.ts`) holds a couple of anti-AI-slop
-  phrases per locale and **no profanity or slurs**, so it cannot stand in for a scorer.
-- So with the key gone and nothing else changed, every new or text-edited preset goes to the
-  moderator queue; moderation is not switched off.
+**Removal checklist**
 
-**Deleting the key is now safe; the cost is the backlog.** The `pending` default for new and
-text-edited presets when no scorer is configured has shipped (presets-api 2.4.0), so nothing goes
-live unreviewed. A replacement scorer (another provider, or a curated per-locale list with case /
-leetspeak / spacing normalization) is the only way to keep auto-approval. Without one, keep the key
-while Perspective still answers (it is what auto-approves clean text today) and delete it before
-the shutdown, so the queue fills by design rather than through a failing outbound call:
-
-```bash
-# On or before 2026-12-31, from apps/presets-api:
-wrangler secret delete PERSPECTIVE_API_KEY --env production
-```
-
-**Removal checklist:**
-- [ ] Decide whether to replace the ML tier (another provider, a real local list) or accept that
-      every submission goes to the moderator queue
-- [ ] Confirm on the `…-dev` worker (no key set) that a new preset lands as `pending` (the
-      `unscored` path, shipped in presets-api 2.4.0), or is scored by the replacement
-- [ ] Delete the `PERSPECTIVE_API_KEY` production secret **before 2026-12-31**
-- [ ] **Same day as key deletion:** update both privacy policies and both Terms of Service,
-      all six languages each:
-  - bot `apps/discord-worker/PRIVACY_POLICY.md` §6: remove the Perspective API row of Third-Party
-    Services;
-  - web `apps/web-app/PRIVACY.md` item 3: remove the Perspective sentence;
-  - bot `apps/discord-worker/TERMS_OF_SERVICE.md` §5, Content Moderation → Community Presets:
-    replace the "Those that clear it are published immediately" claim;
-  - web `apps/web-app/TERMS_OF_SERVICE.md`, Moderation:
-    replace the "A submission that clears them is published straight away and logged for audit" claim.
-
-  Without a replacement scorer, both Terms of Service must say that every new or text-edited
-  preset is held for moderator review. If a replacement scorer is used, describe its verified
-  behavior instead. Make these policy changes on key-deletion day, not before.
-
-  Bump every variant's `Last updated` to the same date and run
-  `python .agents/skills/audit-shared/scripts/policy-locale-parity.py` (exit 0).
+- [x] Select Google Cloud Natural Language for queue priority. Every new preset and
+      moderated text edit needs a human decision. Follow the [activation checklist](apps/presets-api/README.md#activation-checklist).
+- [x] Apply migrations 0018 and 0019 to the shared D1 database. Verified on 2026-12-14.
+      Do not repeat the column addition in 0019.
+- [x] Stage a key restricted to Cloud Natural Language on an undeployed version. The secret
+      alone does not activate Google or retire Perspective.
+- [ ] Confirm moderator coverage, remaining billing allowance and the release version’s
+      provider binding before enabling live scoring.
+- [x] Check manual review, budget enforcement and notification recovery with synthetic
+      inputs against local D1 and mock providers.
+- [ ] Verify an approved synthetic `pending` submission on the development Worker.
+      It shares production D1 and notification routes. Coordinate the test with moderators.
+- [ ] Retire the `PERSPECTIVE_API_KEY` production secret **before 2026-12-31**.
+      A standard [secret deletion](https://developers.cloudflare.com/workers/configuration/secrets/)
+      creates a deployment. Coordinate this with the approved release.
+- [ ] On the same day, publish both privacy notices and both sets of terms in all six
+      languages. Check the release date in every draft, run
+      `python .agents/skills/audit-shared/scripts/policy-locale-parity.py` and verify the
+      published copies. Coordinate the change notice with the release.
+- [ ] Verify the actual deployed bindings, queue, usage counters and notification delivery.
 - [ ] Remove `checkWithPerspective`, `PERSPECTIVE_ENDPOINT`, `moderationUnavailable()`, the
-      `perspective_unavailable` method value and the `PERSPECTIVE_API_KEY` `Env` field once the
-      decision is made — and re-check FINDING-005's fail-closed reasoning still holds for whatever
-      replaces it
+      `perspective_unavailable` method value and the `PERSPECTIVE_API_KEY` `Env` field after cutover.
+      Recheck that unavailable scoring always leaves content pending
 - [ ] Drop the row from `apps/presets-api/CLAUDE.md` and `docs/developer-guides/environment-variables.md`
 
 ---
