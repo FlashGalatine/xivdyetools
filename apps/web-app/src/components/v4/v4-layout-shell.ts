@@ -98,6 +98,10 @@ export class V4LayoutShell extends BaseLitComponent {
   @state()
   private optionsCollapsed = false;
 
+  /** Recent palette picks stay in memory for this page, across tool changes. */
+  @property({ attribute: false })
+  recentDyes: Dye[] = [];
+
   /** The active tool's dye slots, handed on to the palette's slot strip. */
   @property({ attribute: false })
   paletteSlots: PaletteSlot[] = [];
@@ -963,6 +967,8 @@ export class V4LayoutShell extends BaseLitComponent {
                 <dye-palette-drawer
                   ?is-open=${this.paletteDrawerOpen}
                   active-tool=${this.activeTool}
+                  .mobile=${this.isMobile}
+                  .recentDyes=${this.recentDyes}
                   .slots=${this.paletteSlots}
                   .slotMode=${this.paletteSlotMode}
                   .slotTarget=${this.target}

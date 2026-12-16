@@ -34,6 +34,13 @@ Rules:
   entry is ever rendered, so the file's own size never enters into it.)
 -->
 
+## [5.15.0] - 2026-12-14
+
+### Find dyes faster on a phone
+- In the web app, tap Recent to reuse your last five dye picks across tools. Reloading clears the list.
+- See swatches sooner with compact controls, larger favorite stars and one Filters button for category and spectrum.
+- On taller phone screens, search and dye slots stay in view while you scroll.
+
 ## [5.14.3] - 2026-12-14
 
 ### Picking dyes on a phone

@@ -2,6 +2,14 @@
 
 ---
 
+## Web-App Version 5.21.0 — December 14, 2026
+
+### Find dyes faster on a phone
+
+- **Reuse your last five dyes.** Tap Recent to see dyes you picked in any tool since you opened the page. Reloading clears the list.
+- **See swatches sooner.** Custom Color and empty Favorites start closed. Tap Filters for category and spectrum choices.
+- **Keep your place.** On taller screens, the slot buttons and search stay in view as you scroll. The stars are also easier to tap.
+
 ## Web-App Version 5.20.1 — December 14, 2026
 
 ### Picking dyes on a phone

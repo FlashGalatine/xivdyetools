@@ -96,6 +96,15 @@ export class DyePaletteDrawer extends BaseLitComponent {
   @property({ type: String, attribute: 'active-tool' })
   activeTool: ToolId = 'harmony';
 
+  @property({ type: Boolean })
+  mobile = false;
+
+  @property({ attribute: false })
+  recentDyes: Dye[] = [];
+
+  @state() private recentOnly = false;
+  @state() private filtersExpanded = false;
+
   /** The active tool's dye slots; a swatch whose dye one of them holds is marked. */
   @property({ attribute: false })
   slots: PaletteSlot[] = [];
@@ -898,6 +907,91 @@ export class DyePaletteDrawer extends BaseLitComponent {
         transform: scale(0.98);
       }
 
+      @media (max-width: 768px) {
+        .drawer-header {
+          padding: 10px 12px;
+        }
+
+        .drawer-content {
+          padding: 0 12px calc(16px + env(safe-area-inset-bottom));
+          overscroll-behavior: contain;
+        }
+
+        .picker-controls {
+          padding-block: 10px;
+          background: var(--theme-background);
+        }
+
+        .search-input {
+          font-size: 16px;
+        }
+
+        .search-box {
+          margin-bottom: 0;
+        }
+
+        .slot-strip,
+        .custom-color-section,
+        .favorites-section {
+          margin-bottom: 8px;
+        }
+
+        .slot-chip,
+        .filter-chip,
+        .close-btn,
+        .action-btn {
+          min-height: 38px;
+        }
+
+        .close-btn,
+        .action-btn {
+          min-width: 38px;
+        }
+
+        .mobile-actions {
+          display: flex;
+          gap: 8px;
+          margin-bottom: 8px;
+        }
+
+        .mobile-actions button {
+          flex: 1;
+          min-height: 40px;
+          border-radius: 8px;
+        }
+
+        .recent-toggle:disabled {
+          opacity: 0.65;
+          cursor: default;
+        }
+
+        .swatch-favorite-btn {
+          top: -2px;
+          right: -2px;
+          width: 24px;
+          height: 24px;
+          opacity: 1;
+          transform: none;
+        }
+
+        .swatch-favorite-btn svg {
+          width: 15px;
+          height: 15px;
+        }
+      }
+
+      @media (max-width: 768px) and (min-height: 480px) {
+        .picker-controls {
+          position: sticky;
+          top: 0;
+          z-index: 22;
+        }
+
+        .drawer-content {
+          scroll-padding-top: 110px;
+        }
+      }
+
       .custom-apply-btn:disabled {
         opacity: 0.5;
         cursor: not-allowed;
@@ -931,6 +1025,12 @@ export class DyePaletteDrawer extends BaseLitComponent {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    if (changed.has('activeTool') || changed.has('mobile')) this.recentOnly = false;
+    if (changed.has('mobile')) {
+      this.customColorExpanded = !this.mobile;
+      this.favoritesExpanded = !this.mobile || this.favoriteDyes.length > 0;
+      this.filtersExpanded = false;
+    }
     // When the active tool changes, reset the spectrum filter to that tool's
     // default (Budget → unconsolidated only; everything else → all spectra).
     if (changed.has('activeTool')) {
@@ -1042,9 +1142,20 @@ export class DyePaletteDrawer extends BaseLitComponent {
   // Event Handlers
   // =========================================================================
 
+  private resetScroll(): void {
+    const content = this.renderRoot.querySelector('.drawer-content');
+    if (content) content.scrollTop = 0;
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    if (this.mobile && this.isOpen && changed.has('isOpen')) this.resetScroll();
+  }
+
   private handleSearchInput(e: Event): void {
     const input = e.target as HTMLInputElement;
     this.searchQuery = input.value;
+    if (this.mobile) this.resetScroll();
     this.applyFilters();
   }
 
@@ -1313,12 +1424,58 @@ export class DyePaletteDrawer extends BaseLitComponent {
           @mouseover=${this.handleSwatchHover}
           @scroll=${this.handleDrawerScroll}
         >
-          ${this.slotMode === 'multi' ? this.renderSlotStrip() : nothing} ${this.renderSearch()}
-          ${this.renderFilters()} ${this.renderSpectrumFilters()}
-          ${this.shouldShowCustomColor ? this.renderCustomColor() : nothing}
-          ${this.renderFavorites()} ${this.renderDyeGrid(groupedDyes)}
+          <div class="picker-controls">
+            ${this.slotMode === 'multi' ? this.renderSlotStrip() : nothing} ${this.renderSearch()}
+          </div>
+          ${this.mobile ? this.renderMobileActions() : nothing}
+          ${!this.mobile || this.filtersExpanded ? html`<div id="palette-filters">${this.renderFilters()} ${this.renderSpectrumFilters()}</div>` : nothing}
+          ${
+            this.recentOnly
+              ? this.renderRecent()
+              : html`${this.shouldShowCustomColor ? this.renderCustomColor() : nothing}
+                ${this.renderFavorites()} ${this.renderDyeGrid(groupedDyes)}`
+          }
         </div>
       </aside>
+    `;
+  }
+
+  private renderRecent(): TemplateResult {
+    const recent = this.recentDyes.filter((dye) => this.filteredDyes.some((d) => d.id === dye.id));
+    if (!recent.length) return this.renderDyeGrid(new Map());
+    return html`<div class="swatch-grid recent-grid">
+      ${recent.map((dye) => this.renderSwatch(dye))}
+    </div>`;
+  }
+
+  private renderMobileActions(): TemplateResult {
+    const filtered =
+      this.activeFilter !== 'all' || this.selectedSpectra.size !== ALL_SPECTRA.length;
+    return html`
+      <div class="mobile-actions">
+        <button
+          type="button"
+          class="mobile-filters-toggle filter-chip ${filtered ? 'active' : ''}"
+          aria-expanded=${String(this.filtersExpanded)}
+          @click=${() => {
+            this.filtersExpanded = !this.filtersExpanded;
+          }}
+        >
+          ${LanguageService.t('colorPalette.filters')}
+          <span aria-hidden="true">${this.filtersExpanded ? '▴' : '▾'}</span>
+        </button>
+        <button
+          type="button"
+          class="recent-toggle filter-chip ${this.recentOnly ? 'active' : ''}"
+          aria-pressed=${String(this.recentOnly)}
+          ?disabled=${!this.recentDyes.length}
+          @click=${() => {
+            this.recentOnly = !this.recentOnly;
+          }}
+        >
+          ${LanguageService.tInterpolate('colorPalette.recentWithCount', { count: this.recentDyes.length })}
+        </button>
+      </div>
     `;
   }
 
@@ -1361,6 +1518,7 @@ export class DyePaletteDrawer extends BaseLitComponent {
           (f) => html`
             <button
               class="filter-chip ${this.activeFilter === f.id ? 'active' : ''}"
+              aria-pressed=${String(this.activeFilter === f.id)}
               @click=${() => this.handleFilterClick(f.id)}
             >
               ${LanguageService.t(f.labelKey)}
