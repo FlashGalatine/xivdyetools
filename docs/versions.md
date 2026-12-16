@@ -32,8 +32,8 @@
 
 | Project | Version | Package Name | Platform | Status |
 |---------|---------|--------------|----------|--------|
-| **Web Application** | v5.19.1 | `xivdyetools-web-app` | Cloudflare Pages | Active |
-| **Discord Bot** | v5.10.1 | `xivdyetools-discord-worker` | Cloudflare Workers | Active |
+| **Web Application** | v5.23.3 | `xivdyetools-web-app` | Cloudflare Pages | Active |
+| **Discord Bot** | v5.10.2 | `xivdyetools-discord-worker` | Cloudflare Workers | Active |
 | **Image Worker** | v1.3.5 | `xivdyetools-image-worker` | Cloudflare Workers | Active |
 | **Moderation Bot** | v1.9.2 | `xivdyetools-moderation-worker` | Cloudflare Workers | Active |
 | **OAuth Worker** | v3.2.2 | `xivdyetools-oauth-worker` | Cloudflare Workers + D1 | Active |
@@ -135,7 +135,8 @@
 
 | Version | Date | Highlights |
 |---------|------|------------|
-| v5.19.1 | Dec 2026 | Community preset privacy and terms in six languages explain human approval and which text Google receives. |
+| v5.23.3 | Dec 2026 | Community preset privacy and terms in six languages explain human approval and which text Google receives. |
+| v5.20.0 | Dec 2026 | The theme picker can follow the device's light or dark appearance, including changes while the app is open |
 | v5.19.0 | Dec 2026 | Swatch Matcher full color mode on beta only (HSB picker on Skin, Eye, Hair and Highlights, skin range note, picked-color share links on beta.xivdyetools.app); production builds are checked to carry none of it |
 | v5.18.6 | Dec 2026 | Swatch Matcher's Evercold notice now says the palettes stay beside a full color mode, and also shows on the Highlights sheet |
 | v5.18.5 | Nov 2026 | Corrected the Evercold release date in Swatch Matcher |
@@ -245,7 +246,7 @@
 
 | Version | Date | Highlights |
 |---------|------|------------|
-| v5.10.1 | Dec 2026 | Preset notifications recognize unscored text and keep pending submissions in the moderation channel. Updated privacy and terms in all six languages. |
+| v5.10.2 | Dec 2026 | Preset notifications recognize unscored text and keep pending submissions in the moderation channel. Updated privacy and terms in all six languages. |
 | v5.10.0 | Dec 2026 | `/swatch color:` on the beta bot only (a typed hex, five nearest dyes); registered only with `SWATCH_FULL_COLOR=1` in a guild, production schema unchanged; needs bot-logic 5.1.0 |
 | v5.9.13 | Nov 2026 | Private owner-scoped preset edits, duplicate and revision feedback, and durable release announcement records |
 | v5.9.12 | Nov 2026 | `/webhooks/github` reads `CHANGELOG-laymans.md` at the pushed commit SHA instead of the cached `main` branch URL (a fetch right after the push could return the pre-push file and skip the new release), and never announces a version older than the newest already announced (`announced:latest` KV key) |

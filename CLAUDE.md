@@ -185,10 +185,10 @@ pnpm turbo run build test --filter=@xivdyetools/<name>
 
 # 3. Bump version in packages/<name>/package.json and merge to main
 # 4. Actions → "Publish Packages to npm" → package: @xivdyetools/<name>
-#    (or "all-modified" to publish everything whose version differs from npm)
+#    (or "all-modified" to detect unpublished stable versions newer than npm latest)
 ```
 
-**A version bump is required.** The workflow's `detect` job only publishes a package when its local version differs from the published one; with versions at parity it does nothing.
+**A version bump is required.** `all-modified` skips every exact version already on npm, regardless of tag. It stops the whole batch on registry uncertainty or when a missing version needs release-line review. Explicit selection bypasses automatic detection. Verify the version and intended tag before choosing a single package. See [Release Process](docs/developer-guides/release-process.md).
 
 **Local publishing is deliberately not a normal path.** Every package is set to *"Require two-factor authentication and disallow tokens"*, so an unattended local publish is impossible by design. The break-glass case is a **new package's first version** (OIDC cannot create a package that doesn't exist yet — `worker-kit` on 2026-08-28 was the last one). The maintainer's 2FA is a security key, not an OTP app, so the flow is token-based, not `--otp`:
 

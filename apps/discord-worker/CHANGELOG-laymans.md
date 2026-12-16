@@ -35,7 +35,7 @@ Rules:
   path filter.
 -->
 
-## [5.10.1] - 2026-12-14
+## [5.10.2] - 2026-12-14
 
 ### Community presets
 - A moderator now reviews every new community preset. If you edit the name or description of a published preset, it leaves the gallery until a moderator approves it or restores the earlier version.

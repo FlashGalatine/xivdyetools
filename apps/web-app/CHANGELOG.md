@@ -7,11 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [5.19.1] - 2026-12-14
+## [5.23.3] - 2026-12-14
 
 ### Changed
 
 - Updated the privacy notice and terms in all six languages. They explain what preset text goes to Google Cloud Natural Language, how review priority works and when a moderator must approve changes.
+
+---
+
+## [5.20.0] - 2026-12-14
+
+### Added
+
+- **Device theme preference.** The theme picker can save `system` and follow `prefers-color-scheme` at startup and while the app is open. Components and telemetry still receive concrete Light or Dark palettes. Fixed choices and Shift+T stop following the device.
 
 ---
 

@@ -121,9 +121,10 @@ Everything is stored in your browser on this device; nothing needs an account. S
 The app has a **Light** and a **Dark** theme, with Dark as the default.
 
 1. Click the **sun / moon icon** in the console bar.
-2. Pick **Light** or **Dark** — each card shows its background, surface and accent bands, and applies as soon as you click it. Press **Done** to close.
+2. Choose **Use device setting** to follow your device as it switches between light and dark mode. Choose **Light** or **Dark** to keep one theme all the time.
+3. Your choice takes effect immediately and saves automatically. Press **Done** to close.
 
-Your choice is saved automatically. `Shift+T` toggles between the two.
+`Shift+T` switches to the opposite theme and stops following your device. You can turn **Use device setting** back on at any time.
 
 > The novelty themes (Forest, Ocean, Midnight, Moogle, and the rest) were retired in version 5.0. If you had one selected, you were moved to whichever of Light or Dark matches it.
 
