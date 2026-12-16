@@ -54,7 +54,7 @@
 | **Logger** | v2.4.0 | `@xivdyetools/logger` | npm | Active |
 | **Worker Kit** (middleware + `/rate-limiter`) | v1.6.1 | `@xivdyetools/worker-kit` | npm | Active |
 | **SVG** | v4.4.2 | `@xivdyetools/svg` | npm | Active |
-| **Bot Logic** (incl. `/i18n`) | v5.1.0 | `@xivdyetools/bot-logic` | npm | Active |
+| **Bot Logic** (incl. `/i18n`) | v5.1.1 | `@xivdyetools/bot-logic` | npm | Active |
 | **Test Utils** | v3.0.0 | `@xivdyetools/test-utils` | workspace-private | Active (never published) |
 
 ### Deprecated
@@ -653,6 +653,7 @@
 
 | Version | Date | Highlights |
 |---------|------|------------|
+| v5.1.1 | Dec 2026 | Localized guidance for skipped dye slots in preset edits |
 | v5.1.0 | Dec 2026 | `executeSwatch` takes `color` (a typed hex) and returns `INVALID_COLOR`; strings in all six locales |
 | v5.0.1 | Nov 2026 | Localized retry guidance for conflicting preset edits |
 | v5.0.0 | Oct 2026 | Conditional Bot Logic 5 source: remove the legacy character projection; successes expose only card/embed presentation data; registry/publication/consumer acceptance held |
