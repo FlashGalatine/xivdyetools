@@ -2,7 +2,7 @@
 
 > Ceci est une traduction fournie à titre pratique. La version anglaise fait foi ; en cas de divergence, c'est elle qui prévaut. [Anglais](PRIVACY.md)
 
-**Dernière mise à jour :** 2026-11-22 · Couvre **xivdyetools.app** et **beta.xivdyetools.app**. Le bot
+**Dernière mise à jour :** 2026-12-14 · Couvre **xivdyetools.app** et **beta.xivdyetools.app**. Le bot
 Discord a sa propre politique : [`apps/discord-worker/PRIVACY_POLICY.md`](../discord-worker/PRIVACY_POLICY.fr.md).
 
 XIV Dye Tools fonctionne dans votre navigateur. Les outils de couleur — l'Extracteur de palette,
@@ -64,7 +64,7 @@ en forment la liste complète.
 `localStorage` conserve des préférences légères et votre propre travail enregistré : thème, langue,
 réglages par outil (y compris le commutateur d'analyses ci-dessous), teintures favorites, palettes
 et collections enregistrées, les lignes d’obtention modifiées dans la « Liste
-d’équipement » du Lecteur de mirages et les lignes « Obtained » enregistrées séparément pour
+d’équipement » du Lecteur de mirages et les lignes « Obtained » modifiées et enregistrées séparément pour
 la Version abrégée, et — si vous vous connectez — le jeton de session de vos
 préréglages communautaires. Rien ici n'est un identifiant de suivi. Les contrôles de
 données de site de votre navigateur effacent tout cela. Dans l'application, chacune de ces actions
@@ -148,10 +148,14 @@ n'autorise rien d'autre) ainsi qu'avec les tiers nommés ci-dessous :
    *Préréglages communautaires : ce que nous conservons* ci-dessous ; la façon de le
    supprimer figure sous *Supprimer vos données*. Les images d'aperçu des préréglages sont
    servies depuis `shots.xivdyetools.app` ; les avatars se chargent depuis le CDN de Discord.
-4. **Liens de partage** : un lien de partage encode dans son URL les teintures ou les couleurs que
-   vous avez choisies. Ouvrir un tel lien charge cette URL comme n'importe quelle page ; les
-   aperçus de lien sur Discord et ailleurs sont générés par notre propre `og-worker`, qui ne voit
-   que l'URL.
+4. **Liens de partage**. L’URL contient les teintures ou les couleurs choisies. La page s’ouvre
+   normalement. Notre `og-worker` génère les aperçus pour Discord et d’autres services. Même si les
+   analyses d’utilisation sont désactivées dans le navigateur, le serveur compte les demandes de
+   métadonnées d’aperçu des robots et les demandes d’images d’aperçu. Il classe les robots à partir
+   de l’en-tête `User-Agent`. Chaque enregistrement indique le type de requête, l’outil, la catégorie
+   du robot (`none` pour les images) et l’heure exacte. Il ne contient ni l’en-tête brut, ni l’URL
+   partagée, ni les couleurs, ni l’adresse IP, ni les identifiants de compte. Les visites ordinaires
+   de la page d’un outil ne comptent pas comme des aperçus.
 5. **Analyses d'utilisation** (avec consentement — voir la section suivante) : `data.xivdyetools.app`.
 
 Les polices sont auto-hébergées. Il n'y a aucun script d'analyse tiers, aucun traqueur
@@ -243,7 +247,7 @@ Lorsque la modération des identités associées est activée, un modérateur au
 
 L'examen des identifiants utilise des réponses Discord éphémères réservées aux modérateurs, distinctes des publications ordinaires dans les salons décrites dans cette politique. Nous ne promettons pas de délai de suppression de ces réponses par Discord. Notre base de presets conserve brièvement l'identifiant du modérateur agissant, les identifiants et révisions examinés, le bannissement et l'action sélectionnés, l'empreinte de la proposition, un nonce, le résultat et les échéances. Les confirmations ne contiennent aucun nom, jeton du fournisseur ou motif en texte libre. Elles expirent sous 15 minutes et deviennent admissibles à des nettoyages quotidiens et déclenchés par les requêtes, effectués en lots limités ; leur suppression peut attendre un passage réussi.
 
-Lorsque la récupération des associations de compte interrompues est activée, notre service de connexion conserve les identifiants fournisseur/compte concernés, les associations et révisions attendues, la modification prévue, l'état et les échéances ; le service de presets conserve un reçu d'opération correspondant. Aucun de ces enregistrements de récupération ne contient de nom, de jeton du fournisseur, de liste de personnages ou de motif en texte libre. L'échéance de l'opération est d'au plus 15 minutes. Les enregistrements terminés ou refusés deviennent admissibles au nettoyage 24 heures après le plus tardif de l'échéance ou de l'accusé de réception ; une annulation dont l'absence de reçu distant est confirmée utilise sa date de fin au lieu de l'accusé de réception. Le nettoyage est effectué au mieux. Les modifications appliquées ou au résultat inconnu qui restent non résolues demeurent en attente d'examen par l'opérateur après l'échéance, y compris avant d'effacer leurs enregistrements de récupération dans le cadre d'une demande de suppression.
+Lorsque la récupération des associations de compte interrompues est activée, notre service de connexion conserve les identifiants fournisseur/compte concernés, les associations et révisions attendues, la modification prévue, l'état et les échéances ; le service de presets conserve un reçu d'opération correspondant. Aucun de ces enregistrements de récupération ne contient de nom, de jeton du fournisseur, de liste de personnages ou de motif en texte libre. L'échéance de l'opération est d'au plus 15 minutes. Les enregistrements terminés ou refusés deviennent admissibles au nettoyage 24 heures après le plus tardif de l'échéance ou de l'accusé de réception ; une annulation dont l'absence de reçu distant est confirmée utilise sa date de fin au lieu de l'accusé de réception. Le nettoyage est effectué au mieux. Si le service distant de préréglages a appliqué une modification ou si le résultat du côté de ce service est inconnu, toute modification non résolue reste en attente d’examen par l’opérateur après l’échéance. Cet examen est également requis avant d’effacer les enregistrements de récupération concernés en réponse à une demande de suppression.
 
 ## Analyses d'utilisation (avec consentement)
 
@@ -275,7 +279,7 @@ l'environnement (production ou bêta), la langue de l'interface, le thème actue
 de fenêtre d'affichage (téléphone / tablette / ordinateur).
 
 Ce qui n'est **jamais stocké avec vos événements** : votre adresse IP, votre agent utilisateur ou
-les détails de votre appareil, tout compte, session ou identifiant client, les cookies, les URL de
+les détails de votre appareil, les identifiants de compte, de session ou de client, les cookies, les URL de
 page, les couleurs ou images avec lesquelles vous travaillez, le texte de recherche, le texte des
 préréglages, les noms de personnage ou de Monde, ou tout ce qui permettrait de relier deux
 visites. Le serveur rejette tout ce qui concerne la requête, à l'exception des événements validés,

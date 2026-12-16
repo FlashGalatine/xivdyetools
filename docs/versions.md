@@ -32,13 +32,13 @@
 
 | Project | Version | Package Name | Platform | Status |
 |---------|---------|--------------|----------|--------|
-| **Web Application** | v5.20.0 | `xivdyetools-web-app` | Cloudflare Pages | Active |
+| **Web Application** | v5.23.2 | `xivdyetools-web-app` | Cloudflare Pages | Active |
 | **Discord Bot** | v5.10.1 | `xivdyetools-discord-worker` | Cloudflare Workers | Active |
 | **Image Worker** | v1.3.5 | `xivdyetools-image-worker` | Cloudflare Workers | Active |
 | **Moderation Bot** | v1.9.2 | `xivdyetools-moderation-worker` | Cloudflare Workers | Active |
 | **OAuth Worker** | v3.2.2 | `xivdyetools-oauth-worker` | Cloudflare Workers + D1 | Active |
 | **Presets API** | v2.9.0 | `xivdyetools-presets-api` | Cloudflare Workers + D1 + R2 | Active |
-| **Public REST API** | v0.21.4 | `xivdyetools-api-worker` | Cloudflare Workers + KV | Active |
+| **Public REST API** | v0.21.5 | `xivdyetools-api-worker` | Cloudflare Workers + KV | Active |
 | **OpenGraph Worker** | v2.12.5 | `xivdyetools-og-worker` | Cloudflare Workers | Active |
 | **Stoat Bot** | v0.3.5 | `xivdyetools-stoat-worker` | Node.js | Parked — no active investment |
 | **Universalis Proxy** | — | merged into `xivdyetools-api-worker` (`/universalis` + `/api/v2` compat) | Cloudflare Workers | Merged 2026-07-31 |
@@ -135,6 +135,12 @@
 
 | Version | Date | Highlights |
 |---------|------|------------|
+| v5.23.2 | Dec 2026 | Swatch language and shared settings, image selection races, Mixer panel cleanup and translated privacy and Terms corrections |
+| v5.23.1 | Dec 2026 | Mobile duplicate preset navigation and Playwright CI coverage (#422) |
+| v5.23.0 | Dec 2026 | Phone palette bottom sheet, landscape controls and swipe dismissal (#422) |
+| v5.22.0 | Dec 2026 | Mobile tool switcher and More actions menu (#422) |
+| v5.21.0 | Dec 2026 | Compact mobile palette and five recent dye picks (#422) |
+| v5.20.1 | Dec 2026 | Phone drawer dismissal, rotation, tool menu and screen bounds |
 | v5.20.0 | Dec 2026 | The theme picker can follow the device's light or dark appearance, including changes while the app is open |
 | v5.19.0 | Dec 2026 | Swatch Matcher full color mode on beta only (HSB picker on Skin, Eye, Hair and Highlights, skin range note, picked-color share links on beta.xivdyetools.app); production builds are checked to carry none of it |
 | v5.18.6 | Dec 2026 | Swatch Matcher's Evercold notice now says the palettes stay beside a full color mode, and also shows on the Highlights sheet |
@@ -725,6 +731,7 @@
 
 | Version | Date | Highlights |
 |---------|------|------------|
+| v0.21.5 | Dec 2026 | Harmony reports the actual distance unit, cached market data keeps its original expiry, and a single directory failure no longer hides a valid World |
 | v0.21.4 | Nov 2026 | Market and character-resolution requests can continue when the edge cache fails to open and resume caching on a later operation |
 | v0.21.3 | Nov 2026 | Conditional Core 6 adoption; preserve public v1 Chara response and family-size contracts; registry/publication/consumer acceptance held |
 | v0.21.2 | Nov 2026 | Maintenance acquisition generation validates fixed game/schema pins, supports exact-request offline replay and completes review requests before output adoption; runtime tables unchanged |

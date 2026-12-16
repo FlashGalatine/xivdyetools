@@ -428,7 +428,6 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
 
   // Reverse matching state (dye/hex → closest swatch)
   private reverseDyeHex: string | null = null;
-  private reverseDyeName: string | null = null;
   /** The palette dye of the last reverse match; null for a custom color or no match. */
   private reverseDye: Dye | null = null;
   private reverseMatchedSwatches: Array<{
@@ -628,7 +627,6 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     this.priceData.clear();
     this.reverseDyeHex = null;
     this.reverseDye = null;
-    this.reverseDyeName = null;
     this.reverseMatchedSwatches = [];
 
     super.destroy();
@@ -748,7 +746,10 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
       });
     } else if (needsRematch) {
       // Re-match if maxResults or matchingMethod changed
-      if (this.selectedColor || this.pickedHex()) this.findMatchingDyes();
+      if (this.selectedColor || this.pickedHex()) {
+        this.findMatchingDyes();
+        this.updateShareButton();
+      }
       if (this.reverseDyeHex) this.performReverseMatch();
       // BUG-025 (2026-10-04 deep-dive): the selection card's sentence names
       // the closest allowed dye, and so does SEND TO for a slot pick (a grid
@@ -848,8 +849,7 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     if (findHeldSlot(this.getPaletteSlots(), dye) !== -1) return;
     this.reverseDyeHex = dye.hex;
     this.reverseDye = dye;
-    this.reverseDyeName = LanguageService.getDyeName(dye.itemID) || dye.name;
-    logger.info(`[SwatchTool] Reverse match: dye "${this.reverseDyeName}" (${dye.hex})`);
+    logger.info(`[SwatchTool] Reverse match: dye "${dye.name}" (${dye.hex})`);
     this.performReverseMatch();
     notifyPaletteSlotsChanged(this.container);
     this.revealOutsideGridPick(this.reverseSection);
@@ -872,9 +872,6 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
   private applyCustomColor(hex: string): void {
     this.reverseDyeHex = hex.startsWith('#') ? hex : `#${hex}`;
     this.reverseDye = null;
-    this.reverseDyeName = LanguageService.tInterpolate('common.customColorName', {
-      hex: this.reverseDyeHex.toUpperCase(),
-    });
     logger.info(`[SwatchTool] Reverse match: custom color ${this.reverseDyeHex}`);
     this.performReverseMatch();
     notifyPaletteSlotsChanged(this.container);
@@ -989,7 +986,7 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
    */
   private updateReverseResults(): void {
     if (!this.reverseResultsContainer || !this.reverseSection) return;
-    clearContainer(this.reverseResultsContainer);
+    this.clearRedrawnControls(this.reverseResultsContainer);
 
     const full = this.reverseDyeHex !== null && this.isFullColorActive();
     const title = this.reverseSection.querySelector('.section-title');
@@ -1054,7 +1051,11 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
       },
     });
     const sourceName = this.createElement('span', {
-      textContent: this.reverseDyeName || '',
+      textContent: this.reverseDye
+        ? LanguageService.getDyeName(this.reverseDye.itemID) || this.reverseDye.name
+        : LanguageService.tInterpolate('common.customColorName', {
+            hex: this.reverseDyeHex.toUpperCase(),
+          }),
       attributes: {
         style: `
           font-size: 14px;
@@ -1292,7 +1293,6 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     const hadDye = this.reverseDye !== null;
     this.reverseDye = null;
     this.reverseDyeHex = null;
-    this.reverseDyeName = null;
     this.reverseMatchedSwatches = [];
     this.updateReverseHighlights();
     this.updateReverseResults();
@@ -1903,7 +1903,10 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     if (!header) return;
     let group = header.querySelector<HTMLElement>('[data-swatch-mode]');
     if (!FULL_COLOR_MODE || !isFullColorCategory(this.colorCategory)) {
-      group?.remove();
+      if (group) {
+        this.releaseControlListeners(group);
+        group.remove();
+      }
       return;
     }
     if (!group) {
@@ -2081,6 +2084,20 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     this.updateShareButton();
   }
 
+  /** Partial redraws release their controls without disturbing the rest of the tool. */
+  private releaseControlListeners(root: HTMLElement): void {
+    for (const [key, { target, event, handler }] of this.listeners) {
+      if (!(target instanceof HTMLElement) || !root.contains(target)) continue;
+      target.removeEventListener(event, handler);
+      this.listeners.delete(key);
+    }
+  }
+
+  private clearRedrawnControls(container: HTMLElement): void {
+    this.releaseControlListeners(container);
+    clearContainer(container);
+  }
+
   /**
    * 10A palette rail: seven palettes with a Dark/Light range toggle for the
    * two split ones. Chips write the swatch colorSheet config (commitConfig);
@@ -2089,7 +2106,7 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
    */
   private renderPaletteRail(): void {
     if (!this.paletteRailContainer) return;
-    clearContainer(this.paletteRailContainer);
+    this.clearRedrawnControls(this.paletteRailContainer);
 
     const PALETTES: Array<{ base: string; labelKey: string; split: boolean }> = [
       { base: 'eyeColors', labelKey: 'swatch.palEye', split: false },
@@ -2363,7 +2380,7 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
   private updateSelectionCard(): void {
     const container = this.selectionCardContainer;
     if (!container) return;
-    clearContainer(container);
+    this.clearRedrawnControls(container);
 
     const ctx = this.selectionContext;
     let tag = '';
@@ -2708,7 +2725,7 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
   private updateHandoffRow(): void {
     const container = this.handoffContainer;
     if (!container) return;
-    clearContainer(container);
+    this.clearRedrawnControls(container);
 
     container.appendChild(
       this.createElement('div', {
@@ -3318,16 +3335,10 @@ export class SwatchTool extends BaseComponent implements PaletteSlotSource {
     }
 
     // Legacy hex links (pre-slot+i) still resolve by colour match
-    const sharedHexRaw = params.hex ?? params.color; // `color` accepted as legacy alias
-    if (
-      !fullColorLink &&
-      sharedIndex === null &&
-      sharedHexRaw &&
-      typeof sharedHexRaw === 'string'
-    ) {
+    if (!fullColorLink && sharedIndex === null && linkHexRaw !== undefined) {
       // Normalize hex color (add # prefix if missing). A hex the full color
       // check above already rejected (and reported) is not parsed twice.
-      const hexColor = linkHex === undefined ? ShareService.parseSharedHex(sharedHexRaw) : linkHex;
+      const hexColor = linkHex === undefined ? ShareService.parseSharedHex(linkHexRaw) : linkHex;
       if (!hexColor) return;
 
       // Ensure colors are loaded before searching

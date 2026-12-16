@@ -10,8 +10,8 @@
  * - Find closest matching FFXIV dyes to the blend
  * - Configurable number of results (3-8)
  *
- * Left Panel: Dye selection, mix settings, filters, market board
- * Right Panel: Crafting UI with slots, matched dye results grid
+ * The shared palette and settings panels control the mix.
+ * The main panel shows the crafting slots, mixing field and matching dyes.
  *
  * @module components/tools/mixer-tool
  */
@@ -25,9 +25,6 @@ import {
   roundToBandDisplay,
 } from '@xivdyetools/core';
 import { BaseComponent } from '@components/base-component';
-import { CollapsiblePanel } from '@components/collapsible-panel';
-import { DyeSelector } from '@components/dye-selector';
-import { MarketBoard } from '@components/market-board';
 import {
   ColorService,
   dyeService,
@@ -45,9 +42,7 @@ import { applyDisplayOptions } from '@services/display-options-helper';
 import { CollectionService } from '@services/collection-service';
 import { ThemeService } from '@services/theme-service';
 import { blendTwoColors } from '@services/mixer-blending-engine';
-import { setupMarketBoardListeners } from '@services/pricing-mixin';
 import { ICON_TOOL_MIXER } from '@shared/tool-icons';
-import { ICON_MARKET, ICON_PALETTE, ICON_SLIDERS } from '@shared/ui-icons';
 import { logger } from '@shared/logger';
 import { clearContainer } from '@shared/utils';
 import { makeCustomDye } from '@shared/custom-dye';
@@ -79,35 +74,12 @@ import {
 } from '@components/palette-slots';
 import type { ExportEntry } from '@shared/palette-export';
 import { ShareService } from '@services/share-service';
-import { formatGil } from '@shared/format';
 
 // ============================================================================
 // Types and Constants
 // ============================================================================
 
-export interface MixerToolOptions {
-  leftPanel: HTMLElement;
-  rightPanel: HTMLElement;
-  drawerContent?: HTMLElement | null;
-}
-
 // WEB-REF-003 FIX: MixedColorResult type imported from @services/mixer-blending-engine
-
-// WEB-REF-003 Phase 2: Shared panel builder result types
-interface DyeSelectorPanelRefs {
-  selector: DyeSelector;
-  displayContainer: HTMLElement;
-}
-
-interface SettingsSliderRefs {
-  slider: HTMLInputElement;
-  valueDisplay: HTMLElement;
-}
-
-interface MarketPanelRefs {
-  panel: CollapsiblePanel;
-  marketBoard: MarketBoard;
-}
 
 /**
  * Storage keys for Dye Mixer tool
@@ -162,8 +134,6 @@ function toMaxResults(value: unknown): number | null {
  */
 
 export class MixerTool extends BaseComponent implements PaletteSlotHost {
-  private options: MixerToolOptions;
-
   readonly paletteSlotMode = 'multi' as const;
   /** The slot the palette is aiming at (accent border), or null. */
   private paletteTarget: number | null = null;
@@ -198,27 +168,9 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
     return this.marketBoardService.getPricesView();
   }
 
-  // Child components (desktop)
-  private dyeSelector: DyeSelector | null = null;
   private dyeFiltersConfig: DyeFiltersConfig = { ...DEFAULT_DYE_FILTERS };
-  private marketBoard: MarketBoard | null = null;
-  private dyeSelectionPanel: CollapsiblePanel | null = null;
-  private settingsPanel: CollapsiblePanel | null = null;
-  private marketPanel: CollapsiblePanel | null = null;
-
-  // Child components (mobile drawer - separate instances for independent panel states)
-  private mobileDyeSelectionPanel: CollapsiblePanel | null = null;
-  private mobileSettingsPanel: CollapsiblePanel | null = null;
-  private mobileMarketPanel: CollapsiblePanel | null = null;
-  private mobileDyeSelector: DyeSelector | null = null;
-  private mobileMarketBoard: MarketBoard | null = null;
-  private mobileMaxResultsDisplay: HTMLElement | null = null;
 
   // DOM References
-  private selectedDyesContainer: HTMLElement | null = null;
-  private mobileSelectedDyesContainer: HTMLElement | null = null;
-  private maxResultsValueDisplay: HTMLElement | null = null;
-  private emptyStateContainer: HTMLElement | null = null;
   private craftingContainer: HTMLElement | null = null;
   private resultsSection: HTMLElement | null = null;
   private resultsGridContainer: HTMLElement | null = null;
@@ -234,9 +186,11 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
   // Display options (from ConfigController)
   private displayOptions: DisplayOptionsConfig = { ...DEFAULT_DISPLAY_OPTIONS };
 
-  constructor(container: HTMLElement, options: MixerToolOptions) {
+  constructor(
+    container: HTMLElement,
+    private readonly mainPanel: HTMLElement
+  ) {
     super(container);
-    this.options = options;
 
     // Initialize MarketBoardService (shared price cache)
     this.marketBoardService = MarketBoardService.getInstance();
@@ -367,303 +321,11 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
   }
 
   // ============================================================================
-  // WEB-REF-003 Phase 2: Shared Panel Builders
-  // Eliminates desktop ↔ drawer code duplication (~250 lines extracted)
-  // ============================================================================
-
-  /**
-   * Build dye selector panel content (shared by desktop and drawer)
-   * @param container Container to render into
-   * @param storageKeyPrefix Storage key prefix for component state
-   * @returns References to created selector and display container
-   */
-  private buildDyeSelectorPanel(
-    container: HTMLElement,
-    _storageKeyPrefix: string
-  ): DyeSelectorPanelRefs {
-    const dyeContainer = this.createElement('div', { className: 'space-y-3' });
-
-    // Instruction text
-    const instruction = this.createElement('p', {
-      className: 'text-sm mb-2',
-      textContent: LanguageService.t('mixer.selectDyesToBlend'),
-      attributes: { style: 'color: var(--theme-text-muted);' },
-    });
-    dyeContainer.appendChild(instruction);
-
-    // Selected dyes display
-    const displayContainer = this.createElement('div', {
-      className: 'selected-dyes-display space-y-2',
-    });
-    dyeContainer.appendChild(displayContainer);
-
-    // Dye selector component
-    const selectorContainer = this.createElement('div', { className: 'mt-3' });
-    dyeContainer.appendChild(selectorContainer);
-
-    const selector = new DyeSelector(selectorContainer, {
-      maxSelections: 3,
-      allowMultiple: true,
-      allowDuplicates: false,
-      showCategories: true,
-      showPrices: true,
-      excludeFacewear: true,
-      showFavorites: true,
-      compactMode: true,
-      hideSelectedChips: true,
-    });
-    selector.init();
-
-    // Set initial selection if dyes were loaded from storage
-    const initialDyes = this.selectedDyes.filter((d): d is Dye => d !== null);
-    if (initialDyes.length > 0) {
-      selector.setSelectedDyes(initialDyes);
-    }
-
-    container.appendChild(dyeContainer);
-    return { selector, displayContainer };
-  }
-
-  /**
-   * Render selected dyes display (shared by desktop and drawer)
-   * @param container Container to render into
-   */
-  private renderSelectedDyesDisplayInto(container: HTMLElement): void {
-    clearContainer(container);
-
-    const filledSlots = this.selectedDyes.filter((d): d is Dye => d !== null);
-
-    if (filledSlots.length === 0) {
-      // Empty state - dashed border placeholder
-      const placeholder = this.createElement('div', {
-        className: 'p-3 rounded-lg border-2 border-dashed text-center text-sm',
-        textContent: LanguageService.t('mixer.selectDyes'),
-        attributes: {
-          style: 'border-color: var(--theme-border); color: var(--theme-text-muted);',
-        },
-      });
-      container.appendChild(placeholder);
-      return;
-    }
-
-    // Display each selected dye with role label
-    const labels = [LanguageService.t('mixer.dye1'), LanguageService.t('mixer.dye2')];
-
-    for (let i = 0; i < 2; i++) {
-      const dye = this.selectedDyes[i];
-      if (!dye) continue;
-
-      const label = labels[i];
-
-      const card = this.createElement('div', {
-        className: 'flex items-center gap-3 p-3 rounded-lg',
-        attributes: { style: 'background: var(--theme-background-secondary);' },
-      });
-
-      // Color swatch
-      const swatch = this.createElement('div', {
-        className: 'w-10 h-10 rounded border',
-        attributes: {
-          style: `background: ${dye.hex}; border-color: var(--theme-border);`,
-        },
-      });
-      card.appendChild(swatch);
-
-      // Info section
-      const info = this.createElement('div', { className: 'flex-1 min-w-0' });
-
-      // Role label
-      const roleLabel = this.createElement('p', {
-        className: 'text-xs font-semibold uppercase tracking-wider',
-        textContent: label,
-        attributes: { style: 'color: var(--theme-primary);' },
-      });
-      info.appendChild(roleLabel);
-
-      // Dye name
-      const name = this.createElement('p', {
-        className: 'font-medium truncate',
-        textContent: LanguageService.getDyeName(dye.itemID) || dye.name,
-        attributes: { style: 'color: var(--theme-text);' },
-      });
-      info.appendChild(name);
-
-      // Hex and price
-      const details = this.createElement('p', {
-        className: 'text-xs number',
-        attributes: { style: 'color: var(--theme-text-muted);' },
-      });
-      let detailText = dye.hex;
-      const priceText = this.formatPrice(dye);
-      if (priceText) {
-        detailText += ` • ${priceText}`;
-      }
-      details.textContent = detailText;
-      info.appendChild(details);
-
-      card.appendChild(info);
-
-      // Remove button (only for desktop - drawer is read-only display)
-      if (container === this.selectedDyesContainer) {
-        const removeBtn = this.createElement('button', {
-          className: 'w-8 h-8 flex items-center justify-center rounded-full transition-colors',
-          textContent: '\u00D7',
-          attributes: {
-            style:
-              'background: var(--theme-card-hover); color: var(--theme-text-muted); font-size: 1.25rem;',
-            title: LanguageService.t('common.remove'),
-          },
-        });
-
-        const slotIndex = i;
-        this.on(removeBtn, 'click', () => {
-          this.handleSlotRemove(slotIndex as 0 | 1 | 2);
-        });
-
-        card.appendChild(removeBtn);
-      }
-
-      container.appendChild(card);
-    }
-  }
-
-  /**
-   * Build settings slider (shared by desktop and drawer)
-   * @param container Container to render into
-   * @returns References to created slider and value display
-   */
-  private buildSettingsSlider(container: HTMLElement): SettingsSliderRefs {
-    const settingsContainer = this.createElement('div', { className: 'space-y-4' });
-
-    // Max Results slider (3-8 range)
-    const sliderGroup = this.createElement('div');
-    const sliderLabel = this.createElement('label', {
-      className: 'flex items-center justify-between text-sm mb-2',
-    });
-
-    const labelText = this.createElement('span', {
-      textContent: LanguageService.t('mixer.maxResults'),
-      attributes: { style: 'color: var(--theme-text);' },
-    });
-
-    const valueDisplay = this.createElement('span', {
-      className: 'number',
-      textContent: String(this.maxResults),
-      attributes: { style: 'color: var(--theme-text-muted);' },
-    });
-
-    sliderLabel.appendChild(labelText);
-    sliderLabel.appendChild(valueDisplay);
-    sliderGroup.appendChild(sliderLabel);
-
-    const slider = this.createElement('input', {
-      attributes: {
-        type: 'range',
-        min: '3',
-        max: '8',
-        value: String(this.maxResults),
-        style: 'width: 100%; accent-color: var(--theme-primary);',
-      },
-    }) as HTMLInputElement;
-
-    sliderGroup.appendChild(slider);
-    settingsContainer.appendChild(sliderGroup);
-    container.appendChild(settingsContainer);
-
-    return { slider, valueDisplay };
-  }
-
-  /**
-   * Bind settings slider events (shared by desktop and drawer)
-   * Syncs both sliders when either changes
-   */
-  private bindSettingsSliderEvents(slider: HTMLInputElement, _valueDisplay: HTMLElement): void {
-    this.on(slider, 'input', () => {
-      this.maxResults = parseInt(slider.value, 10);
-      // Update both displays
-      if (this.maxResultsValueDisplay) {
-        this.maxResultsValueDisplay.textContent = String(this.maxResults);
-      }
-      if (this.mobileMaxResultsDisplay) {
-        this.mobileMaxResultsDisplay.textContent = String(this.maxResults);
-      }
-    });
-
-    this.on(slider, 'change', () => {
-      ConfigController.getInstance().setConfig('mixer', { maxResults: this.maxResults });
-      this.findMatchingDyesInternal();
-      this.renderResultsGrid();
-      if (this.showPrices) {
-        void this.fetchPricesForDisplayedDyes();
-      }
-      this.updateDrawerContent();
-    });
-  }
-
-  /**
-   * Build market board panel (shared by desktop and drawer)
-   * @param container Container to render into
-   * @param storageKey Storage key for panel collapse state
-   * @returns References to created panel and market board
-   */
-  private buildMarketPanel(container: HTMLElement, storageKey: string): MarketPanelRefs {
-    const panel = new CollapsiblePanel(container, {
-      title: LanguageService.t('marketBoard.title'),
-      storageKey,
-      defaultOpen: false,
-      icon: ICON_MARKET,
-    });
-    panel.init();
-
-    const marketContent = this.createElement('div');
-    const marketBoard = new MarketBoard(marketContent);
-    marketBoard.init();
-
-    // Set up market board event listeners using shared utility
-    setupMarketBoardListeners(
-      marketContent,
-      () => this.showPrices,
-      () => this.fetchPricesForDisplayedDyes(),
-      {
-        onPricesToggled: () => {
-          if (this.showPrices) {
-            void this.fetchPricesForDisplayedDyes();
-          } else {
-            this.renderResultsGrid();
-          }
-        },
-        onServerChanged: () => {
-          this.renderResultsGrid();
-          if (this.showPrices && this.matchedResults.length > 0) {
-            void this.fetchPricesForDisplayedDyes();
-          }
-        },
-      }
-    );
-
-    panel.setContent(marketContent);
-    return { panel, marketBoard };
-  }
-
-  // ============================================================================
   // Lifecycle Methods
   // ============================================================================
 
   renderContent(): void {
-    // In V4 mode, leftPanel and rightPanel are the same element.
-    // Skip renderLeftPanel to avoid creating a DyeSelector that gets
-    // immediately destroyed by renderRightPanel (which clears the container).
-    // V4 uses ConfigSidebar for settings and Color Palette drawer for dye selection.
-    const isV4Mode = this.options.leftPanel === this.options.rightPanel;
-    if (!isV4Mode) {
-      this.renderLeftPanel();
-    }
-    this.renderRightPanel();
-
-    if (this.options.drawerContent) {
-      this.renderDrawerContent();
-    }
-
+    this.renderMainPanel();
     this.element = this.container;
   }
 
@@ -810,13 +472,9 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
     // A link naming one dye twice (or A over a stored B) keeps only slot A
     this.dropDuplicateB();
 
-    // If we loaded dyes, save to storage and update selectors
+    // Save loaded dyes and restore the blend when both slots are filled.
     if (this.selectedDyes[0] || this.selectedDyes[1]) {
       this.saveSelectedDyes();
-      const selectedDyes = this.selectedDyes.filter((d): d is Dye => d !== null);
-      this.dyeSelector?.setSelectedDyes(selectedDyes);
-      this.mobileDyeSelector?.setSelectedDyes(selectedDyes);
-      this.updateSelectedDyesDisplay();
 
       // Recalculate blend if at least 2 dyes
       if (this.selectedDyes[0] && this.selectedDyes[1]) {
@@ -831,20 +489,6 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
   }
 
   destroy(): void {
-    // Destroy desktop components
-    this.dyeSelector?.destroy();
-    this.marketBoard?.destroy();
-    this.dyeSelectionPanel?.destroy();
-    this.settingsPanel?.destroy();
-    this.marketPanel?.destroy();
-
-    // Destroy mobile drawer components
-    this.mobileDyeSelector?.destroy();
-    this.mobileMarketBoard?.destroy();
-    this.mobileDyeSelectionPanel?.destroy();
-    this.mobileSettingsPanel?.destroy();
-    this.mobileMarketPanel?.destroy();
-
     this.selectedDyes = [null, null, null];
     this.matchedResults = [];
     this.spreadChip = null;
@@ -871,10 +515,6 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
     StorageService.removeItem(STORAGE_KEYS.selectedDyes);
     logger.info('[MixerTool] All dyes cleared');
 
-    // Update dye selectors
-    this.dyeSelector?.setSelectedDyes([]);
-    this.mobileDyeSelector?.setSelectedDyes([]);
-
     // Clear results grid
     if (this.resultsGridContainer) {
       clearContainer(this.resultsGridContainer);
@@ -883,7 +523,6 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
     // Update UI to show empty slots with plus signs
     this.showEmptyState(true);
     this.updateCraftingUI();
-    this.updateDrawerContent();
     notifyPaletteSlotsChanged(this.container);
   }
 
@@ -917,7 +556,8 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
 
   removeDyeAt(index: number): void {
     if (index !== 0 && index !== 1) return;
-    this.handleSlotRemove(index);
+    this.selectedDyes[index] = null;
+    this.commitSlots();
   }
 
   setPaletteTarget(index: number | null): void {
@@ -956,14 +596,8 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
     }
     this.selectedDyes[2] = null;
 
-    // Update selectors
-    const selectedDyes = this.selectedDyes.filter((d): d is Dye => d !== null);
-    this.dyeSelector?.setSelectedDyes(selectedDyes);
-    this.mobileDyeSelector?.setSelectedDyes(selectedDyes);
-
     // Save and update
     this.saveSelectedDyes();
-    this.updateSelectedDyesDisplay();
 
     // Calculate the blend once both slots of the pair are filled
     if (this.selectedDyes[0] && this.selectedDyes[1]) {
@@ -980,7 +614,6 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
       this.updateCraftingUI();
     }
 
-    this.updateDrawerContent();
     notifyPaletteSlotsChanged(this.container);
     logger.info(`[MixerTool] Selected dye from palette: ${dye.name}`);
   }
@@ -1046,14 +679,6 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
       this.maxResults = maxResults;
       needsUpdate = true;
       logger.info(`[MixerTool] setConfig: maxResults -> ${maxResults}`);
-
-      // Update slider displays
-      if (this.maxResultsValueDisplay) {
-        this.maxResultsValueDisplay.textContent = String(this.maxResults);
-      }
-      if (this.mobileMaxResultsDisplay) {
-        this.mobileMaxResultsDisplay.textContent = String(this.maxResults);
-      }
     }
 
     // Handle mixing mode changes
@@ -1134,129 +759,9 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
     }
   }
 
-  // ============================================================================
-  // Left Panel Rendering
-  // ============================================================================
-
-  private renderLeftPanel(): void {
-    const left = this.options.leftPanel;
-    clearContainer(left);
-
-    // Section 1: Dye Selection
-    const dyeSelectionContainer = this.createElement('div');
-    left.appendChild(dyeSelectionContainer);
-    this.dyeSelectionPanel = new CollapsiblePanel(dyeSelectionContainer, {
-      title: LanguageService.t('mixer.dyeSelection'),
-      storageKey: 'v4_mixer_dye_selection_panel',
-      defaultOpen: true,
-      icon: ICON_PALETTE,
-    });
-    this.dyeSelectionPanel.init();
-    const dyeSelectionContent = this.createElement('div', { className: 'p-4' });
-    this.renderDyeSelector(dyeSelectionContent);
-    this.dyeSelectionPanel.setContent(dyeSelectionContent);
-
-    // Section 2: Mix Settings
-    const settingsContainer = this.createElement('div');
-    left.appendChild(settingsContainer);
-    this.settingsPanel = new CollapsiblePanel(settingsContainer, {
-      title: LanguageService.t('mixer.mixSettings'),
-      storageKey: 'v4_mixer_settings_panel',
-      defaultOpen: true,
-      icon: ICON_SLIDERS,
-    });
-    this.settingsPanel.init();
-    const settingsContent = this.createElement('div', { className: 'p-4' });
-    this.renderSettings(settingsContent);
-    this.settingsPanel.setContent(settingsContent);
-
-    // Section 3: Market Board (collapsible)
-    // WEB-REF-003 Phase 2: Refactored to use shared builder
-    const marketContainer = this.createElement('div');
-    left.appendChild(marketContainer);
-    const marketRefs = this.buildMarketPanel(marketContainer, 'v4_mixer_market');
-    this.marketPanel = marketRefs.panel;
-    this.marketBoard = marketRefs.marketBoard;
-  }
-
-  /**
-   * Render dye selector section
-   * WEB-REF-003 Phase 2: Refactored to use shared builder
-   */
-  private renderDyeSelector(container: HTMLElement): void {
-    const refs = this.buildDyeSelectorPanel(container, 'v4_mixer');
-
-    // Store references
-    this.dyeSelector = refs.selector;
-    this.selectedDyesContainer = refs.displayContainer;
-
-    // Render initial display
-    this.renderSelectedDyesDisplayInto(refs.displayContainer);
-
-    // Listen for selection changes
-    refs.selector.getElement()?.parentElement?.addEventListener('selection-changed', () => {
-      const selectedDyes = refs.selector.getSelectedDyes();
-      this.handleDyeSelection(selectedDyes);
-    });
-  }
-
-  /**
-   * Handle dye selection from DyeSelector
-   */
-  private handleDyeSelection(dyes: Dye[]): void {
-    // Update selectedDyes array (two-dye mixer)
-    this.selectedDyes = [dyes[0] ?? null, dyes[1] ?? null, null];
-
-    this.saveSelectedDyes();
-    this.updateSelectedDyesDisplay();
-
-    // Calculate the blend once both slots of the pair are filled
-    if (this.selectedDyes[0] && this.selectedDyes[1]) {
-      const hexColors = this.selectedDyes.filter((d): d is Dye => d !== null).map((d) => d.hex);
-      this.blendedColor = this.blendColorsInternal(hexColors);
-      this.findMatchingDyesInternal();
-      this.showEmptyState(false);
-      this.updateCraftingUI();
-      this.renderResultsGrid();
-      if (this.showPrices) {
-        void this.fetchPricesForDisplayedDyes();
-      }
-    } else {
-      this.blendedColor = null;
-      this.matchedResults = [];
-      this.showEmptyState(true);
-      this.updateCraftingUI();
-    }
-
-    this.updateDrawerContent();
-    notifyPaletteSlotsChanged(this.container);
-  }
-
-  /**
-   * Update the selected dyes display with Dye 1/Dye 2 labels and remove buttons
-   * WEB-REF-003 Phase 2: Refactored to use shared method
-   */
-  private updateSelectedDyesDisplay(): void {
-    if (!this.selectedDyesContainer) return;
-    this.renderSelectedDyesDisplayInto(this.selectedDyesContainer);
-  }
-
-  /**
-   * Handle removing a dye from a slot
-   */
-  private handleSlotRemove(index: 0 | 1 | 2): void {
-    this.selectedDyes[index] = null;
-    this.commitSlots();
-  }
-
   /** Persist and redraw after the slots changed in place (remove, place). */
   private commitSlots(): void {
     this.saveSelectedDyes();
-
-    // Update DyeSelector
-    const remainingDyes = this.selectedDyes.filter((d): d is Dye => d !== null);
-    this.dyeSelector?.setSelectedDyes(remainingDyes);
-    this.mobileDyeSelector?.setSelectedDyes(remainingDyes);
 
     // Recalculate blend if at least 2 dyes remain
     if (this.selectedDyes[0] && this.selectedDyes[1]) {
@@ -1273,26 +778,10 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
       this.showEmptyState(true);
     }
 
-    this.updateSelectedDyesDisplay();
     this.updateCraftingUI();
     this.renderResultsGrid();
-    this.updateDrawerContent();
     notifyPaletteSlotsChanged(this.container);
   }
-
-  /**
-   * Render mix settings (maxResults slider)
-   * WEB-REF-003 Phase 2: Refactored to use shared builder
-   */
-  private renderSettings(container: HTMLElement): void {
-    const refs = this.buildSettingsSlider(container);
-    this.maxResultsValueDisplay = refs.valueDisplay;
-    this.bindSettingsSliderEvents(refs.slider, refs.valueDisplay);
-  }
-
-  // ============================================================================
-  // Right Panel Rendering
-  // ============================================================================
 
   /**
    * 5C Mixing field: six model rows × five ratio columns, thirty real
@@ -1572,16 +1061,13 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
     ToastService.success(LanguageService.t('palette.saveSuccess'));
   }
 
-  private renderRightPanel(): void {
-    const right = this.options.rightPanel;
-    // In V4, leftPanel and rightPanel are the same element.
-    // Clear to remove leftPanel content (V4 uses ConfigSidebar instead).
-    clearContainer(right);
+  private renderMainPanel(): void {
+    clearContainer(this.mainPanel);
 
     // The shell owns scrolling; let this panel grow with the full mixer content.
     // The side padding gives way before the field has to change form. It's a percentage
     // because a side panel changes the pane's width with no window resize.
-    right.setAttribute(
+    this.mainPanel.setAttribute(
       'style',
       `
       display: flex;
@@ -1614,7 +1100,7 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
         .mixer-field-cell { justify-content: center; padding: 2px 0; }
       }
     `;
-    right.appendChild(styles);
+    this.mainPanel.appendChild(styles);
 
     // Content wrapper with max-width to prevent over-expansion on ultrawide monitors
     const contentWrapper = this.createElement('div', {
@@ -1623,13 +1109,6 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
           'max-width: 1200px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 32px;',
       },
     });
-
-    // Empty state (hidden - replaced by crafting UI with empty slots)
-    this.emptyStateContainer = this.createElement('div', {
-      attributes: { style: 'display: none; width: 100%; justify-content: center;' },
-    });
-    this.renderEmptyState();
-    contentWrapper.appendChild(this.emptyStateContainer);
 
     // Crafting UI section (shown by default with empty slots)
     this.craftingContainer = this.createElement('div', {
@@ -1708,27 +1187,7 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
     this.resultsSection.appendChild(this.resultsGridContainer);
     contentWrapper.appendChild(this.resultsSection);
 
-    right.appendChild(contentWrapper);
-  }
-
-  /**
-   * Render empty state
-   */
-  private renderEmptyState(): void {
-    if (!this.emptyStateContainer) return;
-    clearContainer(this.emptyStateContainer);
-
-    // Shared empty-state treatment — see v4-layout.ts for the injected rules.
-    const empty = this.createElement('div', {
-      className: 'v5-empty-state',
-    });
-
-    empty.innerHTML = `
-      <div class="v5-empty-state-icon" aria-hidden="true">${ICON_TOOL_MIXER}</div>
-      <p class="v5-empty-state-text">${LanguageService.t('mixer.selectTwoDyesToMix')}</p>
-    `;
-
-    this.emptyStateContainer.appendChild(empty);
+    this.mainPanel.appendChild(contentWrapper);
   }
 
   /**
@@ -2065,11 +1524,6 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
    * Show/hide empty state
    */
   private showEmptyState(show: boolean): void {
-    // Hide old icon+text empty state (replaced by slots with plus signs)
-    if (this.emptyStateContainer) {
-      this.emptyStateContainer.style.display = 'none';
-    }
-
     // Always show crafting UI (slots visible with "+" when empty)
     if (this.craftingContainer) {
       this.craftingContainer.style.display = 'block';
@@ -2265,109 +1719,8 @@ export class MixerTool extends BaseComponent implements PaletteSlotHost {
   }
 
   // ============================================================================
-  // Mobile Drawer
-  // ============================================================================
-
-  /**
-   * Render mobile drawer content
-   * WEB-REF-003 Phase 2: Refactored to use shared builders
-   */
-  private renderDrawerContent(): void {
-    const drawer = this.options.drawerContent;
-    if (!drawer) return;
-
-    // Preserve any existing nav
-    const existingNav = drawer.querySelector('[data-drawer-nav]');
-    clearContainer(drawer);
-    if (existingNav) {
-      drawer.appendChild(existingNav);
-    }
-
-    // Section 1: Dye Selection - uses shared builder
-    const dyeSelectionContainer = this.createElement('div');
-    drawer.appendChild(dyeSelectionContainer);
-    this.mobileDyeSelectionPanel = new CollapsiblePanel(dyeSelectionContainer, {
-      title: LanguageService.t('mixer.dyeSelection'),
-      storageKey: 'v4_mixer_mobile_dye_selection_panel',
-      defaultOpen: true,
-      icon: ICON_PALETTE,
-    });
-    this.mobileDyeSelectionPanel.init();
-    const mobileDyeSelectionContent = this.createElement('div', { className: 'p-4' });
-    const dyeRefs = this.buildDyeSelectorPanel(mobileDyeSelectionContent, 'v4_mixer_mobile');
-    this.mobileDyeSelector = dyeRefs.selector;
-    this.mobileSelectedDyesContainer = dyeRefs.displayContainer;
-    this.renderSelectedDyesDisplayInto(dyeRefs.displayContainer);
-
-    // Listen for selection changes - sync with desktop
-    dyeRefs.selector.getElement()?.parentElement?.addEventListener('selection-changed', () => {
-      const selectedDyes = dyeRefs.selector.getSelectedDyes();
-      this.handleDyeSelection(selectedDyes);
-      this.dyeSelector?.setSelectedDyes(selectedDyes);
-    });
-
-    this.mobileDyeSelectionPanel.setContent(mobileDyeSelectionContent);
-
-    // Section 2: Mix Settings - uses shared builder
-    const settingsContainer = this.createElement('div');
-    drawer.appendChild(settingsContainer);
-    this.mobileSettingsPanel = new CollapsiblePanel(settingsContainer, {
-      title: LanguageService.t('mixer.mixSettings'),
-      storageKey: 'v4_mixer_mobile_settings_panel',
-      defaultOpen: true,
-      icon: ICON_SLIDERS,
-    });
-    this.mobileSettingsPanel.init();
-    const mobileSettingsContent = this.createElement('div', { className: 'p-4' });
-    const settingsRefs = this.buildSettingsSlider(mobileSettingsContent);
-    this.mobileMaxResultsDisplay = settingsRefs.valueDisplay;
-    this.bindSettingsSliderEvents(settingsRefs.slider, settingsRefs.valueDisplay);
-    this.mobileSettingsPanel.setContent(mobileSettingsContent);
-
-    // Section 3: Market Board - uses shared builder
-    const marketContainer = this.createElement('div');
-    drawer.appendChild(marketContainer);
-    const marketRefs = this.buildMarketPanel(marketContainer, 'v4_mixer_mobile_market');
-    this.mobileMarketPanel = marketRefs.panel;
-    this.mobileMarketBoard = marketRefs.marketBoard;
-  }
-
-  // WEB-REF-003 Phase 2: renderMobileDyeSelector, updateMobileSelectedDyesDisplay,
-  // and renderMobileSettings removed - now using shared builders in renderDrawerContent
-
-  /**
-   * Update drawer content (called when state changes)
-   * WEB-REF-003 Phase 2: Uses shared method for display update
-   */
-  private updateDrawerContent(): void {
-    // Update mobile selected dyes display using shared method
-    if (this.mobileSelectedDyesContainer) {
-      this.renderSelectedDyesDisplayInto(this.mobileSelectedDyesContainer);
-    }
-
-    // Sync mobile DyeSelector with desktop
-    const selectedDyes = this.selectedDyes.filter((d): d is Dye => d !== null);
-    this.mobileDyeSelector?.setSelectedDyes(selectedDyes);
-
-    // Sync slider
-    if (this.mobileMaxResultsDisplay) {
-      this.mobileMaxResultsDisplay.textContent = String(this.maxResults);
-    }
-  }
-
-  // ============================================================================
   // Utilities
   // ============================================================================
-
-  /**
-   * Format price for display
-   */
-  private formatPrice(dye: Dye): string | null {
-    if (!this.showPrices) return null;
-    const price = this.priceData.get(dye.itemID);
-    if (!price?.currentMinPrice) return null;
-    return formatGil(price.currentMinPrice);
-  }
 
   /**
    * Fetch prices for displayed dyes

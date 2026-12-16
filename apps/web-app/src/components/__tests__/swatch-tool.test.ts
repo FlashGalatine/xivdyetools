@@ -1204,6 +1204,37 @@ describe('SwatchTool', () => {
 
       expect(() => tool!.selectCustomColor('')).not.toThrow();
     });
+
+    it.each(['dye', 'custom'] as const)(
+      'redraws a %s source label in both directions on a language change',
+      async (source) => {
+        let locale = 'en';
+        vi.spyOn(LanguageService, 'getDyeName').mockImplementation((id) => `${locale}:dye:${id}`);
+        const interpolate = LanguageService.tInterpolate;
+        vi.spyOn(LanguageService, 'tInterpolate').mockImplementation((key, params) =>
+          key === 'common.customColorName'
+            ? `${locale}:custom:${params.hex}`
+            : interpolate(key, params)
+        );
+        tool = mount();
+        await flush();
+        const switchLocale = vi.mocked(LanguageService.subscribe).mock.calls.at(-1)![0];
+        if (source === 'dye') tool.selectDye(dye);
+        else tool.selectCustomColor('A0C0E0');
+        const label = source === 'dye' ? 'dye:5729' : 'custom:#A0C0E0';
+        expect(rightPanel.textContent).toContain(`en:${label}`);
+
+        locale = 'ja';
+        switchLocale('ja');
+        expect(rightPanel.textContent).toContain(`ja:${label}`);
+        expect(rightPanel.textContent).not.toContain(`en:${label}`);
+
+        locale = 'en';
+        switchLocale('en');
+        expect(rightPanel.textContent).toContain(`en:${label}`);
+        expect(rightPanel.textContent).not.toContain(`ja:${label}`);
+      }
+    );
   });
 
   describe('the loaded .chara file', () => {
@@ -2083,6 +2114,27 @@ describe('SwatchTool', () => {
   });
 
   describe('lifecycle under interaction', () => {
+    it('releases controls that are replaced by palette and selection redraws', async () => {
+      tool = mount();
+      await flush();
+      mockCharaFindClosestDyes.mockReturnValue([{ dye: mockDyes[0], distance: 2 }]);
+      cells()[0].click();
+      const listenerCount = tool.getDebugInfo().listeners;
+
+      for (let visit = 0; visit < 3; visit++) {
+        railChip('swatch.palTattoo').click();
+        await flush();
+        cells()[0].click();
+        railChip('swatch.palEye').click();
+        await flush();
+        cells()[0].click();
+      }
+
+      expect(tool.getDebugInfo().listeners).toBe(listenerCount);
+      expect(outlined()).toEqual([cells()[0]]);
+      expect(handoffChips()[0].disabled).toBe(false);
+    });
+
     it('tears down cleanly after configuration and selection', async () => {
       tool = mount();
       tool.setConfig({ race: 'Highlander', gender: 'Female', colorSheet: 'hairColors' });
