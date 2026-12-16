@@ -228,10 +228,24 @@ function bindMobilePanels(shell: V4LayoutShell): void {
   shell.addEventListener('mobile-panel-change', ((event: CustomEvent) => {
     const panel = event.detail.panel;
     if (panel) {
-      panelEntry = { base: location.href, current: location.href, closing: false };
       if (!history.state?.mobilePanel) {
-        history.pushState({ ...history.state, toolId: shell.activeTool, mobilePanel: panel }, '');
+        // A pick can consume a share parameter before a reload. Keep the URL
+        // of the entry beneath the panel so Back can still recognize it.
+        history.pushState(
+          {
+            ...history.state,
+            toolId: shell.activeTool,
+            mobilePanel: panel,
+            mobilePanelBase: location.href,
+          },
+          ''
+        );
       }
+      panelEntry = {
+        base: history.state.mobilePanelBase ?? location.href,
+        current: location.href,
+        closing: false,
+      };
     } else if (panelEntry && history.state?.mobilePanel) {
       panelEntry.current = location.href;
       panelEntry.closing = true;
@@ -253,21 +267,31 @@ function bindMobilePanels(shell: V4LayoutShell): void {
   });
 }
 
+// Reload and Forward both restore a browsing panel, never a replacement target.
+function restorePanelFromHistory(shell: V4LayoutShell): boolean {
+  const state = history.state;
+  if (!state?.mobilePanel) return false;
+  if (state.toolId === shell.activeTool && shell.restoreMobilePanel(state.mobilePanel)) return true;
+
+  // The tool or viewport may no longer support this overlay. Preserve the
+  // route and any tool-specific state without navigating away on startup.
+  const route = { ...state };
+  delete route.mobilePanel;
+  delete route.mobilePanelBase;
+  history.replaceState(route, '');
+  return false;
+}
+
 // Run before any route subscriber can reapply a consumed share parameter.
 // Window-level popstate listeners alone do not guarantee that ordering.
 function handlePanelTraversal(event: PopStateEvent): boolean {
   const entry = panelEntry;
   panelEntry = undefined;
   if (!layoutElement) return false;
-  if (event.state?.mobilePanel) {
-    // Forward restores a browsing panel, never a stale replacement target.
-    return (
-      event.state.toolId === layoutElement.activeTool &&
-      layoutElement.restoreMobilePanel(event.state.mobilePanel)
-    );
-  }
-  if (entry?.base !== location.href) return false;
-  if (entry.current !== entry.base) history.replaceState(event.state, '', entry.current);
+  if (event.state?.mobilePanel) return restorePanelFromHistory(layoutElement);
+  // After a Back/Forward cycle the underlying URL may already be clean.
+  if (!entry || (entry.base !== location.href && entry.current !== location.href)) return false;
+  if (entry.current !== location.href) history.replaceState(event.state, '', entry.current);
   if (!entry.closing) layoutElement.dismissMobilePanel();
   return true;
 }
@@ -526,6 +550,10 @@ export async function initializeV4Layout(container: HTMLElement): Promise<void> 
   // Wait for V4LayoutShell to complete its initial Lit render
   // This ensures the shadow DOM is available before we query for content container
   await layoutElement.updateComplete;
+
+  // A reload keeps the history entry but does not fire popstate. Wait for
+  // the shell to apply its initial tool and mobile layout before restoring.
+  restorePanelFromHistory(layoutElement);
 
   // Shared rules for every tool's card grid and empty state. Injected once
   // into the shell's shadow root — tool containers only carry the class.

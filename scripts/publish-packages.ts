@@ -8,7 +8,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -93,6 +101,83 @@ function sourceManifest(root: string, name: string): JsonObject {
   );
   return manifest;
 }
+
+// The batch publishes under npm's default tag. Leave backports and versions
+// outside the normal stable release sequence to an explicit maintainer decision.
+function isNewerStable(version: string, latest: string): boolean {
+  const stable = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+  if (!stable.test(version) || !stable.test(latest)) return false;
+  const local = version.split('.').map(Number);
+  const remote = latest.split('.').map(Number);
+  if (![...local, ...remote].every(Number.isSafeInteger)) return false;
+  const first = local.findIndex((value, i) => value !== remote[i]);
+  return first !== -1 && local[first] > remote[first];
+}
+
+/** Read the registry's version map once per package. A missing package,
+ * failed read or inconsistent record cannot establish an unpublished version. */
+async function isPublishCandidate(
+  name: string,
+  version: string,
+  request: typeof fetch,
+): Promise<boolean> {
+  const response = await request(REGISTRY + encodeURIComponent(name), {
+    signal: AbortSignal.timeout(30_000),
+    redirect: 'error',
+  });
+  if (response.status !== 200) throw new Error(`npm registry returned HTTP ${response.status}`);
+  const metadata = object(await response.json());
+  assert.ok(metadata.name === name && !metadata.error, 'invalid npm package identity');
+  const versions = object(metadata.versions);
+  const tags = object(metadata['dist-tags']);
+  const latest = tags.latest;
+  assert.ok(typeof latest === 'string', 'missing npm latest tag');
+
+  function checkRecord(key: string): void {
+    const record = object(versions[key]);
+    assert.ok(record.name === name && record.version === key, 'inconsistent npm version record');
+  }
+  for (const target of Object.values(tags)) {
+    assert.ok(typeof target === 'string' && Object.hasOwn(versions, target), 'invalid npm tag');
+    checkRecord(target);
+  }
+  if (Object.hasOwn(versions, version)) {
+    checkRecord(version);
+    return false;
+  }
+  // A removed version can remain in the publication history and cannot be reused.
+  const history = object(metadata.time);
+  assert.ok(typeof history[latest] === 'string', 'incomplete npm publication history');
+  if (Object.hasOwn(history, version)) {
+    throw new Error('version already appears in npm publication history');
+  }
+  if (!isNewerStable(version, latest)) {
+    throw new Error(
+      'review the release line and dist-tag before selecting this package explicitly',
+    );
+  }
+  return true;
+}
+
+export async function detectPackages(
+  sourceRoot: string,
+  requested: string,
+  request: typeof fetch = fetch,
+): Promise<string[]> {
+  if (requested !== 'all-modified') return ordered([requested]);
+  const selected: string[] = [];
+  for (const name of TIER_ORDER) {
+    const version = sourceManifest(sourceRoot, name).version as string;
+    try {
+      if (await isPublishCandidate(name, version, request)) selected.push(name);
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : 'registry error';
+      throw new Error(`Could not verify ${name}@${version} on npm: ${reason}`, { cause });
+    }
+  }
+  return selected;
+}
+
 function entry(root: string, artifactRoot: string, name: string): ReleaseEntry {
   const source = sourceManifest(root, name);
   const filename = `${name.slice('@xivdyetools/'.length)}.tgz`;
@@ -404,6 +489,21 @@ export async function publishRelease(
 }
 
 async function main(): Promise<void> {
+  const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  if (process.argv[2] === 'detect') {
+    const output = process.env.GITHUB_OUTPUT;
+    assert.ok(output, 'missing GITHUB_OUTPUT');
+    const packages = await detectPackages(sourceRoot, process.env.REQUESTED_PACKAGE ?? '');
+    // Emit no partial list if a later registry check fails.
+    appendFileSync(output, `packages=${JSON.stringify(packages)}\ncount=${packages.length}\n`);
+    console.log(
+      packages.length
+        ? `Selected packages: ${packages.join(', ')}`
+        : 'No packages need publishing.',
+    );
+    return;
+  }
+
   const identity: Identity = {
     repository: process.env.GITHUB_REPOSITORY ?? '',
     sha: process.env.GITHUB_SHA ?? '',
@@ -415,7 +515,7 @@ async function main(): Promise<void> {
   assert.match(identity.runId, /^\d+$/);
   assert.match(identity.runAttempt, /^\d+$/);
   const options: ReleaseOptions = {
-    sourceRoot: resolve(dirname(fileURLToPath(import.meta.url)), '..'),
+    sourceRoot,
     artifactRoot: resolve(process.argv[3] ?? ''),
     selected: JSON.parse(process.env.PACKAGES_JSON ?? 'null'),
     identity,
@@ -426,7 +526,8 @@ async function main(): Promise<void> {
     const result = await publishRelease(options);
     console.log(JSON.stringify(result));
     if (result.failed.length || result.skipped.length) process.exitCode = 1;
-  } else throw new Error('Usage: publish-packages.ts <manifest|publish> <artifact-directory>');
+  } else
+    throw new Error('Usage: publish-packages.ts detect | <manifest|publish> <artifact-directory>');
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main().catch((error: unknown) => {
