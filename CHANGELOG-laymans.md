@@ -34,6 +34,28 @@ Rules:
   entry is ever rendered, so the file's own size never enters into it.)
 -->
 
+## [5.17.0] - 2026-12-16
+
+### Picking dyes on your phone
+- On narrow phones in portrait mode, the web app’s dye palette opens from the bottom. Swipe down on its title or tap the larger close button.
+- Turn your phone sideways to see swatches beside search and filters in the web app. Swipe right on the palette title or left on the Options title to close the panel.
+
+### Community Presets
+- If you submit a duplicate preset from your phone, the web app closes Options and shows the matching preset. Tap Back once to return to the gallery.
+- If you skip a dye slot in `/preset edit`, the Discord bot tells you which slot to fill first and leaves your preset unchanged.
+
+### Swatch Matcher and Palette Extractor
+- Links you share from the web app’s Swatch Matcher now keep your latest matching method and result count. Older links with all-numeric hex colors work again.
+- When you switch languages in the web app, the name above your reverse match updates right away. The Korean and Chinese hair and skin headings now match the game.
+- If you replace or clear an image while it’s loading, the web app’s Palette Extractor won’t bring the old image back.
+
+### Market prices and color matching
+- The market API can still find your World or data center when one directory is down. Cached prices keep their original expiration time.
+- The Harmony API now reports the distance unit it used to rank dye matches, including on the OKLCH Lightness wheel.
+
+### Privacy and Terms
+- The web app’s privacy guide explains how we count link previews when browser analytics are off. We also clarified the wording on account recovery and liability in the translated web app and Discord bot policies.
+
 ## [5.16.0] - 2026-12-14
 
 ### Easier navigation on phones
