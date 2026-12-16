@@ -462,6 +462,8 @@ export interface FailedNotificationSummary {
   type: string | null;
   preset_id: string | null;
   moderation_status?: string;
+  /** The revision captured for this delivery, when the stored record has one. */
+  content_revision?: number;
   error: string;
   attempts: number;
   created_at: string;
@@ -484,8 +486,8 @@ interface FailedNotificationRow {
  * Handles both shapes on purpose. Rows written before FINDING-017 hold the
  * whole notification (`{ type, preset: { id, name, author_discord_id, … } }`)
  * and live in production until they age out of the retention window above —
- * reading `$.preset.id` keeps them useful while making sure the listing serves
- * the id and nothing else. A payload that will not parse at all still yields a
+ * the listing reads only the preset id, moderation status and stored revision
+ * from either shape. A payload that will not parse at all still yields a
  * usable row: the error, the attempts and the timestamps are the columns.
  */
 function summarizeFailedNotification(row: FailedNotificationRow): FailedNotificationSummary {
@@ -520,6 +522,11 @@ function summarizeFailedNotification(row: FailedNotificationRow): FailedNotifica
 
   const moderationStatus = record.moderation_status ?? legacyPreset?.moderation_status;
   if (typeof moderationStatus === 'string') summary.moderation_status = moderationStatus;
+
+  const contentRevision = record.content_revision ?? legacyPreset?.content_revision;
+  if (typeof contentRevision === 'number' && Number.isSafeInteger(contentRevision) && contentRevision >= 0) {
+    summary.content_revision = contentRevision;
+  }
 
   return summary;
 }

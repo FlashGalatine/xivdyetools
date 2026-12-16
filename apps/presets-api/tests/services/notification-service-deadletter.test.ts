@@ -361,6 +361,7 @@ describe('dead-letter queue (FINDING-017)', () => {
                             author_name: 'Author Displayname',
                             author_discord_id: '123456789012345678',
                             moderation_status: 'clean',
+                            content_revision: 0,
                         },
                     }),
                     error: 'timeout',
@@ -374,6 +375,7 @@ describe('dead-letter queue (FINDING-017)', () => {
 
             expect(rows[0].preset_id).toBe('preset-legacy');
             expect(rows[0].type).toBe('submission');
+            expect(rows[0].content_revision).toBe(0);
             const serialised = JSON.stringify(rows);
             expect(serialised).not.toContain('author_discord_id');
             expect(serialised).not.toContain('123456789012345678');

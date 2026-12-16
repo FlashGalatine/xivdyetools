@@ -9,7 +9,7 @@
  * feature. The footer says Done, not Cancel: there is no revert and never
  * was.
  *
- * 5.0 fixed decision: Light and Dark only.
+ * The device option previews both palettes in the same three bands.
  *
  * @module components/v4/theme-modal
  */
@@ -18,7 +18,7 @@ import { ModalService } from '@services/modal-service';
 import { ThemeService } from '@services/theme-service';
 import { LanguageService } from '@services/language-service';
 import { switchTheme } from '@services/theme-switch';
-import type { ThemeName } from '@shared/types';
+import type { ThemePreference } from '@shared/types';
 
 // ============================================================================
 // Theme Modal Class
@@ -29,7 +29,6 @@ import type { ThemeName } from '@shared/types';
  */
 class ThemeModal {
   private modalId: string | null = null;
-  private currentTheme: ThemeName = 'standard-light';
   private themeUnsubscribe: (() => void) | null = null;
 
   /**
@@ -38,8 +37,8 @@ class ThemeModal {
   show(): void {
     if (this.modalId) return; // Already showing
 
-    this.currentTheme = ThemeService.getCurrentTheme();
     const content = this.createContent();
+    this.updateSelectedTheme(content);
 
     this.modalId = ModalService.show({
       type: 'custom',
@@ -57,9 +56,8 @@ class ThemeModal {
     });
 
     // Subscribe to theme changes to update UI
-    this.themeUnsubscribe = ThemeService.subscribe((theme) => {
-      this.currentTheme = theme;
-      this.updateSelectedTheme();
+    this.themeUnsubscribe = ThemeService.subscribe(() => {
+      this.updateSelectedTheme(content);
     });
   }
 
@@ -77,14 +75,11 @@ class ThemeModal {
   /**
    * Update the selected theme in the UI
    */
-  private updateSelectedTheme(): void {
-    const container = document.querySelector('.theme-modal-content');
-    if (!container) return;
-
+  private updateSelectedTheme(container: HTMLElement): void {
+    const preference = ThemeService.getPreference();
     const buttons = container.querySelectorAll<HTMLButtonElement>('[data-theme]');
     buttons.forEach((btn) => {
-      const themeName = btn.getAttribute('data-theme') as ThemeName;
-      const isSelected = themeName === this.currentTheme;
+      const isSelected = btn.dataset.theme === preference;
 
       btn.setAttribute('aria-selected', String(isSelected));
       btn.style.borderColor = isSelected ? 'var(--theme-primary)' : 'var(--theme-border)';
@@ -113,48 +108,45 @@ class ThemeModal {
     list.setAttribute('role', 'listbox');
     list.setAttribute('aria-label', LanguageService.t('header.themeOptions'));
 
-    for (const theme of ThemeService.getAllThemes()) {
-      const isSelected = theme.name === this.currentTheme;
-      const localeKey = theme.name.replace(/-([a-z])/g, (_, letter: string) =>
-        letter.toUpperCase()
-      );
-      const displayName = LanguageService.t(`themes.${localeKey}`);
-
+    const themes = ThemeService.getAllThemes();
+    const labels: Record<ThemePreference, string> = {
+      'standard-light': LanguageService.t('themes.standardLight'),
+      'standard-dark': LanguageService.t('themes.standardDark'),
+      system: LanguageService.t('themes.system'),
+    };
+    const options = [
+      ...themes.map((theme) => ({ preference: theme.name, preview: [theme] })),
+      { preference: 'system' as const, preview: themes },
+    ];
+    for (const { preference, preview } of options) {
       const themeBtn = document.createElement('button');
       themeBtn.type = 'button';
       themeBtn.className =
         'flex items-center gap-3 w-full p-3 rounded-xl border transition-all cursor-pointer text-left';
-      themeBtn.setAttribute('data-theme', theme.name);
+      themeBtn.setAttribute('data-theme', preference);
       themeBtn.setAttribute('role', 'option');
-      themeBtn.setAttribute('aria-selected', String(isSelected));
       themeBtn.style.backgroundColor = 'var(--theme-card-background)';
-      themeBtn.style.borderColor = isSelected ? 'var(--theme-primary)' : 'var(--theme-border)';
-      themeBtn.style.boxShadow = isSelected ? '0 0 0 1px var(--theme-primary)' : 'none';
 
       // Three bands: background · surface · accent
       const bands = document.createElement('div');
       bands.className = 'flex rounded-lg overflow-hidden flex-shrink-0 border';
       bands.style.borderColor = 'var(--theme-border)';
       bands.setAttribute('aria-hidden', 'true');
-      const bandColors = [
-        theme.palette.background,
-        theme.palette.cardBackground,
-        theme.palette.primary,
-      ];
-      bandColors.forEach((color) => {
+      for (const token of ['background', 'cardBackground', 'primary'] as const) {
         const band = document.createElement('div');
         band.style.width = '22px';
         band.style.height = '36px';
-        band.style.backgroundColor = color;
+        const [first, second] = preview.map((theme) => theme.palette[token]);
+        band.style.background = second ? `linear-gradient(${first} 50%, ${second} 50%)` : first;
         bands.appendChild(band);
-      });
+      }
       themeBtn.appendChild(bands);
 
       // Theme name
       const nameSpan = document.createElement('span');
       nameSpan.className = 'text-sm font-medium flex-1';
       nameSpan.style.color = 'var(--theme-text)';
-      nameSpan.textContent = displayName;
+      nameSpan.textContent = labels[preference];
       themeBtn.appendChild(nameSpan);
 
       // Tick (always in the DOM so selection updates never re-render)
@@ -162,7 +154,7 @@ class ThemeModal {
       tick.setAttribute('data-tick', '');
       tick.className = 'text-sm font-bold';
       tick.style.color = 'var(--theme-primary)';
-      tick.style.visibility = isSelected ? 'visible' : 'hidden';
+      tick.setAttribute('aria-hidden', 'true');
       tick.textContent = '✓';
       themeBtn.appendChild(tick);
 
@@ -170,7 +162,7 @@ class ThemeModal {
       // shared switch: a deliberate pick of a DIFFERENT theme is recorded
       // (telemetry theme_change); re-tapping the current one is not.
       themeBtn.addEventListener('click', () => {
-        switchTheme(theme.name);
+        switchTheme(preference);
       });
 
       list.appendChild(themeBtn);

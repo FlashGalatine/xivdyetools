@@ -135,11 +135,13 @@ describe('legacy dead-letter rewrite (one-off rollout SQL)', () => {
       attempts: 4,
       resolved_at: null,
     });
+    expect(byId.get('preset-legacy-1')).not.toHaveProperty('content_revision');
     expect(byId.get('preset-legacy-2')).toMatchObject({
       type: 'preview_image',
       preset_id: 'preset-legacy-2',
     });
     expect(byId.get('preset-legacy-2')?.moderation_status).toBeUndefined();
+    expect(byId.get('preset-legacy-2')).not.toHaveProperty('content_revision');
   });
 
   it('is still matched by the preset-delete batch (json $.preset_id) after the rewrite', async () => {

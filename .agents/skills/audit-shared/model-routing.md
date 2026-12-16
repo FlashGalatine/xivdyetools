@@ -31,11 +31,12 @@ not mean the same amount of thinking on different models.
 | `worker` (optional, bounded visual or scoped task) | Same as `worker` | `gpt-6.1-terra` · `medium` | `flash` (Hydrogen; built-in `browser` for live UI) | Same as `worker` |
 | `worker` (difficult) | `xivdye-worker` + `model: 'opus'` + `effort: 'high'`: `opus` · `high` (`model` alone keeps the file's `medium`) | `gpt-6.2-sol` · `high` (raise to `xhigh` when needed) | `pro` (`gemini-4-hydrogen-tiered-xhigh`), or `inherit` on a Neon/Carbon coordinator / `/swarm`: Neon | A stronger model or higher effort for an unfamiliar subsystem, cross-unit refactor, or subtle concurrency |
 | `verifier` (ordinary) | `xivdye-verifier`: `opus` · `high` | `gpt-6.2-sol` · `xhigh` | `inherit` (read-only) or inline on a Neon/Carbon coordinator at high effort; `pro` (`gemini-4-hydrogen-tiered-xhigh`) on lighter coordinators (disclose Hydrogen) / `/swarm`: Neon | A strong reasoning model at high effort; inline if the coordinator already meets that task's requirements |
-| `verifier` (escalated) | `xivdye-verifier` + `model: 'fable'` · `high` | `gpt-6.2-astra` · `high` | Carbon coordinator inline or `inherit` (read-only); `/swarm`: Carbon (strongest available reasoning model); else disclose (`pro` only reaches Hydrogen `xhigh`) | Its strongest reasoning model for no clear verifier majority, a security-critical final call, or a root cause the ordinary verifier missed |
+| `verifier` (escalated) | `xivdye-verifier` + `model: 'fable'` · `high` | `gpt-6.3-astra` · `high` | Carbon coordinator inline or `inherit` (read-only); `/swarm`: Carbon (strongest available reasoning model); else disclose (`pro` only reaches Hydrogen `xhigh`) | Its strongest reasoning model for no clear verifier majority, a security-critical final call, or a root cause the ordinary verifier missed |
 
-On 2026-11-17 the native Codex spawn tool advertised Sol 6.2 and Astra 6.2 at the efforts
-listed above. The Luna baseline comes from the 2026-10-06 check. Resolve the latest available
-compatible model in each assigned tier per run as described under *Codex* below.
+On 2026-12-14 the Codex runtime advertised all four models at the efforts listed above.
+A read-only `xivdye-verifier` requested with `gpt-6.3-astra` at `high` confirmed that this table
+and `AGENTS.md` agree on both verifier assignments. Resolve the latest available compatible
+model in each assigned tier per run as described under *Codex — resolve versions* below.
 
 On 2026-11-28 an Antigravity child-spawn probe verified the tier-to-model mapping in each child's
 `transcript.jsonl`: `flash_lite` → `gemini-3.5-flash-lite`, `flash` →

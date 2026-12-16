@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { moderationRouter } from '../../src/handlers/moderation';
 import { presetsRouter, resetCategoryCache } from '../../src/handlers/presets';
 import { authMiddleware } from '../../src/middleware/auth';
 import { listFailedNotifications, resolveFailedNotification } from '../../src/services/notification-service';
@@ -37,6 +38,7 @@ describe('submission admission on real local D1', () => {
     env = createMockEnv({ DB: db, PRESET_METADATA_MODERATION_ENABLED: 'true', PERSPECTIVE_API_KEY: 'key', INTERNAL_WEBHOOK_SECRET: 'secret',
       DISCORD_WORKER: { fetch: async (request: Request) => { notices.push(await request.json()); return deliver(); } } as unknown as Fetcher });
     app = new Hono(); app.use('*', authMiddleware); app.route('/presets', presetsRouter);
+    app.route('/moderation', moderationRouter);
   });
   afterEach(async () => { await Promise.all(pending); vi.unstubAllGlobals(); vi.useRealTimers(); });
   function request(dyes = [1, 2, 3], extra: Record<string, unknown> = {}) {
@@ -251,7 +253,7 @@ describe('submission admission on real local D1', () => {
       expect(await resolveFailedNotification(db, String(marker!.id))).toBe(false);
       settle.release();
       await Promise.all(pending);
-      expect(await listFailedNotifications(db, false)).toMatchObject([{ id: marker!.id, preset_id: body.preset.id, attempts: 1 }]);
+      expect(await listFailedNotifications(db, false)).toMatchObject([{ id: marker!.id, preset_id: body.preset.id, content_revision: 0, attempts: 1 }]);
       expect(notices).toHaveLength(1);
     } finally {
       settle.release();
@@ -308,6 +310,28 @@ describe('submission admission on real local D1', () => {
       { preset: { name: 'Second edit', content_revision: 2, moderation_status: 'clean' }, edited_from: { name: 'First edit' } },
     ]);
   });
+  it('lists distinct committed revisions for two failed notifications of the same preset', async () => {
+    await legacy('race');
+    deliver = async () => new Response(null, { status: 502 });
+
+    expect((await edit('First edit')).status).toBe(200);
+    expect((await edit('Second edit')).status).toBe(200);
+    await Promise.all(pending);
+
+    const response = await app.request('/moderation/failed-notifications', { headers: {
+      Authorization: 'Bearer test-bot-secret', 'X-User-Discord-ID': '123456789',
+    } }, env);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      total: 2,
+      notifications: expect.arrayContaining([
+        expect.objectContaining({ id: expect.any(Number), preset_id: 'race', moderation_status: 'clean', content_revision: 1, attempts: 1, error: 'Discord worker returned 502' }),
+        expect.objectContaining({ id: expect.any(Number), preset_id: 'race', moderation_status: 'clean', content_revision: 2, attempts: 1, error: 'Discord worker returned 502' }),
+      ]),
+    });
+  });
+
   it('keeps an interrupted delivery finalization reviewable and removes it with the preset', async () => {
     env.DB = {
       prepare(sql: string) {

@@ -569,6 +569,7 @@ image was replaced or already moderated.
 ### GET /moderation/failed-notifications · PATCH /moderation/failed-notifications/:id/resolve
 
 Review queue for Discord notifications that failed or whose delivery is unknown. Unfinished submission and edit records appear after one minute.
+When available, `content_revision` identifies the preset revision saved for that delivery. Zero is a valid revision. Older records can omit this field.
 `GET …?include_resolved=true` → `{ "notifications": [ … ], "total": n }`; `PATCH …/resolve` →
 `{ "success": true }` (404 when unknown).
 

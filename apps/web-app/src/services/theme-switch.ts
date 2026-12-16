@@ -13,16 +13,17 @@
 
 import { ThemeService } from './theme-service';
 import { TelemetryService } from './telemetry-service';
-import type { ThemeName } from '@shared/types';
+import type { ThemePreference } from '@shared/types';
 
-/** Apply `to`; records `theme_change` only when it differs from the current theme. */
-export function switchTheme(to: ThemeName): void {
+/** Only deliberate changes to the displayed palette count as theme changes. */
+export function switchTheme(preference: ThemePreference): void {
+  const to = ThemeService.resolveTheme(preference);
   // Tracked BEFORE the switch is applied: TelemetryService flushes its queue on
   // theme_change, so the events queued so far go out under the outgoing theme.
   if (to !== ThemeService.getCurrentTheme()) {
     TelemetryService.track('theme_change', { to });
   }
-  ThemeService.setTheme(to);
+  ThemeService.setTheme(preference);
 }
 
 /** Light ↔ Dark (Shift+T). No-op when the current theme has no counterpart. */
