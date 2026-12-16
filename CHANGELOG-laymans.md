@@ -34,17 +34,6 @@ Rules:
   entry is ever rendered, so the file's own size never enters into it.)
 -->
 
-## [5.17.1] - 2026-12-14
-
-### Community Presets on phones
-- If you submit a preset that already exists in the web app, Options closes to show the matching preset. Tap Back once to return to the gallery.
-
-## [5.17.0] - 2026-12-14
-
-### Pick dyes with one hand
-- On portrait phones, the web app opens the dye palette from the bottom. Swipe its title down or tap the larger close button.
-- Turn your phone sideways to see swatches beside search and filters. Swipe the palette title right or the Options title left to close it.
-
 ## [5.16.0] - 2026-12-14
 
 ### Easier navigation on phones
