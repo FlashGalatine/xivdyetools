@@ -209,6 +209,8 @@ export class MyTool extends BaseComponent {
 
 5.0 ships **two** themes — `standard-light` and `standard-dark` — defined as `THEME_PALETTES` in `services/theme-service.ts` on the confirmed 16A token sets. The ten other pre-5.0 themes were retired (the old `THEME_NAMES` list had twelve entries, `standard-light`/`standard-dark` among them); `migrateLegacyThemeName()` maps any stored legacy name onto Light or Dark by family (`*-light`, `cotton-candy` and `parchment-light` → light, everything else → dark) so an old localStorage value never throws.
 
+The picker also offers **Use device setting**. `ThemeService.getPreference()` can return `system`, while `getCurrentTheme()` and subscribers always receive the resolved Light or Dark palette. A manual pick or Shift+T stops following the device.
+
 Components must use the `--theme-*` CSS variables; hardcoded colors break theme switching. Tailwind has no color tokens of its own; `tailwind.config.js` only points its `sans`/`mono` families at the font variables.
 
 ```css
