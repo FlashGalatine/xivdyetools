@@ -46,15 +46,14 @@ For Codex, use this task policy:
 
 - **Resolve versions per run:** unless the user pins a subagent model/version, select the latest
   available compatible model in the assigned tier from the active runtime's advertised models.
-  The 2026-11-17 Codex baselines for Sol and Astra are `gpt-6.2-sol` and `gpt-6.2-astra`.
-  The Luna collector baseline is `gpt-6-luna` (checked 2026-10-06).
-  Treat versions in the shared reference as checked baselines; this policy governs Codex version
-  selection. Validate the model's supported effort, record the resolved model and effort, and keep
-  that pair for the run. Pass an actual model ID; do not invent a versionless `latest` tier alias.
-- **Optional Terra worker.** The Terra baseline is `gpt-6.1-terra` (checked 2026-11-21).
-  Sol is the default worker. Choose Terra within its own family when the native spawn tool
-  supports the selected ID and effort. If unavailable, disclose a fallback to Sol at the assigned worker
-  effort or handle a small task inline. Terra follows the worker contract.
+  The 2026-12-14 Codex baselines are `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, and
+  `gpt-6.3-astra`. Validate the model's supported effort, record the resolved model and effort,
+  and keep that pair for the run. Pass an actual model ID. Do not invent a versionless `latest`
+  tier alias.
+- **Optional Terra worker.** Sol is the default worker. Choose Terra within its own family
+  when the native spawn tool supports the selected ID and effort. If unavailable, disclose a
+  fallback to Sol at the assigned worker effort or handle a small task inline. Terra follows
+  the worker contract.
 - **Set model and effort explicitly:** pass both on every Codex spawn using the native tool's
   schema. Where supported, use `fork_turns: "none"` or a short history slice; a full-history fork
   inherits the coordinator's settings and cannot accept these overrides. Custom-agent files can

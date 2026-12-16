@@ -67,6 +67,30 @@ function jobBlock(yaml: string, name: string): string {
   const end = lines.findIndex((l, i) => i > start && /^ {0,2}[A-Za-z_][\w-]*:/.test(l));
   return lines.slice(start, end < 0 ? undefined : end).join('\n');
 }
+
+test('API deployment builds the documentation once after the checks and before Wrangler', () => {
+  const deploy = jobBlock(read('deploy-api-worker.yml'), 'deploy');
+  // The worker's Turbo build runs VitePress too, but docs/.vitepress/dist
+  // is outside Turbo's cached dist/**. Keep the explicit asset build.
+  const steps = [
+    ...deploy.matchAll(/^ +(?:- )?(?:(?:run|command): )?((?:pnpm|turbo|vitepress|deploy) .+)$/gm),
+  ];
+  assert.deepEqual(
+    steps.map((m) => m[1]),
+    [
+      'pnpm install --frozen-lockfile',
+      "pnpm turbo run build --filter='xivdyetools-api-worker^...'",
+      'pnpm turbo run type-check --filter=xivdyetools-api-worker',
+      'pnpm turbo run test --filter=xivdyetools-api-worker',
+      'pnpm --filter xivdyetools-api-worker run build:docs',
+      'deploy --env production',
+    ],
+  );
+  const smoke = deploy.slice(deploy.indexOf('command: deploy --env production'));
+  assert.match(smoke, /https:\/\/data\.xivdyetools\.app\/health/);
+  assert.match(smoke, /https:\/\/developers\.xivdyetools\.app\//);
+});
+
 const betas = deploys.filter((f) => /-beta\.yml$/.test(f));
 
 test('Beta guard: there are 3 beta deploy workflows', () => {
@@ -148,6 +172,31 @@ for (const file of betas) {
       yaml,
     )?.[1];
     assert.equal(top, `${shared}-\${{ github.ref }}`, 'the workflow-level group must be per ref');
+  });
+}
+
+for (const file of ['deploy-web-app.yml', 'deploy-web-app-beta.yml']) {
+  test('Pages builds the app once with the target environment in ' + file, () => {
+    const deploy = jobBlock(read(file), 'deploy');
+    // Vite must run only after the checks, with the beta flag scoped to the final build.
+    const commands = [...deploy.matchAll(/^ +run: (.* (?:build|type-check|test)\b.*)$/gm)];
+    assert.deepEqual(
+      commands.map((m) => m[1]),
+      [
+        "pnpm turbo run build --filter='xivdyetools-web-app^...'",
+        'pnpm turbo run type-check --filter=xivdyetools-web-app',
+        'pnpm turbo run test --filter=xivdyetools-web-app --continue',
+        'pnpm --filter xivdyetools-web-app run build',
+      ],
+    );
+    const beta = file === 'deploy-web-app-beta.yml';
+    assert.equal(deploy.match(/^ +VITE_APP_ENV:/gm)?.length ?? 0, beta ? 1 : 0);
+    if (beta) {
+      assert.match(
+        deploy,
+        /run: pnpm --filter xivdyetools-web-app run build\n +env:\n +VITE_APP_ENV: beta$/m,
+      );
+    }
   });
 }
 

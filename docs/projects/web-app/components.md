@@ -116,7 +116,7 @@ Initial focus falls back to the dialog; body overflow is restored to its prior v
 | Welcome (W2) | `components/welcome-modal.ts` | Four color-in/color-out leads (Harmony, Extractor, Mixer, Gradient) + mono row for the other five; "Get started" lands on `RouterService.getDefaultTool()`; no `dontShowAgain` checkbox. |
 | Changelog (C2) | `components/changelog-modal.ts` | One layout for the auto-popup and the header button: current release open, earlier releases as collapsible rows. |
 | About | `components/about-modal.ts` | VERSION / BUILD / DYES mono cells (`__BUILD_DATE__` define), seven 44 px icon links from core `SOCIAL_LINKS`, dev-API disclosure, a POLICIES row (Privacy · Terms of Service, each linking the copy in the viewer's locale chosen by `policyDocFile()`, with English fallback), boxed attribution. |
-| Theme picker | `components/v4/theme-modal.ts` | Three-band swatch cards for `standard-dark` / `standard-light`, live-apply, `lightScrim: true`, "Done" footer. |
+| Theme picker | `components/v4/theme-modal.ts` | Three-band swatch cards for Light, Dark and Use device setting. Each applies immediately, with `lightScrim: true` and a "Done" footer. |
 | Language | `components/v4/language-modal.ts` | Six locales, "Done" footer; `LanguageService.setLocale` also sets `document.documentElement.lang`. |
 | Tour prompt | `services/tutorial-service.ts` + `components/tutorial-spotlight.ts` | First-visit prompt per tool (start / skip / disable all), then the coach-mark overlay. |
 | Sign-in (8S) | `components/signin-modal.ts` | `panelWidth: 460`; gates table + Discord / XIVAuth. |
@@ -141,7 +141,7 @@ Two shapes coexist. **Static-class services** are used directly (`ThemeService.s
 | `StorageService` | `storage-service.ts` | localStorage with JSON, `NamespacedStorage` namespaces, the `appStorage` export |
 | `IndexedDBService` | `indexeddb-service.ts` | IDB wrapper. DB v3 `STORES` are `price_cache`, `palettes`, `settings`; `image_cache` was dropped in v3 (FINDING-009) and is deleted on first open, so nothing persists images — the Extractor holds its image in memory only |
 | `LanguageService` | `language-service.ts` | Wraps core `LocalizationService`; `t`, `tInterpolate`, `setLocale`, `subscribe`, `getDyeName` / `getCurrency` / `getRace`…; loads exactly one locale chunk (`en ja de fr ko zh`) |
-| `ThemeService` | `theme-service.ts` | `standard-light | standard-dark` (`ThemeName`), `setTheme`, `toggledVariant`, `isDarkMode`, `subscribe`, `--glyph-accent` |
+| `ThemeService` | `theme-service.ts` | Resolves a fixed or device preference to Light or Dark. `getPreference`, `getCurrentTheme`, `setTheme`, `toggledVariant`, `isDarkMode`, `subscribe`, `--glyph-accent` |
 | `switchTheme` / `toggleThemeVariant` | `theme-switch.ts` | The **only** path a UI should use to change theme (theme modal, Shift+T): applies through `ThemeService` and records the `theme_change` telemetry event, which `setTheme` itself never does |
 | `RouterService` | `router-service.ts` | History-API routing, `ROUTES`, `LEGACY_ROUTE_REDIRECTS`, `navigateTo` / `replaceRoute` / `subscribe` |
 | `ConfigController` | `config-controller.ts` | Per-tool config (below) |

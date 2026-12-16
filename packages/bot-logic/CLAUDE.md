@@ -235,7 +235,8 @@ companions `GradientStepResult`, `GlamourResolvedItem`/`GlamourItemNames`/`Glamo
 `HARMONY_TYPES`, `getHarmonyTypeChoices`, `VISION_TYPES`, `isValidDiscordSnowflake`,
 `isValidHex`/`normalizeHex`, `resolveDyeInput`, `getLocalizedCurrency`,
 `escapeDiscordMarkdown`/`sanitizeEmbedText`/`ALLOWED_MENTIONS_NONE`, and on `/i18n`
-`LocaleData`, `TranslatorLogger`, `LocaleResolutionLogger`. A new command export with no handler wiring and no tag fails
+`LOCALE_CODES`, `LocaleData`, `TranslatorLogger`, `LocaleInfo`, `LocalePreferenceStore`,
+`LocaleResolutionLogger`. A new command export with no handler wiring and no tag fails
 `lint`.
 
 ## Publishing

@@ -4,15 +4,12 @@ on:
   # Pushes: the protected lines only -- main, plus the long-lived integration
   # branches that feed it (`*-prep`, e.g. monorepo-2.0-prep for the 5.0
   # wave). Feature branches are covered by their pull request instead; a push
-  # trigger for every branch would run the same commits twice, and the
-  # push-side `...[HEAD^]` filter only diffs the last commit anyway.
+  # trigger for every branch would run the same commits twice.
   push:
     branches: [main, master, '*-prep']
   # Pull requests: every PR, whatever its base. Until 2026-08-22 this was
   # `branches: [main, master]`, so PRs into monorepo-2.0-prep had no CI at
   # all and `gh pr merge` would merge red (PR #130 was merged on local runs).
-  # On a PR event HEAD is the merge ref and HEAD^ the base tip, so the
-  # `...[HEAD^]` filters below scope the run to what the PR changed.
   pull_request:
   # Advisories are published continuously, but this workflow only ran when
   # somebody pushed -- so one landing during a quiet stretch went unseen until
@@ -79,21 +76,31 @@ jobs:
 
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
+      - id: install
+        run: pnpm install --frozen-lockfile
 
-      - run: pnpm audit --prod --audit-level high
+      # Explicit bash enables pipefail. The formatter returns the audit exit
+      # status so tee cannot turn a failed production scan green.
+      - name: Production audit
+        shell: bash
+        run: |
+          status=0
+          pnpm audit --prod --audit-level high --json > "$RUNNER_TEMP/production.json" || status=$?
+          node --experimental-strip-types scripts/ci-audit.ts production "$status" < "$RUNNER_TEMP/production.json" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # FINDING-025 / FINDING-030 (2026-10-03 security audit): the blocking step above
-      # covers production dependencies only. This one makes dev-tooling advisories
-      # (wrangler, vitest, vite, ...) visible in the log without blocking the job.
       - name: Full-tree audit (report only)
-        run: pnpm audit --audit-level moderate
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         continue-on-error: true
+        shell: bash
+        run: |
+          status=0
+          pnpm audit --audit-level moderate --json > "$RUNNER_TEMP/full.json" || status=$?
+          node --experimental-strip-types scripts/ci-audit.ts full "$status" < "$RUNNER_TEMP/full.json" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # FINDING-030 (2026-08-21 security audit): secret scanning in CI. On push /
   # pull_request the action scans exactly the commits of the event (the
@@ -139,29 +146,33 @@ jobs:
     name: Lint, Type-check, Test, Build
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Every turbo filter below is '...[HEAD^]'. On the nightly schedule that
-    # resolves to whatever the last merge happened to touch, so this job would
-    # re-run an arbitrary slice of the suite against an unchanged tree. The
-    # schedule exists for the audit alone.
+    # Only the dependency audit runs on the nightly schedule.
     if: github.event_name != 'schedule'
     steps:
-      # fetch-depth: 2 is load-bearing -- every turbo filter below is
-      # '...[HEAD^]' and needs the previous commit present to diff against.
+      # Pushes need the entire range, PRs only need the merge's first parent.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
+          persist-credentials: false
 
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
 
-      # 2026-08-30 FINDING-023 S8-R14: every step below is filtered by
-      # '...[HEAD^]' -- changed packages PLUS THEIR PNPM/TURBO DEPENDENTS.
+      # This step also marks successful setup. Independent steps check its
+      # outcome explicitly to keep reporting after failures without masking them.
+      - name: Select affected workspaces and preset checks
+        id: scope
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: node --experimental-strip-types scripts/ci-scope.ts >> "$GITHUB_OUTPUT"
+
+      # 2026-08-30 FINDING-023 S8-R14: Turbo selects changed workspaces and dependents.
       # These four wrangler-config tests are the one place in the repo a
       # CROSS-PACKAGE invariant is asserted (each reads at least one
       # sibling app's wrangler.toml), and none of the four apps is a
@@ -233,19 +244,21 @@ jobs:
       # The signed edit flow runs in discord-worker and uses the sibling API router
       # and schema. An API-only change does not select discord-worker in Turbo.
       - name: Check Discord preset editing when the Presets API changes
+        if: ${{ !cancelled() && steps.scope.outcome == 'success' && steps.scope.outputs.presets == 'true' }}
         shell: bash
         run: |
-          if git diff --quiet HEAD^ HEAD -- apps/presets-api; then exit 0; fi
           pnpm turbo run build --filter=xivdyetools-discord-worker...
           pnpm --filter xivdyetools-discord-worker exec vitest run tests/preset-edit-flow.test.ts --coverage.enabled=false
 
       - name: Lint (affected)
-        run: pnpm turbo run lint --filter='...[HEAD^]'
+        if: ${{ !cancelled() && steps.scope.outcome == 'success' }}
+        run: pnpm turbo run lint --filter="${{ steps.scope.outputs.filter }}"
 
       - name: Type-check (affected)
-        run: pnpm turbo run type-check --filter='...[HEAD^]'
+        if: ${{ !cancelled() && steps.scope.outcome == 'success' }}
+        run: pnpm turbo run type-check --filter="${{ steps.scope.outputs.filter }}"
 
-      # Repo-wide by nature (not filtered by '...[HEAD^]' like the turbo steps
+      # Repo-wide by nature (independent of the affected Turbo steps
       # above): the reachability gate reads every tracked TS/JS source file
       # to find modules, exports and class members reachable only from tests --
       # a narrow diff can make a symbol elsewhere test-only, so scoping this to
@@ -254,12 +267,17 @@ jobs:
       # checker's own test suite, then the checker itself -- a broken checker
       # that still exits 0 is worse than no gate at all.
       - name: Type-check (scripts)
+        id: scripts_types
+        if: ${{ !cancelled() && steps.scope.outcome == 'success' }}
         run: pnpm type-check:scripts
 
       - name: Scripts self-tests (dead-code checker, knip config, docs gates)
+        id: scripts_tests
+        if: ${{ !cancelled() && steps.scope.outcome == 'success' }}
         run: pnpm test:scripts
 
       - name: Dead-code reachability
+        if: ${{ !cancelled() && steps.scripts_types.outcome == 'success' && steps.scripts_tests.outcome == 'success' }}
         run: pnpm dead-code:check
 
       # The root README and docs/versions.md each carry a hand-maintained table of
@@ -268,6 +286,7 @@ jobs:
       # gate above: a version bump in one package invalidates a row in a file no
       # turbo filter selects. Costs well under a second.
       - name: Docs version tables
+        if: ${{ !cancelled() && steps.scripts_types.outcome == 'success' && steps.scripts_tests.outcome == 'success' }}
         run: pnpm docs:check-versions
 
       # Same reasoning: a rename in one workspace can strand a link in a doc no
@@ -275,6 +294,7 @@ jobs:
       # historical/, plus the root and per-workspace README/CLAUDE files) — the
       # frozen archive describes the tree as it was and is left alone.
       - name: Docs relative links
+        if: ${{ !cancelled() && steps.scripts_types.outcome == 'success' && steps.scripts_tests.outcome == 'success' }}
         run: pnpm docs:check-links
 
       # --concurrency=3: when a change touches every package (docs sweeps,
@@ -286,10 +306,13 @@ jobs:
       # a row, @xivdyetools/core#test dying mid-run). Narrow diffs are
       # unaffected; wide sweeps get bounded parallelism instead of an OOM.
       - name: Test (affected)
-        run: pnpm turbo run test --filter='...[HEAD^]' --continue --concurrency=3
+        if: ${{ !cancelled() && steps.scope.outcome == 'success' }}
+        run: pnpm turbo run test --filter="${{ steps.scope.outputs.filter }}" --continue --concurrency=3
 
       - name: Build (affected)
-        run: pnpm turbo run build --filter='...[HEAD^]'
+        id: build
+        if: ${{ !cancelled() && steps.scope.outcome == 'success' }}
+        run: pnpm turbo run build --filter="${{ steps.scope.outputs.filter }}"
 
       # OPT-002: `check-bundle-size` is declared by discord-worker (the 3,072 KiB
       # gzipped Worker cap) and web-app (its bundle budget), so this is a no-op
@@ -297,7 +320,8 @@ jobs:
       # rather than leaving Cloudflare to refuse the upload after a merge has
       # already triggered the deploy.
       - name: Check worker bundle sizes (affected)
-        run: pnpm turbo run check-bundle-size --filter='...[HEAD^]'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm turbo run check-bundle-size --filter="${{ steps.scope.outputs.filter }}"
 
       # FINDING-022 (2026-10-03 security audit): both privacy policies promise no
       # persistent request logs, so every worker's wrangler.toml pins Workers Logs
@@ -309,30 +333,11 @@ jobs:
       # Runs even when an earlier step failed, so a red gate never hides the
       # lint / type-check / test / build signal and vice versa.
       - name: Workers Logs pinned off (all workers)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scope.outcome == 'success' }}
         run: pnpm workers:check-logs
 
-      # ARCH-004: Report bundle sizes for built packages
-      - name: Report bundle sizes
-        if: always()
-        run: |
-          echo "## 📦 Bundle Sizes" >> $GITHUB_STEP_SUMMARY
-          echo "| Package | JS Output | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "|---------|-----------|--------|" >> $GITHUB_STEP_SUMMARY
-          for dir in apps/*/dist packages/*/dist; do
-            if [ -d "$dir" ]; then
-              name=$(echo "$dir" | sed 's|/dist||')
-              js_bytes=$(find "$dir" \( -name '*.js' -o -name '*.mjs' \) -exec cat {} + 2>/dev/null | wc -c)
-              if [ "$js_bytes" -gt 0 ]; then
-                js_human=$(numfmt --to=iec "$js_bytes")
-                if [ "$js_bytes" -gt 5242880 ]; then
-                  echo "| $name | $js_human | ⚠️ >5 MiB |" >> $GITHUB_STEP_SUMMARY
-                else
-                  echo "| $name | $js_human | ✅ |" >> $GITHUB_STEP_SUMMARY
-                fi
-              fi
-            fi
-          done
+      # The bundle checks above enforce the web chunk and compressed Worker
+      # limits. A raw JS total for every dist directory cannot represent either.
 
   # Observe Markdown-only PRs before enabling skips. Read the event's actual
   # base and tip (including stacked PRs) without executing repository scripts.
@@ -422,7 +427,7 @@ jobs:
 
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: pnpm

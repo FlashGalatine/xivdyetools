@@ -79,7 +79,8 @@ test('recent picks follow tools, respect filters and expire on reload', async ({
   await expect(picks).toHaveAttribute('aria-pressed', 'true');
   await expect(picks).toHaveCount(1);
   await page.reload();
-  await open(page);
+  await expect(drawer(page)).toHaveAttribute('is-open');
+  await expect(recent).toBeVisible();
   await expect(recent).toBeDisabled();
 });
 
