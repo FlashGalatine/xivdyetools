@@ -25,18 +25,6 @@ vi.mock('../../utils/discord-api.js', () => ({
   safeEditOriginalResponse: (...args: unknown[]) => mockSafeEdit(...args),
 }));
 
-vi.mock('../../services/preferences.js', () => ({
-  getUserPreferences: vi.fn().mockResolvedValue({}),
-}));
-
-vi.mock('../../services/bot-i18n.js', async () => {
-  const { createTranslator } = await import('@xivdyetools/bot-logic/i18n');
-  return {
-    createTranslator,
-    createUserTranslator: vi.fn().mockResolvedValue(createTranslator('en')),
-  };
-});
-
 const mockExecuteSwatch = vi.fn();
 vi.mock('@xivdyetools/bot-logic', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@xivdyetools/bot-logic')>();
@@ -48,6 +36,17 @@ vi.mock('@xivdyetools/bot-logic', async (importOriginal) => {
 
 const CDN_URL = 'https://cdn.discordapp.com/attachments/1/2/char.chara?ex=1&is=2&hm=3';
 const CAP = 8_192;
+const PREFS_KEY = 'prefs:v1:user-1';
+const LEGACY_LOCALE_KEY = 'i18n:user:user-1';
+const LEGACY_WORLD_KEY = 'budget:world:v1:user-1';
+
+function preferenceStore(entries: Record<string, string | undefined> = { [PREFS_KEY]: '{}' }) {
+  return {
+    get: vi.fn(async (key: string) => entries[key] ?? null),
+    put: vi.fn().mockResolvedValue(undefined),
+    delete: vi.fn().mockResolvedValue(undefined),
+  };
+}
 
 function makeInteraction(url: string, size = 2048, filename = 'char.chara'): DiscordInteraction {
   return {
@@ -111,7 +110,7 @@ describe('/swatch attachment handling', () => {
       DISCORD_PUBLIC_KEY: 'k',
       DISCORD_TOKEN: 't',
       DISCORD_CLIENT_ID: 'app-1',
-      KV: {} as KVNamespace,
+      KV: preferenceStore() as unknown as KVNamespace,
     } as unknown as Env;
     ctx = {
       waitUntil: vi.fn((p: Promise<unknown>) => {
@@ -132,6 +131,74 @@ describe('/swatch attachment handling', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  describe('preferences before acknowledgment', () => {
+    it.each([
+      {
+        name: 'stored language',
+        entries: { [PREFS_KEY]: '{"language":"ja","theme":"light"}' },
+        keys: [PREFS_KEY],
+        locale: 'ja',
+        theme: 'light',
+      },
+      {
+        name: 'missing language',
+        entries: { [PREFS_KEY]: '{"theme":"dark"}' },
+        keys: [PREFS_KEY, PREFS_KEY, LEGACY_LOCALE_KEY],
+        locale: 'fr',
+        theme: 'dark',
+      },
+      {
+        name: 'invalid stored language with legacy language',
+        entries: { [PREFS_KEY]: '{"language":"invalid","theme":"light"}', [LEGACY_LOCALE_KEY]: 'de' },
+        keys: [PREFS_KEY, PREFS_KEY, LEGACY_LOCALE_KEY],
+        locale: 'de',
+        theme: 'light',
+      },
+      {
+        name: 'legacy-only language',
+        entries: { [LEGACY_LOCALE_KEY]: 'ko' },
+        keys: [PREFS_KEY, LEGACY_LOCALE_KEY, LEGACY_WORLD_KEY],
+        locale: 'ko',
+        theme: undefined,
+      },
+      {
+        name: 'no stored preferences',
+        entries: {},
+        keys: [PREFS_KEY, LEGACY_LOCALE_KEY, LEGACY_WORLD_KEY, PREFS_KEY, LEGACY_LOCALE_KEY],
+        locale: 'fr',
+        theme: undefined,
+      },
+    ])('passes the locale and theme for $name', async ({ entries, keys, locale, theme }) => {
+      const kv = preferenceStore(entries);
+      env.KV = kv as unknown as KVNamespace;
+
+      const res = await handleSwatchCommand({ ...makeInteraction(CDN_URL), locale: 'fr' }, env, ctx);
+
+      expect(kv.get.mock.calls.map(([key]) => key).sort()).toEqual([...keys].sort());
+      expect(((await res.json()) as InteractionResponseBody).type).toBe(5);
+      await settle();
+      expect(mockExecuteSwatch).toHaveBeenCalledWith(expect.objectContaining({ locale }));
+      expect(mockExecuteSwatch.mock.calls[0][0].theme).toBe(theme);
+    });
+
+    it.each([
+      { discordLocale: 'zh-TW', locale: 'zh' },
+      { discordLocale: 'es-ES', locale: 'en' },
+    ])('uses $locale without any KV reads when there is no user ID', async ({ discordLocale, locale }) => {
+      const kv = preferenceStore();
+      env.KV = kv as unknown as KVNamespace;
+      const interaction = { ...makeInteraction(CDN_URL), member: undefined, locale: discordLocale };
+
+      const res = await handleSwatchCommand(interaction, env, ctx);
+
+      expect(kv.get).not.toHaveBeenCalled();
+      expect(((await res.json()) as InteractionResponseBody).type).toBe(5);
+      await settle();
+      expect(mockExecuteSwatch).toHaveBeenCalledWith(expect.objectContaining({ locale }));
+      expect(mockExecuteSwatch.mock.calls[0][0]).not.toHaveProperty('theme');
+    });
   });
 
   describe('host allowlist (FINDING-033)', () => {
@@ -354,7 +421,7 @@ describe('/swatch attachment bytes', () => {
       DISCORD_PUBLIC_KEY: 'k',
       DISCORD_TOKEN: 't',
       DISCORD_CLIENT_ID: 'app-1',
-      KV: {} as KVNamespace,
+      KV: preferenceStore() as unknown as KVNamespace,
     } as unknown as Env;
     ctx = {
       waitUntil: vi.fn((p: Promise<unknown>) => {

@@ -27,6 +27,13 @@ export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
 }
 
+/** Follow nested shadow roots to the control that should regain focus on close. */
+export function deepActiveElement(): HTMLElement | null {
+  let active: Element | null = document.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active instanceof HTMLElement && active !== document.body ? active : null;
+}
+
 /**
  * Clear all children from an element safely.
  * Calls __cleanup() on child elements if it exists to prevent memory leaks.

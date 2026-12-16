@@ -2,7 +2,7 @@
 
 > Dies ist eine zur Verständlichkeit bereitgestellte Übersetzung. Maßgeblich ist die englische Fassung; weichen beide voneinander ab, gilt die englische Fassung. [Englisch](TERMS_OF_SERVICE.md)
 
-**Zuletzt aktualisiert:** 2026-11-01 · Gilt für **xivdyetools.app** und **beta.xivdyetools.app**. Wie
+**Zuletzt aktualisiert:** 2026-12-14 · Gilt für **xivdyetools.app** und **beta.xivdyetools.app**. Wie
 wir mit deinen Daten umgehen, ist ein eigenes Dokument: [`PRIVACY.md`](PRIVACY.de.md). Der
 Discord-Bot hat eigene Bedingungen:
 [`apps/discord-worker/TERMS_OF_SERVICE.md`](../discord-worker/TERMS_OF_SERVICE.de.md).
@@ -161,9 +161,11 @@ Marktpreise stammen von einem Drittanbieter und veralten.
 
 ## Haftungsbeschränkung
 
-SOWEIT GESETZLICH HÖCHSTZULÄSSIG, HAFTEN WIR NICHT FÜR INDIREKTE, ZUFÄLLIGE, BESONDERE,
-FOLGE- ODER STRAFSCHÄDEN ODER FÜR JEGLICHEN VERLUST VON DATEN, GEWINNEN ODER GIL, DIE AUS DEINER
-NUTZUNG DER WEBSITE ENTSTEHEN.
+SOWEIT GESETZLICH ZULÄSSIG, HAFTEN WIR NICHT FÜR INDIREKTE SCHÄDEN, NEBENSCHÄDEN, BESONDERE
+SCHÄDEN, FOLGESCHÄDEN ODER VERLUSTE VON DATEN, GEWINNEN ODER GIL, DIE AUS DEINER NUTZUNG
+DER WEBSITE ENTSTEHEN.
+FÜR SCHÄDEN AUS DIESER NUTZUNG IST IM GESETZLICH ZULÄSSIGEN UMFANG AUCH SCHADENSERSATZ
+MIT STRAFCHARAKTER AUSGESCHLOSSEN.
 
 Manche Rechtsordnungen erlauben diese Beschränkungen nicht; in diesem Fall gelten sie für dich nur
 so weit, wie es das Gesetz zulässt.

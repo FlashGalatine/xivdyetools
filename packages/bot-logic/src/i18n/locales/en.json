@@ -271,6 +271,7 @@
     "voteFailed": "Failed to process vote.",
     "edit": {
       "noFields": "Please provide at least one field to update.",
+      "dyeGap": "Fill in `dye{position}` before adding dyes to later slots.",
       "notOwner": "You can only edit your own presets.",
       "invalidDye": "Invalid dye: {name}",
       "dyeCount": "Preset must have 3-6 dyes.",

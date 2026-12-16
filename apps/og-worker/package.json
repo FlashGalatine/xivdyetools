@@ -25,7 +25,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@cloudflare/workers-types": "^5.20261030.1",
+    "@cloudflare/workers-types": "^5.20261210.1",
     "@resvg/resvg-wasm": "^2.6.2",
     "@xivdyetools/core": "workspace:*",
     "@xivdyetools/svg": "workspace:*",
@@ -34,10 +34,10 @@
     "hono": "^4.13.18"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "@vitest/coverage-v8": "^5.1.0",
-    "vitest": "^5.1.0",
-    "wrangler": "^4.161.0"
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
   },
   "engines": {
     "node": ">=18.0.0"

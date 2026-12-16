@@ -271,6 +271,7 @@
     "voteFailed": "Stimme konnte nicht verarbeitet werden.",
     "edit": {
       "noFields": "Bitte gib mindestens ein Feld zum Aktualisieren an.",
+      "dyeGap": "Gib zuerst `dye{position}` an, bevor du weitere Plätze belegst.",
       "notOwner": "Du kannst nur deine eigenen Vorlagen bearbeiten.",
       "invalidDye": "Ungültiger Farbstoff: {name}",
       "dyeCount": "Eine Vorlage muss 3–6 Farbstoffe enthalten.",

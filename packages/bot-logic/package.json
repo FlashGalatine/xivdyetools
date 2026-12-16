@@ -1,6 +1,6 @@
 {
   "name": "@xivdyetools/bot-logic",
-  "version": "5.1.0",
+  "version": "5.1.1",
   "description": "Platform-agnostic command business logic for the XIV Dye Tools Discord bot",
   "author": "XIV Dye Tools",
   "license": "MIT",
@@ -39,9 +39,9 @@
     "@xivdyetools/types": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "@vitest/coverage-v8": "^5.1.0",
-    "vitest": "^5.1.0"
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=18.0.0"

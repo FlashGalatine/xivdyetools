@@ -18,20 +18,20 @@ Published to npm under the `@xivdyetools` scope (except `test-utils`, which is w
 | [`@xivdyetools/worker-kit`](packages/worker-kit/) | 1.6.1 | Worker toolkit: Hono middleware (request ID, logger, rate limit) + sliding-window rate limiting backends (`/rate-limiter`) |
 | [`@xivdyetools/core`](packages/core/) | 6.0.2 | Color algorithms, dye database (schema v2), k-d tree matching, 6-language i18n, Universalis client, blending (`/blending`) |
 | [`@xivdyetools/svg`](packages/svg/) | 4.4.2 | Pure SVG card generators on the 5.0 frame system (data in → SVG string out) |
-| [`@xivdyetools/bot-logic`](packages/bot-logic/) | 5.1.0 | Platform-agnostic command business logic + bot UI translation engine (`/i18n`) |
+| [`@xivdyetools/bot-logic`](packages/bot-logic/) | 5.1.1 | Platform-agnostic command business logic + bot UI translation engine (`/i18n`) |
 | [`@xivdyetools/test-utils`](packages/test-utils/) | 3.0.0 | Cloudflare Workers mocks (D1, KV, R2) and test factories — **not published** |
 
 ### Applications (`apps/`)
 
 | App | Version | Description |
 |-----|---------|-------------|
-| [`web-app`](apps/web-app/) | 5.19.0 | Main web app at [xivdyetools.app](https://xivdyetools.app) (Vite + Lit + Tailwind) |
-| [`discord-worker`](apps/discord-worker/) | 5.10.0 | Primary Discord bot — 18 slash commands (CF Worker + Hono, HTTP Interactions) |
+| [`web-app`](apps/web-app/) | 5.23.2 | Main web app at [xivdyetools.app](https://xivdyetools.app) (Vite + Lit + Tailwind) |
+| [`discord-worker`](apps/discord-worker/) | 5.10.1 | Primary Discord bot — 18 slash commands (CF Worker + Hono, HTTP Interactions) |
 | [`image-worker`](apps/image-worker/) | 1.3.5 | Photon host — `POST /extract` (raw pixels for the bot) and `POST /thumbnail` (WebP previews for presets-api), service-binding-only (CF Worker) |
 | [`moderation-worker`](apps/moderation-worker/) | 1.9.2 | Moderation bot for community presets (CF Worker) |
 | [`presets-api`](apps/presets-api/) | 2.9.0 | Community presets REST API + preview-image storage (CF Worker + D1 + R2) |
 | [`oauth`](apps/oauth/) | 3.2.2 | Discord OAuth + JWT issuance (CF Worker + D1) |
-| [`api-worker`](apps/api-worker/) | 0.21.4 | Public REST API at [data.xivdyetools.app](https://data.xivdyetools.app) + Universalis proxy routes + docs site at [developers.xivdyetools.app](https://developers.xivdyetools.app) (CF Worker + KV) |
+| [`api-worker`](apps/api-worker/) | 0.21.5 | Public REST API at [data.xivdyetools.app](https://data.xivdyetools.app) + Universalis proxy routes + docs site at [developers.xivdyetools.app](https://developers.xivdyetools.app) (CF Worker + KV) |
 | [`og-worker`](apps/og-worker/) | 2.12.5 | Dynamic OpenGraph image generation (CF Worker + WASM) |
 | [`stoat-worker`](apps/stoat-worker/) | 0.3.5 | Stoat (Revolt) bot (Node.js + revolt.js, WebSocket, prefix commands) — parked |
 
@@ -42,7 +42,7 @@ Start at [`docs/index.md`](docs/index.md): architecture overviews, per-project d
 ## Quick Start
 
 ```bash
-# Prerequisites: Node.js 22.16+, pnpm 11+
+# Prerequisites: Node.js 22.22.2+, pnpm 11+
 pnpm install           # Install all workspace dependencies
 pnpm turbo run build   # Build all packages
 pnpm turbo run test    # Run all tests (Vitest, ~480 test files across 17 workspaces)

@@ -14,6 +14,7 @@
 import { html, css, nothing, CSSResultGroup, TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { BaseLitComponent } from './base-lit-component';
+import { mobileLayout, drawerSwipe } from './mobile-layout';
 import { ConfigController } from '@services/config-controller';
 import { authService, LanguageService } from '@services/index';
 import { CharaSessionService } from '@services/chara-session-service';
@@ -320,6 +321,8 @@ export class ConfigSidebar extends BaseLitComponent {
   };
   private configUnsubscribes: Array<() => void> = [];
 
+  private readonly swipe = drawerSwipe('options', () => this.handleCollapseClick());
+
   static override styles: CSSResultGroup = [
     BaseLitComponent.baseStyles,
     css`
@@ -398,7 +401,7 @@ export class ConfigSidebar extends BaseLitComponent {
       .v4-sidebar-content {
         flex: 1;
         overflow-y: auto;
-        padding: 16px;
+        padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
         scrollbar-width: thin;
       }
 
@@ -542,12 +545,13 @@ export class ConfigSidebar extends BaseLitComponent {
 
       /* Mobile Styles — the column becomes a left overlay that slides in from
          the edge, opened by the shell's bottom-left Options FAB. */
-      @media (max-width: 768px) {
+      @media ${mobileLayout} {
         :host {
           position: fixed;
           top: calc(var(--v4-header-height, 48px) + var(--v4-tool-bar-height, 0px));
           left: 0;
           bottom: 0;
+          height: auto;
           width: min(86vw, 320px);
           z-index: 100;
           transform: translateX(-100%);
@@ -577,7 +581,20 @@ export class ConfigSidebar extends BaseLitComponent {
           box-shadow: var(--v4-shadow-soft, 0 4px 6px rgba(0, 0, 0, 0.3));
         }
 
-        /* Close button styles are now set in base styles */
+        .v4-sidebar-header {
+          padding-block: 6px;
+          touch-action: pinch-zoom;
+          user-select: none;
+        }
+
+        .v4-sidebar-collapse {
+          width: 44px;
+          height: 44px;
+        }
+
+        .v4-sidebar-content {
+          overscroll-behavior: contain;
+        }
       }
 
       /* Auth section styles */
@@ -2139,7 +2156,13 @@ export class ConfigSidebar extends BaseLitComponent {
         aria-label="${LanguageService.t('aria.toggleConfigSidebar')}"
       >
         <!-- Sidebar Header -->
-        <header class="v4-sidebar-header">
+        <header
+          class="v4-sidebar-header"
+          @touchstart=${this.swipe}
+          @touchmove=${this.swipe}
+          @touchend=${this.swipe}
+          @touchcancel=${this.swipe}
+        >
           <span class="v4-sidebar-title">${LanguageService.t('common.options')}</span>
           <button
             class="v4-sidebar-collapse"

@@ -1,13 +1,10 @@
 /**
- * XIV Dye Tools v2.0.0 - Theme Service
- *
- * Phase 12: Architecture Refactor
- * 11-theme system management (includes WCAG AAA high contrast themes)
+ * Apply the Light or Dark palette from a fixed choice or the device setting.
  *
  * @module services/theme-service
  */
 
-import type { Theme, ThemeName, ThemePalette } from '@shared/types';
+import type { Theme, ThemeName, ThemePalette, ThemePreference } from '@shared/types';
 import { ErrorCode, AppError } from '@xivdyetools/types';
 import { GLYPH_ACCENT_LIGHT } from '@xivdyetools/svg';
 import { THEME_NAMES, DEFAULT_THEME, STORAGE_KEYS } from '@shared/constants';
@@ -143,7 +140,9 @@ function migrateLegacyThemeName(name: string): ThemeName {
  * Handles loading, saving, and applying themes
  */
 export class ThemeService {
+  private static preference: ThemePreference = DEFAULT_THEME;
   private static currentTheme: ThemeName = DEFAULT_THEME;
+  private static deviceScheme?: MediaQueryList;
   private static listeners: Set<(theme: ThemeName) => void> = new Set();
   // WEB-BUG-003: Track initialization to prevent double initialization
   private static isInitialized: boolean = false;
@@ -158,20 +157,19 @@ export class ThemeService {
       return;
     }
 
-    const saved = appStorage.getItem<string>(STORAGE_KEYS.THEME);
-    if (saved && this.isValidThemeName(saved)) {
-      this.currentTheme = saved;
-    } else if (saved) {
+    const saved = appStorage.getItem<unknown>(STORAGE_KEYS.THEME);
+    let preference: ThemePreference = DEFAULT_THEME;
+    if (saved === 'system' || this.isValidThemeName(saved)) {
+      preference = saved;
+    } else if (typeof saved === 'string' && saved) {
       // Pre-5.0 stored theme (premium-dark, hydaelyn-light, ...) — migrate
       // to its Light/Dark family member and persist the migrated value
-      this.currentTheme = migrateLegacyThemeName(saved);
-      appStorage.setItem(STORAGE_KEYS.THEME, this.currentTheme);
-      logger.info(`Migrated legacy theme "${saved}" → ${this.currentTheme}`);
-    } else {
-      this.currentTheme = DEFAULT_THEME;
+      preference = migrateLegacyThemeName(saved);
+      appStorage.setItem(STORAGE_KEYS.THEME, preference);
+      logger.info(`Migrated legacy theme "${saved}" → ${preference}`);
     }
 
-    this.applyTheme(this.currentTheme);
+    this.applyPreference(preference);
     this.isInitialized = true;
     logger.info(`✅ Theme service initialized: ${this.currentTheme}`);
   }
@@ -181,6 +179,36 @@ export class ThemeService {
    */
   static getCurrentTheme(): ThemeName {
     return this.currentTheme;
+  }
+
+  static getPreference(): ThemePreference {
+    return this.preference;
+  }
+
+  static resolveTheme(preference: ThemePreference): ThemeName {
+    if (preference !== 'system') return preference;
+    this.deviceScheme ??= window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!this.deviceScheme) return DEFAULT_THEME;
+    return this.deviceScheme.matches ? 'standard-dark' : 'standard-light';
+  }
+
+  private static readonly onDeviceChange = (): void => {
+    // An OS change only affects the palette. Keep the saved choice and telemetry untouched.
+    if (this.preference !== 'system') return;
+    this.currentTheme = this.resolveTheme('system');
+    this.applyTheme(this.currentTheme);
+    this.listeners.forEach((listener) => listener(this.currentTheme));
+  };
+
+  private static applyPreference(preference: ThemePreference): void {
+    this.preference = preference;
+    this.currentTheme = this.resolveTheme(preference);
+    if (preference === 'system') {
+      this.deviceScheme?.addEventListener('change', this.onDeviceChange);
+    } else {
+      this.deviceScheme?.removeEventListener('change', this.onDeviceChange);
+    }
+    this.applyTheme(this.currentTheme);
   }
 
   /**
@@ -209,19 +237,18 @@ export class ThemeService {
   /**
    * Set the current theme
    */
-  static setTheme(themeName: ThemeName): void {
-    if (!this.isValidThemeName(themeName)) {
-      throw new AppError(ErrorCode.INVALID_THEME, `Invalid theme name: ${themeName}`, 'error');
+  static setTheme(preference: ThemePreference): void {
+    if (preference !== 'system' && !this.isValidThemeName(preference)) {
+      throw new AppError(ErrorCode.INVALID_THEME, `Invalid theme name: ${preference}`, 'error');
     }
 
-    this.currentTheme = themeName;
-    this.applyTheme(themeName);
-    appStorage.setItem(STORAGE_KEYS.THEME, themeName);
+    this.applyPreference(preference);
+    appStorage.setItem(STORAGE_KEYS.THEME, preference);
 
-    // Notify listeners
-    this.listeners.forEach((listener) => listener(themeName));
+    // The picker's selection can change even when the palette stays the same.
+    this.listeners.forEach((listener) => listener(this.currentTheme));
 
-    logger.info(`✅ Theme changed to: ${themeName}`);
+    logger.info(`✅ Theme changed to: ${preference}`);
   }
 
   /**
@@ -365,6 +392,8 @@ export class ThemeService {
    * storage state without a prior test's init leaking in.
    */
   static __resetForTesting(): void {
+    this.deviceScheme?.removeEventListener('change', this.onDeviceChange);
+    this.deviceScheme = undefined;
     this.isInitialized = false;
   }
 }

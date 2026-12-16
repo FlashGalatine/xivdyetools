@@ -271,6 +271,7 @@
     "voteFailed": "투표를 처리하지 못했습니다.",
     "edit": {
       "noFields": "수정할 항목을 하나 이상 입력해 주세요.",
+      "dyeGap": "먼저 `dye{position}`에 염료를 지정해 주세요.",
       "notOwner": "자신의 프리셋만 수정할 수 있습니다.",
       "invalidDye": "잘못된 염료: {name}",
       "dyeCount": "프리셋은 염료 3~6개로 구성해야 합니다.",

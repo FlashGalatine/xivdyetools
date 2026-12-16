@@ -14,6 +14,8 @@ import type { CacheConfig } from '../types';
 interface CacheApiResult {
   response: Response;
   isStale: boolean;
+  freshUntil: number;
+  swrWindow: number;
 }
 
 /**
@@ -127,9 +129,10 @@ export class CacheService {
       const swrWindow = parseInt(cached.headers.get('X-SWR-Window') || '0', 10);
 
       const now = Date.now();
-      const age = (now - cachedAt) / 1000;
-      const isExpired = age > ttl;
-      const isWithinSwr = age <= ttl + swrWindow;
+      const freshUntil = Math.min(cachedAt, now) + ttl * 1000;
+      if (!Number.isFinite(freshUntil) || !Number.isFinite(swrWindow)) return null;
+      const isExpired = now >= freshUntil;
+      const isWithinSwr = now <= freshUntil + swrWindow * 1000;
 
       // If beyond SWR window, delete from cache and return null
       if (isExpired && !isWithinSwr) {
@@ -152,6 +155,8 @@ export class CacheService {
       return {
         response: cached.clone(),
         isStale: isExpired,
+        freshUntil,
+        swrWindow,
       };
     } catch {
       return null;

@@ -10,6 +10,17 @@ import { describe, it, expect, vi } from 'vitest';
 import { Translator, createTranslator } from './index.js';
 
 describe('Translator', () => {
+  it('names the next preset dye option in each language without falling back', () => {
+    const messages = (['en', 'de', 'fr', 'ja', 'ko', 'zh'] as const).map(locale => {
+      const translator = createTranslator(locale);
+      const guidance = translator.t('preset.edit.dyeGap', { position: 4 });
+      expect(guidance).toContain('dye4');
+      expect(translator.t('preset.edit.dyeGap', { position: 5 })).toContain('dye5');
+      return guidance;
+    });
+    expect(new Set(messages).size).toBe(messages.length);
+  });
+
   describe('tc (count-aware translate, F-09)', () => {
     it('picks the _one form for exactly 1 and _other otherwise (en)', () => {
       const t = createTranslator('en');

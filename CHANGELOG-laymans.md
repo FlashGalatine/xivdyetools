@@ -34,6 +34,26 @@ Rules:
   entry is ever rendered, so the file's own size never enters into it.)
 -->
 
+## [5.16.0] - 2026-12-14
+
+### Easier navigation on phones
+- Tap the tool name at the top of the web app to see all ten tools and their descriptions. Longer names wrap to fit your phone.
+- Tap the three dots for language, theme, Advanced Settings, What's New and About.
+
+## [5.15.0] - 2026-12-14
+
+### Find dyes faster on a phone
+- In the web app, tap Recent to reuse your last five dye picks across tools. Reloading clears the list.
+- See swatches sooner with compact controls, larger favorite stars and one Filters button for category and spectrum.
+- On taller phone screens, search and dye slots stay in view while you scroll.
+
+## [5.14.3] - 2026-12-14
+
+### Picking dyes on a phone
+- On the web app, rotating your phone from portrait to landscape keeps your dye selection in the slot you tapped.
+- On phones, the web app opens Options and the Color Palette one at a time. Back or Escape closes the open panel.
+- The web app’s tool menu now fits narrow screens, and you can scroll to the last row of dyes without cutting it off.
+
 ## [5.14.2] - 2026-12-07
 
 ### A corrected Evercold notice in the Swatch Matcher

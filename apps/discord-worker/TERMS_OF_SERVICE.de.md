@@ -2,7 +2,7 @@
 
 > Dies ist eine zur Verständlichkeit bereitgestellte Übersetzung. Maßgeblich ist die englische Fassung; weichen beide voneinander ab, gilt die englische Fassung. [Englisch](TERMS_OF_SERVICE.md)
 
-**Zuletzt aktualisiert**: 2026-10-12
+**Zuletzt aktualisiert**: 2026-12-14
 
 > Die Web-App unter xivdyetools.app hat eigene Bedingungen:
 > [`apps/web-app/TERMS_OF_SERVICE.md`](../web-app/TERMS_OF_SERVICE.de.md). Der Umgang mit Daten ist in
@@ -130,8 +130,10 @@ Wir garantieren nicht:
 
 ## 8. Haftungsbeschränkung
 
-SOWEIT GESETZLICH HÖCHSTZULÄSSIG, HAFTEN WIR NICHT FÜR INDIREKTE, ZUFÄLLIGE, BESONDERE, FOLGE-
-ODER STRAFSCHÄDEN, DIE AUS DEINER NUTZUNG DES BOTS ENTSTEHEN.
+SOWEIT GESETZLICH ZULÄSSIG, HAFTEN WIR NICHT FÜR INDIREKTE SCHÄDEN, NEBENSCHÄDEN, BESONDERE
+SCHÄDEN ODER FOLGESCHÄDEN, DIE AUS DEINER NUTZUNG DES BOTS ENTSTEHEN.
+FÜR SCHÄDEN AUS DIESER NUTZUNG IST IM GESETZLICH ZULÄSSIGEN UMFANG AUCH SCHADENSERSATZ
+MIT STRAFCHARAKTER AUSGESCHLOSSEN.
 
 Dies umfasst unter anderem:
 

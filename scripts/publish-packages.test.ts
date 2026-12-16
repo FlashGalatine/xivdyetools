@@ -19,6 +19,7 @@ import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import {
+  detectPackages,
   publishArguments,
   publishRelease,
   publishTarball,
@@ -196,6 +197,169 @@ function editSource(
   edit(manifest);
   writeFileSync(path, JSON.stringify(manifest));
 }
+
+test('detect runs the native helper without credentials, dependencies or a shell-interpolated choice', () => {
+  const yaml = workflow();
+  const detect = job(yaml, 'detect');
+  assert.match(detect, /REQUESTED_PACKAGE: \$\{\{ inputs.package \}\}/);
+  assert.match(detect, /node --experimental-strip-types scripts\/publish-packages\.ts detect/);
+  assert.doesNotMatch(
+    detect,
+    /npm view|NOT_FOUND|id-token:|environment:|registry-url:|pnpm install/,
+  );
+  assert.match(detect, /persist-credentials: false/);
+  assert.match(job(yaml, 'build'), /if: needs\.detect\.outputs\.count != '0'/);
+  const choices = [...yaml.matchAll(/^          - '(@xivdyetools\/[^']+)'$/gm)].map((m) => m[1]);
+  assert.deepEqual(choices.sort(), [...TIER_ORDER].sort());
+});
+
+function metadata(pkg: string, latest = '1.2.3', versions = [latest]) {
+  return {
+    name: pkg,
+    'dist-tags': { latest },
+    time: Object.fromEntries(versions.map((version) => [version, '2026-11-23T00:00:00Z'])),
+    versions: Object.fromEntries(versions.map((version) => [version, { name: pkg, version }])),
+  };
+}
+
+test('all-modified skips exact releases under other tags and preserves dependency order', async (t) => {
+  const options = fixture(t, []);
+  const { sourceRoot } = options;
+  editSource(options, 'types', (manifest) => {
+    manifest.version = '1.10.0';
+  });
+  const calls: string[] = [];
+  const picked = await detectPackages(sourceRoot, 'all-modified', async (url, init) => {
+    assert.equal(init?.redirect, 'error');
+    assert.ok(init?.signal);
+    const pkg = TIER_ORDER[calls.length];
+    assert.equal(url, 'https://registry.npmjs.org/' + encodeURIComponent(pkg));
+    calls.push(pkg);
+    if (pkg === name('core')) return Response.json(metadata(pkg, '2.0.0', ['1.2.3', '2.0.0']));
+    if (pkg === name('logger')) {
+      return Response.json({
+        ...metadata(pkg, '1.2.2', ['1.2.2', '1.2.3']),
+        'dist-tags': { latest: '1.2.2', next: '1.2.3' },
+      });
+    }
+    if (pkg === name('types')) return Response.json(metadata(pkg, '1.9.9'));
+    if (pkg === name('svg')) return Response.json(metadata(pkg, '1.2.2'));
+    return Response.json(metadata(pkg));
+  });
+  assert.deepEqual(calls, TIER_ORDER);
+  assert.deepEqual(picked, [name('types'), name('svg')]);
+});
+
+test('an explicit package stays a deliberate selection and never queries the registry', async (t) => {
+  const { sourceRoot } = fixture(t, []);
+  const offline = async () => assert.fail('unexpected lookup');
+  assert.deepEqual(await detectPackages(sourceRoot, name('core'), offline), [name('core')]);
+  await assert.rejects(detectPackages(sourceRoot, name('test-utils'), offline), /unknown package/);
+});
+
+test('automatic selection stops on older or ambiguous missing versions', async (t) => {
+  const options = fixture(t, []);
+  for (const version of ['1.2.2', '1.3.0-beta.1', '1.3.0+build']) {
+    editSource(options, 'types', (m) => {
+      m.version = version;
+    });
+    await assert.rejects(
+      detectPackages(options.sourceRoot, 'all-modified', async () =>
+        Response.json(metadata(name('types'))),
+      ),
+      /review/i,
+    );
+  }
+});
+
+test('registry failures and malformed package metadata stop detection', async (t) => {
+  const { sourceRoot } = fixture(t, []);
+  const pkg = name('types');
+  const bad = [
+    ...[401, 403, 404, 429, 500, 503].map((status) => async () => new Response('', { status })),
+    async () => {
+      throw new DOMException('timed out', 'TimeoutError');
+    },
+    async () => {
+      throw new TypeError('network failure');
+    },
+    async () => new Response('invalid JSON'),
+    ...[
+      {},
+      metadata(name('logger')),
+      metadata(pkg, '1.2.2', []),
+      { ...metadata(pkg, '1.2.2'), 'dist-tags': { latest: '1.2.2', next: '1.2.3' } },
+      { ...metadata(pkg, '1.2.2'), time: undefined },
+      { ...metadata(pkg, '1.2.2'), time: {} },
+      { ...metadata(pkg, '1.2.2'), time: metadata(pkg, '1.2.2', ['1.2.2', '1.2.3']).time },
+      { ...metadata(pkg, '1.2.2'), time: null },
+      { ...metadata(pkg, '1.2.2'), error: 'registry unavailable' },
+      { ...metadata(pkg), versions: [] },
+      { ...metadata(pkg), 'dist-tags': {} },
+      { ...metadata(pkg), versions: { '1.2.3': { name: pkg, version: '1.0.0' } } },
+      {
+        ...metadata(pkg, '1.2.2'),
+        versions: { '1.2.2': { name: name('auth'), version: '1.2.2' } },
+      },
+    ].map((data) => async () => Response.json(data)),
+  ];
+  for (const request of bad) {
+    await assert.rejects(
+      detectPackages(sourceRoot, 'all-modified', request),
+      /@xivdyetools\/types/,
+    );
+  }
+});
+
+test('native detect writes both outputs only after a complete scan', (t) => {
+  const { sourceRoot } = fixture(t, []);
+  const scripts = join(sourceRoot, 'scripts');
+  mkdirSync(scripts);
+  writeFileSync(join(sourceRoot, 'package.json'), '{"type":"module"}');
+  writeFileSync(
+    join(scripts, 'publish-packages.ts'),
+    readFileSync(new URL('./publish-packages.ts', import.meta.url)),
+  );
+  const output = join(sourceRoot, 'outputs');
+  const stub = join(sourceRoot, 'registry.mjs');
+  writeFileSync(
+    stub,
+    `
+    globalThis.fetch = async url => {
+      const name = decodeURIComponent(new URL(url).pathname.slice(1));
+      if (process.env.FAIL && name.endsWith('/bot-logic')) return new Response('',{status:503});
+      const version = process.env.FAIL ? '1.0.0' : '1.2.3';
+      return Response.json({name, 'dist-tags': {latest: version}, versions: {[version]:{name,version}},
+        time: {[version]:'2026-11-23T00:00:00Z'}});
+    };
+  `,
+  );
+  const run = (choice: string, fail = '') =>
+    execFileSync(
+      process.execPath,
+      [
+        '--experimental-strip-types',
+        '--import',
+        './registry.mjs',
+        'scripts/publish-packages.ts',
+        'detect',
+      ],
+      {
+        cwd: sourceRoot,
+        stdio: 'pipe',
+        env: { ...process.env, REQUESTED_PACKAGE: choice, GITHUB_OUTPUT: output, FAIL: fail },
+      },
+    );
+  assert.throws(() => run('all-modified', 'yes'), /bot-logic/);
+  assert.equal(existsSync(output), false);
+  run('all-modified');
+  assert.equal(readFileSync(output, 'utf8'), 'packages=[]\ncount=0\n');
+  run(name('types'));
+  assert.equal(
+    readFileSync(output, 'utf8'),
+    'packages=[]\ncount=0\npackages=["@xivdyetools/types"]\ncount=1\n',
+  );
+});
 
 test('verified handoff preserves dependency tiers and exact rewritten workspace versions', (t) => {
   const options = fixture(t, [...TIER_ORDER].reverse());

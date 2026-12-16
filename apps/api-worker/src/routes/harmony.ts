@@ -94,8 +94,11 @@ harmonyRouter.get('/', (c) => {
   const base = parseBase(c.req.query('dye'), c.req.query('hex'));
   const harmonyType = parseHarmonyType(c.req.query('type'));
   const wheelId = parseColorWheel(c.req.query('wheel'));
+  const wheel = getColorWheel(wheelId);
   const method = parseMatchingMethod(c.req.query('method'));
   const strict = parseBooleanParam(c.req.query('strict'), 'strict') ?? true;
+  // Core requires perceptual scoring on wheels that carry lightness instead of HSV.
+  const usePerceptualMatching = strict || !wheel.carriesBaseHsv;
   const companionCount = parseIntParam(c.req.query('companions'), 'companions', { min: 0, max: 5, defaultValue: 0 });
   const preventDuplicates = parseBooleanParam(c.req.query('preventDuplicates'), 'preventDuplicates') ?? false;
   const locale = c.get('locale');
@@ -112,7 +115,7 @@ harmonyRouter.get('/', (c) => {
     base.hex,
     harmonyType,
     candidates,
-    { usePerceptualMatching: strict, matchingMethod: method, wheel: wheelId, companionCount, preventDuplicates },
+    { usePerceptualMatching, matchingMethod: method, wheel: wheelId, companionCount, preventDuplicates },
     { excludeItemIDs },
   );
 
@@ -129,8 +132,8 @@ harmonyRouter.get('/', (c) => {
       wheel: serializeWheelSummary(wheelId, locale),
       method,
       strict,
-      distanceUnit: strict ? method : 'degrees',
-      baseWheelHue: Math.round(getColorWheel(wheelId).hueOf(base.hex) * 1000) / 1000,
+      distanceUnit: usePerceptualMatching ? method : 'degrees',
+      baseWheelHue: Math.round(wheel.hueOf(base.hex) * 1000) / 1000,
       slots: slots.map((slot) => serializeHarmonySlot(slot, locale)),
     },
     locale,
