@@ -162,6 +162,57 @@ describe('ThemeService Integration', () => {
     });
   });
 
+  describe('Device preference', () => {
+    afterEach(() => {
+      ThemeService.__resetForTesting();
+      vi.unstubAllGlobals();
+    });
+
+    it('follows changes without overwriting the preference and stops when pinned', () => {
+      const media = Object.assign(new EventTarget(), { matches: false });
+      const matchMedia = vi.fn(() => media);
+      vi.stubGlobal('matchMedia', matchMedia);
+      ThemeService.setTheme('system');
+      expect(matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
+      expect(ThemeService.getCurrentTheme()).toBe('standard-light');
+
+      const listener = vi.fn();
+      const unsubscribe = ThemeService.subscribe(listener);
+      try {
+        media.matches = true;
+        media.dispatchEvent(new Event('change'));
+        expect(ThemeService.isDarkMode()).toBe(true);
+        expect(listener).toHaveBeenCalledExactlyOnceWith('standard-dark');
+        expect(StorageService.getItem(THEME_STORAGE_KEY)).toBe('system');
+
+        ThemeService.setTheme('standard-dark');
+        media.matches = false;
+        media.dispatchEvent(new Event('change'));
+        expect(ThemeService.getCurrentTheme()).toBe('standard-dark');
+        expect(ThemeService.getPreference()).toBe('standard-dark');
+      } finally {
+        unsubscribe();
+      }
+    });
+
+    it('restores the preference using the device setting at startup', () => {
+      vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: false }));
+      StorageService.setItem(THEME_STORAGE_KEY, 'system');
+      ThemeService.__resetForTesting();
+      ThemeService.initialize();
+      expect(ThemeService.getPreference()).toBe('system');
+      expect(ThemeService.getCurrentTheme()).toBe('standard-light');
+      expect(document.documentElement.classList.contains('theme-standard-light')).toBe(true);
+    });
+
+    it('falls back to the default palette if the browser cannot report a preference', () => {
+      vi.stubGlobal('matchMedia', undefined);
+      ThemeService.setTheme('system');
+      expect(ThemeService.getCurrentTheme()).toBe('standard-dark');
+      expect(ThemeService.getPreference()).toBe('system');
+    });
+  });
+
   // ============================================================================
   // Legacy Theme Migration (5.0 reduction)
   // ============================================================================

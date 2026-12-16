@@ -674,6 +674,7 @@
   "themes": {
     "standardLight": "Light",
     "standardDark": "Dark",
+    "system": "Use device setting",
     "eyebrow": "APPEARANCE",
     "bandsLabel": "BACKGROUND · SURFACE · ACCENT"
   },
