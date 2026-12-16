@@ -13,6 +13,7 @@ const { mockGetCurrentTheme, mockSetTheme, mockToggledVariant, mockTrack } = vi.
 vi.mock('../theme-service', () => ({
   ThemeService: {
     getCurrentTheme: mockGetCurrentTheme,
+    resolveTheme: (choice: string) => (choice === 'system' ? 'standard-light' : choice),
     setTheme: mockSetTheme,
     toggledVariant: mockToggledVariant,
   },
@@ -29,6 +30,19 @@ beforeEach(() => {
 });
 
 describe('switchTheme', () => {
+  it('records the resolved palette and saves the device preference', () => {
+    switchTheme('system');
+    expect(mockTrack).toHaveBeenCalledWith('theme_change', { to: 'standard-light' });
+    expect(mockSetTheme).toHaveBeenCalledWith('system');
+  });
+
+  it('saves the device preference silently when the palette already matches', () => {
+    mockGetCurrentTheme.mockReturnValue('standard-light');
+    switchTheme('system');
+    expect(mockTrack).not.toHaveBeenCalled();
+    expect(mockSetTheme).toHaveBeenCalledWith('system');
+  });
+
   it('records the change BEFORE applying it, so the queued events keep the outgoing theme', () => {
     switchTheme('standard-light');
 

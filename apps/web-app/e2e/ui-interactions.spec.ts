@@ -19,8 +19,7 @@
  *
  * Selector notes for the 5.0 DOM (verified against the running app):
  * - The theme picker is a 16A modal (`.m16-backdrop`), not a dropdown. Its
- *   options are `button[data-theme]`, and after consolidation there are
- *   exactly two: `standard-light` and `standard-dark`.
+ *   options are `button[data-theme]` for Light, Dark and the device setting.
  * - The palette drawer renders inside `dye-palette-drawer`'s shadow root.
  *   Playwright's CSS engine pierces open shadow roots, so its classes are
  *   addressable directly. Swatches are `div.swatch` carrying the dye name in
@@ -32,12 +31,14 @@ import { test, expect, type Page } from './fixtures/coverage';
 import {
   seedStartupStorage,
   dismissBlockingOverlays,
+  revealHeaderActions,
   waitForAppReady,
   toolSwitcher,
 } from './fixtures/navigation';
 
 /** Open the 16A theme modal from the header's theme glyph. */
 async function openThemeModal(page: Page): Promise<void> {
+  await revealHeaderActions(page);
   // The header button is icon-only: it carries `title`/`aria-label`, no text.
   await page.locator('button.v4-header-nav-btn[aria-label*="theme" i]').first().click();
   await expect(page.locator('.m16-backdrop')).toBeVisible();
@@ -77,20 +78,62 @@ test.describe('Shell controls', () => {
 
 test.describe('Theme picker', () => {
   test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
     await seedStartupStorage(page);
     await page.goto('/');
     await waitForAppReady(page);
   });
 
-  test('opens the theme modal with both consolidated themes', async ({ page }) => {
+  test('offers both palettes and the device setting', async ({ page }) => {
     await openThemeModal(page);
 
     await expect(page.locator('.m16-title')).toHaveText(/theme/i);
-    // 5.0 consolidated twelve themes down to Light and Dark.
-    await expect(page.locator('button[data-theme]')).toHaveCount(2);
+    await expect(page.locator('button[data-theme]')).toHaveCount(3);
+    await expect(page.getByRole('option', { name: 'Use device setting' })).toBeVisible();
     await expect(page.locator('button[data-theme="standard-light"]')).toBeVisible();
     await expect(page.locator('button[data-theme="standard-dark"]')).toBeVisible();
+  });
+
+  test('follows the device until a fixed theme is chosen', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await openThemeModal(page);
+    const system = page.locator('button[data-theme="system"]');
+    const root = page.locator('html');
+    await system.click();
+    await expect(root).toHaveCSS('color-scheme', 'light');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(root).toHaveCSS('color-scheme', 'dark');
+    await expect(system).toHaveAttribute('aria-selected', 'true');
+
+    await page.reload();
+    await waitForAppReady(page);
+    await openThemeModal(page);
+    await expect(system).toHaveAttribute('aria-selected', 'true');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(root).toHaveCSS('color-scheme', 'light');
+
+    // Pin the same palette, then make sure the next OS change leaves it alone.
+    const light = page.locator('button[data-theme="standard-light"]');
+    await light.click();
+    await expect(light).toHaveAttribute('aria-selected', 'true');
+    await expect(system).toHaveAttribute('aria-selected', 'false');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.reload();
+    await waitForAppReady(page);
+    await expect(root).toHaveCSS('color-scheme', 'light');
+  });
+
+  test('Shift+T pins the opposite of the current device appearance', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openThemeModal(page);
+    await page.locator('button[data-theme="system"]').click();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Shift+T');
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
+    await openThemeModal(page);
+    await expect(page.locator('button[data-theme="standard-light"]')).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
   });
 
   test('marks exactly one option as selected', async ({ page }) => {
