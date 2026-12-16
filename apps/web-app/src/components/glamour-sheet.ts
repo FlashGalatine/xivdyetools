@@ -38,6 +38,7 @@ import { STORAGE_PREFIX } from '@shared/constants';
 import { downloadTextFile } from '@shared/download-file';
 import { abridgeAcquisition } from '@shared/glamour-abridged';
 import { logger } from '@shared/logger';
+import { deepActiveElement } from '@shared/utils';
 import {
   ACQUISITION_LABEL,
   GLAMOUR_ABRIDGED_FILENAME,
@@ -105,17 +106,6 @@ export function closeGlamourSheet(): void {
   cleanup();
   root.remove();
   if (opener?.isConnected) opener.focus();
-}
-
-/**
- * The element that really has focus. Every tool renders inside the shell's
- * shadow root, so `document.activeElement` is the shell's host — and focusing
- * a host does nothing, which dropped focus to <body> on close.
- */
-function deepActiveElement(): HTMLElement | null {
-  let active: Element | null = document.activeElement;
-  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-  return active instanceof HTMLElement && active !== document.body ? active : null;
 }
 
 function isPhone(): boolean {
