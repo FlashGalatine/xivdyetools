@@ -31,7 +31,7 @@
     "@xivdyetools/svg": "workspace:*",
     "@xivdyetools/types": "workspace:*",
     "@xivdyetools/worker-kit": "workspace:*",
-    "hono": "^4.13.18"
+    "hono": "^5.0.3"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
