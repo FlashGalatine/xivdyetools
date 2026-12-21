@@ -39,9 +39,9 @@
     "@vitest/coverage-v8": "^5.1.2",
     "@xivdyetools/test-utils": "workspace:*",
     "dotenv": "^18.0.10",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "vitest": "^5.1.2",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.176.0"
   },
   "engines": {
     "node": ">=18.0.0"

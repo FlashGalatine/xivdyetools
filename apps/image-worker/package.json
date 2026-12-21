@@ -26,7 +26,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "@types/node": "^26.6.12",
     "vitest": "^5.1.2",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.176.0"
   },
   "engines": {
     "node": ">=18.0.0"
