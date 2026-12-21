@@ -21,16 +21,16 @@
     "test:research-privacy": "node --test scripts/check-research-privacy.test.mjs docs/research/2026-10-11-chat-platform-expansion/evidence/scripts/collectors.test.mjs"
   },
   "devDependencies": {
-    "turbo": "^2.11.14",
+    "turbo": "^2.11.17",
     "typescript": "^5.9.3",
     "eslint": "^10.17.0",
-    "knip": "^6.55.0",
+    "knip": "^6.56.2",
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
-    "typescript-eslint": "^8.75.0",
-    "prettier": "^3.10.2",
-    "rimraf": "^6.1.4",
-    "tsx": "^4.23.15"
+    "typescript-eslint": "^8.76.0",
+    "prettier": "^3.10.3",
+    "rimraf": "^6.1.5",
+    "tsx": "^4.23.16"
   },
   "engines": {
     "node": ">=22.22.2"

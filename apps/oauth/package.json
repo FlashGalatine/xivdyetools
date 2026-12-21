@@ -28,7 +28,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "@xivdyetools/test-utils": "workspace:*",
     "vitest": "^5.1.2",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.176.0"
   },
   "engines": {
     "node": ">=22.22.2"
